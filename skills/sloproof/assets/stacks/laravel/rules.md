@@ -11,8 +11,7 @@
   say it, and raw SQL takes bindings, never an interpolated variable (`opengrep`); eager-load
   what a response uses; paginate anything that grows.
 - **Configuration is read with `config()`;** `env()` only in `config/`. (`opengrep`)
-- **Long work is queued:** exports, mail, notifications and imports are `ShouldQueue` jobs that
-  are safe to run twice.
+- **Long work is queued:** exports, mail, notifications and imports are `ShouldQueue` jobs.
 - **Types are strict:** `declare(strict_types=1)` in every file (`laravel-layers`); typed
   parameters, returns and properties; Larastan clean at the app's level (`phpstan`).
 - **Schema changes are migrations.**

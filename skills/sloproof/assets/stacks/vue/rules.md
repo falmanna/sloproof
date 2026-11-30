@@ -14,5 +14,5 @@
 - **Server calls go through the app's one HTTP client**, wrapped in a composable per resource;
   components never call it directly. State that outlives a component lives in a Pinia store.
 - **Every user-visible string is translated** in every locale in the same change; layout uses
-  logical directions (`ms-`/`me-`, `start`/`end`) because Arabic is the default.
+  logical directions (`ms-`/`me-`, `start`/`end`), never left/right.
 - **E2E tests drive the browser** with Playwright, against the local stack.

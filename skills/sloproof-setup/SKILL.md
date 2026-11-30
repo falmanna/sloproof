@@ -54,7 +54,7 @@ Read the shared rules (`../sloproof/assets/stacks/rules.md`) and each stack's
 | `AGENTS.md` with its own instructions | `sync` writes into one | **keep them beside the shared section**; the docs cleanup cuts repeats · fold them in now | the file |
 | `CLAUDE.md` with instructions | one holds more than imports | **move them to the `AGENTS.md` beside it now**: one file to read, a plain move to review · leave them for the docs cleanup | the files |
 | CI | the repository has GitHub workflows, or CI elsewhere | **a generated workflow per app**, kept current by `sync` · steps in the existing workflows (step 3) · none | `[ci] workflows = false` for the last two, the root's or an app's |
-| Pull request template | the repository has one | **keep it**, adding what `handover` reads · use the standard's | the template |
+| Pull request template | the repository has one | **keep it**, fitted to `handover.md` · use the standard's | the template |
 | Merge method | the history does not show it | **squash** · merge · rebase | `[handover] merge` |
 
 Leave out only what does not apply; what applies but fails today goes in the baseline (step 6).
