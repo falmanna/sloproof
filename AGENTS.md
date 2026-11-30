@@ -94,9 +94,9 @@ Conventional Commits, scope by stack (`feat(odoo): …`, `fix(react): …`, `fea
 
 ## Releasing
 
-Repositories follow `main` (`npx skills update`), so keep it releasable. Bumping `version` in
-`pyproject.toml` and every `SKILL.md` (a test keeps them equal) releases `v<version>` on merge
-(`release.yml`).
+Repositories follow `main` (`npx skills update`), so keep it releasable. Actions → Release
+(`release.yml`) bumps `version` in `pyproject.toml` and every `SKILL.md`, commits it to `main`
+and publishes `v<version>`.
 
 <!-- sloproof:begin rules -->
 ## Engineering standards
