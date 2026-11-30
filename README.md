@@ -11,8 +11,8 @@ beside it. Every step, and every message, follows [No AI Slop](https://www.slopm
 npx skills add falmanna/sloproof --skill '*'
 ```
 
-Then run `/sloproof-setup`: a wizard that asks you each decision that is yours. To update, run the
-same command, then `/sloproof-setup update`.
+Then run `/sloproof-setup`: a wizard that asks each decision that is yours. To update, run
+`npx skills update -p`, then `/sloproof-setup update`.
 
 ## Commands
 
