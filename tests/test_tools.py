@@ -173,7 +173,21 @@ class FlutterToolsTest(unittest.TestCase):
 
 
 @unittest.skipUnless(ENABLED, "set SLOPROOF_TOOL_TESTS=1 to install and run the tools")
-class TrivyTest(unittest.TestCase):
+class PlatformToolsTest(unittest.TestCase):
+    def test_actionlint_runs_the_pinned_shellcheck(self):
+        workflow = """
+        on: push
+        jobs:
+          a:
+            runs-on: ubuntu-latest
+            steps:
+              - run: BUMP=patch
+        """
+        app = make_app({".github/workflows/a.yml": workflow}, "platform")
+        found = tools.actionlint(app)
+        self.assertIn(("shellcheck", ".github/workflows/a.yml"), {(d.rule, d.path) for d in found})
+        self.assertIn("SC2209", " ".join(d.message for d in found))
+
     def test_misconfig_and_vulnerabilities(self):
         lock = """
         {

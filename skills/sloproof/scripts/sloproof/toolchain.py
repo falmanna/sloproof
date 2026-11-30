@@ -42,12 +42,27 @@ def cache_dir() -> Path:
     return Path(base) / "sloproof"
 
 
-def python_tool(name: str) -> list[str]:
-    """argv for a pinned Python-packaged linter."""
-    spec = pins()["python"][name]
-    if shutil.which("uv") and not os.environ.get("SLOPROOF_NO_UV"):
-        return ["uv", "tool", "run", "--quiet", "--from", spec, name]
+def python_tool(name: str, *beside: str) -> list[str]:
+    """argv for a pinned Python-packaged linter, with the pinned linters it runs itself
+    (`beside`) installed next to it; `python_path()` puts them first on its PATH."""
+    python = pins()["python"]
+    if _uv():
+        extras = [arg for tool in beside for arg in ("--with", python[tool])]
+        return ["uv", "tool", "run", "--quiet", "--from", python[name], *extras, name]
     return [str(_venv_bin(name))]
+
+
+def python_path() -> dict[str, str]:
+    """The environment that finds the pinned Python linters before any the machine has: uv puts
+    them on PATH itself, the shared venv needs its bin directory first."""
+    if _uv():
+        return {}
+    scripts = _venv_bin("ruff").parent
+    return {"PATH": f"{scripts}{os.pathsep}{os.environ.get('PATH', '')}"}
+
+
+def _uv() -> bool:
+    return bool(shutil.which("uv")) and not os.environ.get("SLOPROOF_NO_UV")
 
 
 def _venv_bin(name: str) -> Path:
