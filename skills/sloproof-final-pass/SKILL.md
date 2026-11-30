@@ -15,7 +15,7 @@ request; that waits for the user to ask.
 The implementation is done and works. This pass asks a different question: is this the change
 the codebase would have wanted? Code written while solving a problem carries the marks of how it
 was solved: a helper added before finding the library had one, an option threaded through three
-layers for one caller, a doc that narrates the edit. The pass removes those marks.
+layers for one caller. The pass removes those marks.
 
 Behaviour stays the same. If a finding can only be fixed by changing behaviour, report it instead
 of fixing it.
@@ -24,10 +24,10 @@ of fixing it.
 
 Review what the user names; otherwise the branch's changes against `main`, or the uncommitted
 changes. Read the whole diff, then every touched file in full: most findings come from how the
-change sits in its file and its neighbours, which a diff does not show.
+change sits in its file and its neighbours.
 
-Stay inside the change. A problem that was already there is one line in the report, not a fix,
-unless the change made it worse.
+Stay inside the change. A problem already there, or in `.sloproof/debt.toml`, is one line in the
+report, not a fix, unless the change made it worse; a debt entry the change pays is removed.
 
 ## 2. Hold it to the standard
 

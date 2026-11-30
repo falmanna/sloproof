@@ -42,7 +42,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/run     # Windows: py instead of python3
 | `sp check .` | the repository's checks: secrets, vulnerable packages, Dockerfiles, workflows, `AGENTS.md` files and docs; and, against the change's base, weakened tests and CI, the comments and doc growth it adds, its commits and pull request; and the root app's, if the root is one |
 | `sp check <app> --prune` | lowers the baselines after fixes; anyone may run it |
 | `sp check <app> --update` | accepts every current finding of the checks it runs as debt: **only with the user's approval** (the shared rules, *Working*) |
-| `sp hotspots <app>` | the app's files ranked by commits times findings: where to pay debt first |
+| `sp hotspots <app>` | the app's files ranked by commits times findings and debt entries |
 | `sp sync` | writes the shared `AGENTS.md` sections, a `CLAUDE.md` beside each, and the `sloproof*.yml` workflows |
 | `sp list` | the stacks and their checks |
 
