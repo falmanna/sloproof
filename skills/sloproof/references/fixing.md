@@ -85,8 +85,8 @@ diagram (Mermaid or ASCII), with the files that move.
 ## 3. Prune and re-run
 
 ```bash
-es check <app-dir> --prune   # lowers the baselines to what the code needs
-es check <app-dir>           # must pass
+sp check <app-dir> --prune   # lowers the baselines to what the code needs
+sp check <app-dir>           # must pass
 ```
 
 The code and its pruned `.sloproof/*.baseline.json` belong in the same commit, made when the user
