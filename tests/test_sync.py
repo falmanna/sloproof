@@ -145,6 +145,33 @@ class SyncTest(unittest.TestCase):
         sync.write(self.root)
         self.assertIn("yarn install --immutable", workflow.read_text(encoding="utf-8"))
 
+    def test_a_workspace_installs_from_its_root_lockfile(self):
+        (self.root / "pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\n", encoding="utf-8")
+        sync.write(self.root)
+        workflow = (self.root / ".github/workflows/sloproof-app-apps-web.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("run: pnpm install --frozen-lockfile", workflow)
+        self.assertIn("cache-dependency-path: ./pnpm-lock.yaml", workflow)
+        self.assertIn("package_json_file: ./package.json", workflow)
+
+    def test_a_root_app_leaves_out_shared_and_stack_rules_in_one_list(self):
+        (self.root / ".sloproof").mkdir()
+        (self.root / ".sloproof/config.toml").write_text(
+            'stack = "vue"\n[rules]\nleave-out = ["Pure core", "Auto-import only what is truly '
+            'global", "No such rule"]\n',
+            encoding="utf-8",
+        )
+        sync.write(self.root)
+        root = (self.root / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertNotIn("**Pure core:**", root)
+        self.assertNotIn("**Auto-import only what is truly global:**", root)
+        unknown = [
+            d.message for d in sync.check(App(self.root, "platform")) if d.rule == "unknown-rule"
+        ]
+        self.assertEqual(len(unknown), 1)
+        self.assertIn("`No such rule`", unknown[0])
+
     def test_a_skill_outside_the_repository_manages_no_workflow(self):
         with mock.patch.object(workflows, "skill_dir", return_value=Path("/elsewhere")):
             self.assertFalse(any(p.startswith(".github") for p in sync.write(self.root)))

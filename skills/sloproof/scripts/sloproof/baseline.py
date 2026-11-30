@@ -9,7 +9,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .diagnostics import Diagnostic
+from .diagnostics import Diagnostic, ToolError
 
 Counts = dict[str, dict[str, int]]
 
@@ -25,7 +25,10 @@ def counts(diagnostics: list[Diagnostic]) -> Counts:
 def load(path: Path) -> Counts:
     if not path.exists():
         return {}
-    data = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as error:
+        raise ToolError(f"{path.name} is not JSON ({error}): resolve its merge conflict") from error
     return {file: dict(rules) for file, rules in data.items()}
 
 

@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from sloproof import baseline
-from sloproof.diagnostics import Diagnostic
+from sloproof.diagnostics import Diagnostic, ToolError
 
 
 def d(path, rule, line=1):
@@ -32,6 +32,13 @@ class RatchetTest(unittest.TestCase):
         found = [d("a.py", "F401"), d("b.py", "E1")]
         lowered = baseline.pruned(found, {"a.py": {"F401": 3}, "c.py": {"X": 1}})
         self.assertEqual(lowered, {"a.py": {"F401": 1}})
+
+    def test_a_conflicted_baseline_fails_the_check_saying_so(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "ruff.baseline.json"
+            path.write_text('<<<<<<< HEAD\n{"a": {"r": 1}}\n', encoding="utf-8")
+            with self.assertRaisesRegex(ToolError, "merge conflict"):
+                baseline.load(path)
 
     def test_save_and_load_round_trip_and_empty_removes_the_file(self):
         with tempfile.TemporaryDirectory() as tmp:

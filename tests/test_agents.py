@@ -96,6 +96,19 @@ class AgentsTest(unittest.TestCase):
         agents.write(self.root)
         self.assertNotIn("claude-md-content", [rule for _, rule in self.found()])
 
+    def test_imports_and_links_inside_code_are_code(self):
+        agents.write(self.root)
+        fence = "```python\n@dataclass\nclass A:\n    handlers[kind](event)\n```\n"
+        (self.root / "CLAUDE.md").write_text(f"{fence}@docs/extra.md\n", encoding="utf-8")
+        agents.move_claude_md(self.root)
+        self.assertIn(fence, (self.root / "AGENTS.md").read_text(encoding="utf-8"))
+        self.assertEqual(
+            (self.root / "CLAUDE.md").read_text(encoding="utf-8"), "@AGENTS.md\n@docs/extra.md\n"
+        )
+        with (self.root / "AGENTS.md").open("a", encoding="utf-8") as handle:
+            handle.write("Call `fns[0](arg)` first.\n")
+        self.assertNotIn("broken-link", [rule for _, rule in self.found()])
+
     def test_move_claude_md_leaves_a_linked_pair_alone(self):
         (self.root / "AGENTS.md").unlink()
         (self.root / "CLAUDE.md").write_text("Our rules.\n", encoding="utf-8")

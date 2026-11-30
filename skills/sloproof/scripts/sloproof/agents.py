@@ -50,6 +50,8 @@ class Part:
     text: str
     unknown: tuple[str, ...] = ()
     """Names under `[rules] leave-out` that match no section or rule of it."""
+    asked: tuple[str, ...] = ()
+    """The names it was given to leave out."""
 
     def render(self) -> str:
         return (
@@ -88,7 +90,7 @@ def _part(name: str, text: str, leave_out: list[str]) -> Part:
         kept = kept.rstrip() + (
             "\n\nLeft out in this repository (`[rules] leave-out`): " + "; ".join(left) + ".\n"
         )
-    return Part(name, kept, tuple(unknown))
+    return Part(name, kept, tuple(unknown), tuple(leave_out))
 
 
 def _title(text: str) -> str:
@@ -168,6 +170,13 @@ def expected(root: Path) -> dict[str, list[Part]]:
     return wanted
 
 
+def unknown(parts: list[Part]) -> list[str]:
+    """The names left out of one file's parts that none of the parts given them has: the root
+    config's `[rules]` reaches both the shared part and the root app's stack parts."""
+    asked = dict.fromkeys(name for part in parts for name in part.asked)
+    return [name for name in asked if all(name in p.unknown for p in parts if name in p.asked)]
+
+
 def apply(content: str, parts: list[Part]) -> str:
     """`content` with each part replaced in place, or appended when it is not there yet."""
     for part in parts:
@@ -214,10 +223,17 @@ def move_claude_md(root: Path) -> list[str]:
         if agents_md.exists() and agents_md.samefile(claude):
             continue
         lines = claude.read_text(encoding="utf-8", errors="replace").splitlines()
-        own = "\n".join(line for line in lines if not line.startswith("@")).strip("\n")
+        flags = _imports(lines)
+        own = "\n".join(
+            line for line, imported in zip(lines, flags, strict=True) if not imported
+        ).strip("\n")
         if not own.strip():
             continue
-        imports = [line for line in lines if line.startswith("@") and line.strip() != "@AGENTS.md"]
+        imports = [
+            line
+            for line, imported in zip(lines, flags, strict=True)
+            if imported and line != "@AGENTS.md"
+        ]
         before = (
             agents_md.read_text(encoding="utf-8", errors="replace") if agents_md.exists() else ""
         )
@@ -227,6 +243,16 @@ def move_claude_md(root: Path) -> list[str]:
         )
         changed += [path.relative_to(root).as_posix() for path in (agents_md, claude)]
     return changed
+
+
+def _imports(lines: list[str]) -> list[bool]:
+    """Whether each line of a `CLAUDE.md` imports a file: an `@path` line outside code fences."""
+    flags, fenced = [], False
+    for line in lines:
+        if line.strip().startswith(("```", "~~~")):
+            fenced = not fenced
+        flags.append(not fenced and line.startswith("@"))
+    return flags
 
 
 def _own_text_added(content: str, text: str) -> str:
@@ -252,13 +278,13 @@ def check(app: App) -> list[Diagnostic]:
             )
             diagnostics.append(Diagnostic(claude, "missing", message))
         content = path.read_text(encoding="utf-8", errors="replace")
+        for name in unknown(parts):
+            message = (
+                f"`[rules] leave-out` names `{name}`, which is no section heading or rule "
+                f"title of the shared sections here: correct it or remove it"
+            )
+            diagnostics.append(Diagnostic(rel, "unknown-rule", message))
         for part in parts:
-            for name in part.unknown:
-                message = (
-                    f"`[rules] leave-out` names `{name}`, which is no section heading or rule "
-                    f"title of the shared `{part.name}` section: correct it or remove it"
-                )
-                diagnostics.append(Diagnostic(rel, "unknown-rule", message))
             if part.render() not in content:
                 diagnostics.append(
                     Diagnostic(
@@ -283,10 +309,11 @@ def check(app: App) -> list[Diagnostic]:
             if name == "README.md":
                 continue
             if name == "CLAUDE.md":
+                lines = content.splitlines()
                 extra = [
                     line
-                    for line in content.splitlines()
-                    if line.strip() and not line.startswith("@")
+                    for line, imported in zip(lines, _imports(lines), strict=True)
+                    if line.strip() and not imported
                 ]
                 if extra:
                     diagnostics.append(
@@ -401,9 +428,13 @@ def _shared_sentences() -> set[str]:
 
 
 def _broken_links(root: Path, path: Path, content: str) -> list[Diagnostic]:
-    diagnostics = []
+    diagnostics, fenced = [], False
     for number, line in enumerate(content.splitlines(), start=1):
-        for match in LINK.finditer(line):
+        if line.strip().startswith(("```", "~~~")):
+            fenced = not fenced
+        if fenced:
+            continue
+        for match in LINK.finditer(re.sub(r"`[^`]*`", "", line)):
             target = unquote(match["target"].split("#", 1)[0])
             if not target or re.match(r"^[a-z][a-z0-9+.-]*:", target, re.IGNORECASE):
                 continue

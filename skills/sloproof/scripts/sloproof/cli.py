@@ -8,6 +8,7 @@ its `.sloproof/config.toml` or else from its own files, and a repository root al
 from __future__ import annotations
 
 import argparse
+import io
 import os
 import sys
 from pathlib import Path
@@ -20,6 +21,9 @@ from .report import Report
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):  # Windows pipes default to cp1252
+            stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(prog="sloproof")
     commands = parser.add_subparsers(dest="command", required=True)
 
@@ -34,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument(
         "--update",
         action="store_true",
-        help="record every current finding as accepted debt (a team decision)",
+        help="record every current finding as accepted debt (the user's decision)",
     )
 
     spots = commands.add_parser(
@@ -188,10 +192,10 @@ def _check(apps: list[App], runs: list[tuple[App, str, str]], args) -> int:
             continue
         try:
             found = [d for d in STACKS[target.stack][name](target) if not _in_skill(target, d.path)]
+            allowed = baseline.load(path)
         except ToolError as error:
             report.error(label, str(error))
             continue
-        allowed = baseline.load(path)
         if name in CHANGES and not args.update and not _in_change(target, path):
             allowed = {}
         elif not args.update:

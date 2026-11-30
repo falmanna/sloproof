@@ -238,6 +238,8 @@ def parse_override(text: str) -> dict[str, Any]:
     result: dict[str, Any] = {}
     node = result
     keys = [k for k in path.strip().split(".") if k]
+    if not keys:
+        raise ToolError(f"`--set {text}`: write it as section.key=value")
     for key in keys[:-1]:
         node = node.setdefault(key, {})
     node[keys[-1]] = value
