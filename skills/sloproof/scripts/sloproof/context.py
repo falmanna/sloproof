@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import os
+import re
 import subprocess
 import tomllib
 from dataclasses import dataclass, field
@@ -116,8 +118,6 @@ def stacks(directory: Path) -> list[str]:
 
 
 def _json_file(path: Path) -> dict[str, Any]:
-    import json
-
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -190,6 +190,32 @@ class App:
         """The app directory relative to the repository root, for annotations."""
         rel = self.dir.resolve().relative_to(self.repo_root.resolve()).as_posix()
         return "" if rel == "." else rel + "/"
+
+
+def tsconfig(app: App) -> str:
+    """The TypeScript project depcruise and deslop read: the app's `tsconfig`, else the project a
+    solution-style `tsconfig.json` points at, else `tsconfig.json`."""
+    return app.section(app.stack).get("tsconfig") or checked_project(app) or "tsconfig.json"
+
+
+def checked_project(app: App) -> str | None:
+    """The project that holds the source when `tsconfig.json` only lists references (`"files": []`),
+    which a plain `--noEmit` run would check nothing of."""
+    path = app.dir / "tsconfig.json"
+    if not path.exists():
+        return None
+    text = re.sub(
+        r"(?m)^\s*//[^\n]*$|/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.DOTALL
+    )
+    try:
+        config = json.loads(re.sub(r",(\s*[}\]])", r"\1", text))
+    except json.JSONDecodeError:
+        return None
+    if config.get("files") != [] or not config.get("references"):
+        return None
+    refs = [ref["path"] for ref in config["references"]]
+    chosen = next((r for r in refs if "app" in r), refs[0])
+    return chosen if chosen.endswith(".json") else f"{chosen}/tsconfig.json"
 
 
 def run(

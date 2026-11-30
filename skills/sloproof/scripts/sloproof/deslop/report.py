@@ -53,6 +53,15 @@ class Tie:
     def site(self) -> Location:
         return min(self.sites, default=("", 0))
 
+    def note(self, model: Model, verb: str, pair: tuple[str, str]) -> str:
+        site = self.site()
+        elsewhere = [clickable(at) for at in sorted(set(self.written.values())) if at != site]
+        also = f"; also at {listed(elsewhere)}" if elsewhere else ""
+        return (
+            f"{clickable(site)}: `{pair[0]}` {verb} `{pair[1]}` by "
+            f"{counted(len(self.items), 'item')}: {listed(names(model, self.items))}{also}"
+        )
+
 
 def locale_key(text: str) -> tuple[str, str]:
     """Close to JavaScript's `localeCompare`: case folds first, lowercase before uppercase."""
@@ -82,23 +91,13 @@ def full_name(model: Model, graph: Graph, thing: int) -> str:
     return f"{model.display(t.home)}::{model.items[t.item].name}"
 
 
-def _tie_note(model: Model, tie: Tie, verb: str, pair: tuple[str, str]) -> str:
-    site = tie.site()
-    elsewhere = [clickable(at) for at in sorted(set(tie.written.values())) if at != site]
-    also = f"; also at {listed(elsewhere)}" if elsewhere else ""
-    return (
-        f"{clickable(site)}: `{pair[0]}` {verb} `{pair[1]}` by "
-        f"{counted(len(tie.items), 'item')}: {listed(names(model, tie.items))}{also}"
-    )
-
-
 def circle_report(
     model: Model, verb: str, noun: str, members: int, ties: list[tuple[tuple[str, str], Tie]]
 ) -> tuple[Location | None, list[str]]:
     """Where a circle's cheapest tie is, a note for each tie (the ties of fewest items first: they
     are the cheapest to cut), and the shortest circle through the cheapest."""
     ties.sort(key=lambda t: (len(t[1].items), locale_key(t[0][0]), locale_key(t[0][1])))
-    notes = [_tie_note(model, tie, verb, pair) for pair, tie in ties[:HELD_IN_MIND]]
+    notes = [tie.note(model, verb, pair) for pair, tie in ties[:HELD_IN_MIND]]
     if len(ties) > HELD_IN_MIND:
         notes.append(f"and {counted(len(ties) - HELD_IN_MIND, 'more tie')}")
     circle = shortest_circle([pair for pair, _ in ties])

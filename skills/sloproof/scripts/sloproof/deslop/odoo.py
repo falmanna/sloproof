@@ -59,7 +59,7 @@ class Unit:
 
 
 def build(app_dir: Path, roots: list[str]) -> Model:
-    return _Builder(app_dir.resolve(), roots).model
+    return _Builder(app_dir.resolve(), roots).model()
 
 
 class _Builder:
@@ -99,7 +99,9 @@ class _Builder:
         for unit in self.units:
             _Uses(self, unit).visit(unit.tree)
         self._wrappers()
-        self.model = Model(self.nodes, self.files, self.items, self.references, self.wrappers)
+
+    def model(self) -> Model:
+        return Model(self.nodes, self.files, self.items, self.references, self.wrappers)
 
     # Files and modules
 
