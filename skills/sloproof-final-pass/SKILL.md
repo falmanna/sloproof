@@ -9,8 +9,7 @@ metadata:
 
 # Final pass: review finished work
 
-It edits files in the working tree and reports; it never commits, pushes or opens a pull
-request; that waits for the user to ask.
+It edits the working tree and reports.
 
 The implementation is done and works. This pass asks a different question: is this the change
 the codebase would have wanted? Code written while solving a problem carries the marks of how it

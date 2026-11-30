@@ -25,8 +25,8 @@ To **update** after the user pulled a new version: remove any `sloproof-*` skill
 `sp check .`. Ask only what is new: a new app (steps 1–2), a tool a new check needs, a new shared
 rule that may not fit, and the baseline for new findings (step 6). Report what changed.
 
-To **survey** again: rerun step 5 on what `git diff --stat <commit>` (the debt file's) shows
-changed and on the entries without a `path`, then set `surveyed` and `commit`. Report what was
+To **survey** again: rerun step 5 on what changed since the debt file's `commit` (`git diff
+--stat`) and on entries with no `path`, then update `surveyed` and `commit`. Report what was
 paid and what is new.
 
 ## 1. Detect, then confirm
@@ -68,9 +68,9 @@ to move `CLAUDE.md` now. It writes the shared `AGENTS.md` sections, a `CLAUDE.md
 where there is none, and the workflows unless `[ci] workflows` is off. To fold an `AGENTS.md`
 in, cut from its own text what the shared section or a check already says.
 
-Steps go only in the existing workflows the user names: after the app's
-toolchain, `python3 <skill>/scripts/run check <app>`, on every pull request (a `paths`
-filter keeps a required check from reporting); in one, `check . --stack platform`. A first step
+Add steps only to the workflows the user names: after the app's
+toolchain, `python3 <skill>/scripts/run check <app>` on every pull request, with no `paths`
+filter (required checks must report); in one, `check . --stack platform`. A first step
 running `changed <app>` sets the output `run` to skip an app the change misses. The checkout
 needs `fetch-depth: 0`, and the platform job `edited` among its `pull_request` types.
 
@@ -119,7 +119,7 @@ what = "mocks the tax service it tests"
 
 Report the findings per app and check, and the few that matter most (cycles,
 cross-feature imports). Report `secrets` and `vulnerabilities` first and apart: a committed
-secret must be rotated regardless. Then ask whether to accept them as the starting debt. Only
+secret must be rotated regardless. Then ask whether to accept them into the baselines. Only
 with a yes:
 
 ```bash
@@ -140,7 +140,7 @@ versions must match the apps', added steps are the repository's to keep current,
 Then propose two cleanups, each on its own branch:
 
 1. **Docs**, first: the `stray-doc`, `repeated-text` and `claude-md-content` findings sorted as
-   the fixing guide says, and the `docs` entries' lines cut (a `README.md`
+   the fixing guide says, and the lines debt entries of kind `docs` name, cut (a `README.md`
    line for whoever changes the code moves to an `AGENTS.md`). It only moves, merges and deletes.
 2. **Tests**, per app, from the `test` and `e2e` entries: the missing E2E tests, then deleting
    the tests they replace, so no flow goes uncovered; the user accepts each deletion's `tamper`

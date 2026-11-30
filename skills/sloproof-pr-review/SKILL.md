@@ -53,7 +53,7 @@ A problem that turns up in a second pull request deserves a rule or a check (the
 Each comment is what a thoughtful colleague would write, held to the shared *Write plainly* rule:
 
 - **One point, on its line,** in a sentence or two: what is wrong and why it matters (the bug,
-  the cost, or the rule or skill it breaks, by name). No greeting, praise, hedging or recap.
+  the cost, or the rule or skill it breaks, by name).
 - **The problem, not the fix.** No code, no suggestion block, no step-by-step change: the author
   owns the solution. Where the direction is not obvious, name what to look at (the existing
   helper, the skill, the pattern elsewhere in the code), not how to write it.

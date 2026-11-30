@@ -1,8 +1,7 @@
 # Commits and pull requests
 
 How a change is handed over, whoever commits it. The `handover` check enforces the headers and
-that a description exists; the rest is for the person writing them. Commit, push and open a pull
-request only when the user asks, and only the steps they ask for.
+that a description exists; the rest is for the person writing them.
 
 ## Before committing
 

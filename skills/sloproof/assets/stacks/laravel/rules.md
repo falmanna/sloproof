@@ -2,7 +2,7 @@
 
 - **Layers point down:** controllers → services → models, with a repository between services
   and models only for a query several services share. Nothing below `Http`
-  knows it; models know no service or repository. (`laravel-layers`)
+  uses `Http`; models use no service or repository. (`laravel-layers`)
 - **Thin controllers:** a controller authorizes, hands a FormRequest's validated data to a
   service, and returns an API Resource. No inline validation, no `DB::`. (`laravel-layers`)
 - **One seam per dependency:** a facade or SDK the app wraps (storage, payments, SMS) is used

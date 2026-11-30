@@ -4,8 +4,7 @@
   (`components/`, `lib/`, `hooks/`, `stores/`, `constants/`, `types/`, `utils/`) never imports a feature.
   What two features need moves to the shared directory of its kind. (`depcruise`)
 - **No import cycles** (`deslop`), **no unused exports** (`knip`), **no barrel files**
-  (`opengrep`). An export nobody imports is interface without a user: delete it or make it
-  private.
+  (`opengrep`).
 - **Server state is TanStack Query**, in the feature's API hooks over the app's one HTTP client.
   Never `fetch` in a component, never fetch in `useEffect`.
 - **Routes are thin:** a route file mounts a screen; the logic lives in the feature.
