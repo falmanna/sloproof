@@ -1,9 +1,7 @@
 # The checks
 
 What each check finds. `sp list` shows which checks each stack runs; the settings are in
-[config.md](config.md), and how to fix each finding in [fixing.md](fixing.md). The tools the
-standard owns are pinned in [`../assets/tools.toml`](../assets/tools.toml); a check whose tool is
-missing fails, never passing silently. The baseline idea and the `layout` and `deslop` checks
+[config.md](config.md), and how to fix each finding in [fixing.md](fixing.md). The baseline idea and the `layout` and `deslop` checks
 come from [deslop-please](https://github.com/deterministic-machines/deslop-please).
 
 | Check | Tool | Finds |
@@ -25,8 +23,8 @@ come from [deslop-please](https://github.com/deterministic-machines/deslop-pleas
 | `dart-format` | the app's `dart format` | unformatted files |
 | `dart-analyze` | the app's `dart analyze` and `analysis_options.yaml` | analyzer errors, warnings and lints |
 | `flutter-layers` | this tool | `core/`/`shared/` importing features, one feature importing another, `ui → cubit → data` broken, widgets importing repositories, cubits importing Flutter, a package outside its one wrapper |
-| `deslop` | this tool, reading each stack's code through its own analyzer: the TypeScript compiler (with Vue's SFC parser), PHPStan with Larastan, the Dart analyzer, Python's `ast` with Odoo's models | sibling modules using each other in a circle (`module-cycle`), things that know each other in a circle across modules (`tangle`), a class's fields worked on by code outside it (`field-leak`), directories that show as much as they hide (`shallow-module`): [deslop-please](https://github.com/deterministic-machines/deslop-please)'s rules, the same in every stack |
-| `sync` | this tool | an `AGENTS.md` missing or with a stale shared section, or linking to nothing; a sentence a repository wrote in one `AGENTS.md`, `CLAUDE.md` or `README.md` and again in another, or that restates the shared rules (`repeated-text`); a `CLAUDE.md` holding more than `@AGENTS.md` (or linked to it); a sloproof workflow missing, edited or orphaned |
+| `deslop` | this tool, reading each stack's code through its own analyzer: the TypeScript compiler (with Vue's SFC parser), PHPStan with Larastan, the Dart analyzer, Python's `ast` with Odoo's models | sibling modules using each other in a circle (`module-cycle`), things that know each other in a circle across modules (`tangle`), a class's fields worked on by code outside it (`field-leak`), directories that show as much as they hide (`shallow-module`): the same rules in every stack |
+| `sync` | this tool | an `AGENTS.md` missing or with a stale shared section (`missing`, `stale-part`), leaving out a rule that does not exist (`unknown-rule`), or linking to nothing (`broken-link`); a sentence a repository wrote in one `AGENTS.md`, `CLAUDE.md` or `README.md` and again in another, or that restates the shared rules (`repeated-text`); a `CLAUDE.md` holding more than `@AGENTS.md` (`claude-md-content`; a symlink passes); a sloproof workflow missing, edited or orphaned (`missing-workflow`, `stale-workflow`, `orphan-workflow`) |
 | `docs` | this tool | a tracked doc outside a fact's homes (`stray-doc`): anything but an `AGENTS.md`, `CLAUDE.md`, `README.md`, `LICENSE.md` or `SECURITY.md`, a file under `.github/`, or the skills, subagents, commands and path-scoped rules an agent loads, unless the root config keeps it under `[docs] keep`; a skill the repository wrote that an agent cannot load: a `name` other than its folder's, or a `description` missing or over the Agent Skills limit (`skill-invalid`) |
 | `debt` | this tool | in `.sloproof/debt.toml`, a malformed entry (`debt-invalid`) or one naming a path that is gone (`debt-gone`) |
 | `doc-growth` | this tool, against the change's base | an edited doc that ends with more words of the repository's own than it had (`doc-grew`); installed skills are left out |
@@ -38,17 +36,17 @@ come from [deslop-please](https://github.com/deterministic-machines/deslop-pleas
 | `misconfig` | Trivy | Dockerfiles and infrastructure files that run as root or expose what they should not, at high or critical |
 | `tamper` | this tool, against the change's base | deleted, removed, skipped or focused tests, test-runner configs that newly leave tests out, and CI steps made unable to fail or test commands dropped |
 | `comments` | this tool, in the lines the change adds | comments about the edit rather than the code (`edit-narration`), placeholders for missing code (`placeholder-comment`), code left in a `//` comment (`commented-out-code`) |
-| `handover` | this tool, against the change's base and the pull request event | a pull request title, and commits where they land as they are, that are no Conventional Commits header or say nothing (`pr-title`, `commit-message`); a pull request with no description of its own (`pr-description`); where the repository sets a limit, more lines added than it, lockfiles and generated code left out (`change-too-large`) |
+| `handover` | this tool, against the change's base and the pull request event | a pull request title, or each commit that lands as is (merge, rebase), with no Conventional Commits header or saying nothing (`pr-title`, `commit-message`); a pull request with no description of its own (`pr-description`); where the repository sets a limit, more lines added than it, lockfiles and generated code left out (`change-too-large`) |
 
 ## In GitHub
 
 `sync` writes one workflow per app. Its first job runs `sp changed <app>`; when the change
-reaches the app (its files, the files above it, the skill, `[ci] watch`), the check sets up the
-app's toolchain, caches the pinned linters and runs `sp check <app>`, else it is skipped, which
-passes, so it can be a required check. The platform
+reaches the app (its files, files directly in a directory above it, the skill, `[ci] watch`), the second job sets up the
+app's toolchain, caches the pinned linters and runs `sp check <app>`; otherwise it is skipped, which
+counts as passing, so it can be required. The platform
 workflow runs on every pull request with the full history, again when its title or description
 is edited, and weekly for new advisories. Findings over the baseline are annotated on their lines
-in "Files changed" (GitHub shows 10 per step; the log has all), one about the whole change on the
+in "Files changed" (GitHub shows 10 per step; the log has all), a finding about the whole change on the
 run, and the job summary gets a table per app.
 
 A repository that does not carry the skill can call the root [`action.yml`](../../../action.yml)

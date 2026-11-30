@@ -7,8 +7,8 @@
 - **Server code stays on the server.** Client code never imports a feature's `server/` or
   `worker/`; it reaches them through a route handler, a server action or a procedure
   (`depcruise`). Server files carry `import "server-only"` (`opengrep`).
-- **No import cycles** (`deslop`) **and no unused exports** (`knip`); a composition root the app
-  names (`composition-roots`) is the one place that may use what uses it.
+- **No import cycles** (`deslop`), except through the app's `composition-roots`, **and no unused
+  exports** (`knip`).
 - **One seam per dependency:** a queue, logger, ORM dialect or SDK is imported only in the module
   that wraps it (the app's `[nextjs.seams]`) (`depcruise`); `process.env` is read only in the env
   modules (`opengrep`).

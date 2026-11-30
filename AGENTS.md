@@ -67,8 +67,8 @@ repository that installs them; nothing else is.
 
 `stacks/rules.md` and `stacks/<stack>/rules.md` land in every repository's `AGENTS.md` files,
 so each line costs every agent's context there. Keep them to rules that hold
-for every app of the stack, one line each, none a check already enforces without naming
-it, and none another part already says. A rule only one app needs belongs in its
+for every app of the stack, one line each naming the check that enforces it, if
+any, and none another part already says. A rule only one app needs belongs in its
 own `AGENTS.md`.
 
 ## Adding a check
@@ -102,8 +102,8 @@ and publishes `v<version>`.
 ## Engineering standards
 
 Kept current by `sloproof sync`: change it in `falmanna/sloproof`, never
-here. Each app's `AGENTS.md` adds its stack's rules and its own; none relaxes a rule here. They
-hold every step of a change, and every message, to [No AI Slop](https://www.slopmanifesto.com/):
+here. Each app's `AGENTS.md` adds its stack's rules and its own; none relaxes a rule here. These rules
+hold every step of a change to [No AI Slop](https://www.slopmanifesto.com/):
 what you hand someone must cost them less to take in than it cost you to make.
 
 ### Working
@@ -219,7 +219,7 @@ what you hand someone must cost them less to take in than it cost you to make.
 
 - **A fact has one home:** the code, else the config and infrastructure files, else the
   `AGENTS.md` of the directory it is about; a topic only some changes need is a skill. A
-  `README.md` is for people who will not change the code. Others link; none copies. (`sync`)
+  `README.md` is for people who will not change the code. Elsewhere, link to it; never copy. (`sync`)
 - **No other docs:** plans, status and history live in the pull request or issue, the debt no
   check sees in `.sloproof/debt.toml`; API references are generated. A doc another party reads
   is listed under `[docs] keep`. (`docs`)

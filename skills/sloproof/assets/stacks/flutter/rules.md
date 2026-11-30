@@ -1,10 +1,9 @@
 ## Flutter standards
 
-- **Layers:** features over what no feature owns (by default `features/<feature>/{ui,cubit,data}`
-  over `core/` and `shared/`; the app's `[flutter]` layout). Layers point down; a widget reaches
-  data through the state layer, never a repository; the state layer imports nothing from Flutter
-  but `foundation.dart`. What no feature owns imports no feature, and a feature imports no other
-  feature. (`flutter-layers`)
+- **Layers:** features (by default `features/<feature>/{ui,cubit,data}`, set in `[flutter]`) sit
+  over `core/` and `shared/`, which import no feature; no feature imports another. Layers point
+  down; a widget reaches data through the state layer, never a repository; the state layer
+  imports nothing from Flutter but `foundation.dart`. (`flutter-layers`)
 - **One seam per dependency:** a plugin or SDK is imported only in the wrapper that owns it
   (the app's `[flutter.seams]`). (`flutter-layers`)
 - **Never trust backend data:** no `!`, `as` or `int.parse` on it; models parse defensively and

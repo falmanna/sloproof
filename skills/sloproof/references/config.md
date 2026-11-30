@@ -100,9 +100,8 @@ dashboard = ["orders"]
 "package:dio/" = ["lib/core/network/", "/data/"]
 ```
 
-The repository root's `.sloproof/config.toml` takes `[checks] skip`, the shared rules that do
-not apply to the repository, the docs another party reads, which the `docs` check keeps, what the security checks report, the
-tests `tamper` guards beyond the usual names, and what a change may hand its reviewer:
+The repository root's `.sloproof/config.toml` also takes `[checks] skip` and the sections below: shared
+rules left out, docs kept, security levels and paths, extra test paths, and the limits on a change:
 
 ```toml
 [rules]
@@ -137,8 +136,8 @@ needs `fetch-depth: 0`. `handover` reads the title and description from the GitH
 event, so the platform workflow reruns when they are edited.
 
 **Change-scoped checks** (`tamper`, `comments`, `handover`, `doc-growth`) read only the change, so
-what the user accepts in one holds only in the change that commits its baseline: an allowance an earlier change
-left counts for nothing, and `--prune` on the base removes it. `--update` accepts them only when
+a finding accepted into their baseline holds only for the change that commits it: later changes
+ignore it, and `--prune` on the base removes it. `--update` accepts them only when
 named with `--only`.
 
 Keys that turn a check or a rule off, leave code out of one or loosen it (`[checks] skip`,

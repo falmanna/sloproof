@@ -7,7 +7,7 @@
   change. Third-party addons are pinned requirements, never copied or edited.
 - **Every public model method is an RPC endpoint.** Helpers are `_`-prefixed or `@api.private`;
   button and `action_*` methods stay public and check access themselves, and a controller
-  authorizes as well as the access rules and record rules.
+  checks authorization itself, on top of access and record rules.
 - **The ORM, in batches.** No SQL where the ORM can say it; never `env.cr.execute` with a
   formatted string (`ruff`). No query per record in a loop: prefetch, `read_group`, `search` once.
   `sudo()` only with a reason, on the narrowest recordset.

@@ -4,8 +4,7 @@
   other feature, and shared code (`components/`, `composables/`, `utils/`, `stores/`,
   `plugins/`, `layouts/`, `constants/`, `types/`) never imports a feature. What two features need moves to shared
   code. (`depcruise`)
-- **No import cycles** (`deslop`), **no unused exports** (`knip`). An export nobody imports is
-  interface without a user.
+- **No import cycles** (`deslop`), **no unused exports** (`knip`).
 - **Auto-import only what is truly global:** Vue's own APIs and the shared `components/`. A
   feature's components and composables are imported explicitly, so the dependency graph can
   see them.

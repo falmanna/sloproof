@@ -1,8 +1,6 @@
 # Fixing what the checks find
 
-Runs `sp check` on one app and fixes the findings over its baseline: it edits code and baselines,
-and commits nothing. The checks are
-deterministic; the fix is a design decision, not a way to quiet the check.
+The checks are deterministic; the fix is a design decision, not a way to quiet the check.
 
 ## 1. Run the checks
 
@@ -46,7 +44,7 @@ Per kind of finding, the question to answer before writing code:
 | `not-to-dev-dependency` | Move the package to `dependencies`: shipped code needs it. |
 | `missing`, `stale-part`, `missing-workflow`, `stale-workflow`, `orphan-workflow` | Run `sp sync`. Never edit inside the `sloproof` markers or a generated workflow. |
 | `unknown-rule` | Spell the name as the section's heading or the rule's bold title reads in the shared section, or drop it from `[rules] leave-out`. |
-| `claude-md-content` | `sp sync --move-claude-md` moves them to the `AGENTS.md` beside it. |
+| `claude-md-content` | `sp sync --move-claude-md` moves its content to the `AGENTS.md` beside it. |
 | `doc-grew` | Say it in fewer words, cutting what the code or another file says, until the doc is no longer than it was. If the change still needs the words, ask the user to accept them. |
 | `repeated-text` | Which file is the sentence's one home (the shared rules, *Docs*)? Keep it there and, where the other file needs it, link to it; a sentence that restates the shared rules is deleted, since every agent already reads them. |
 | `broken-link` | Point the link at the file's current home, or drop it. |
@@ -62,7 +60,7 @@ Per kind of finding, the question to answer before writing code:
 | `server-file-without-server-only` | Add `import "server-only";` as the file's first import. If client code needs the file, the file is in the wrong place. |
 | `raw-sql-interpolation` | Pass each value as a binding (`?` and an array), or say the query with the query builder. A column or table name chosen at run time comes from a fixed list in the code. |
 | `tls-verification-off` | Turn verification back on. If the server's certificate is private, give the client its CA. |
-| `vulnerabilities` (an advisory id) | Upgrade the package to the fixed version (or the direct dependency that pulls it in), on a branch of its own, and run the app's E2E tests. A change answers only for the lockfiles it touches; the weekly run reports the rest. |
+| `vulnerabilities` (an advisory id) | Upgrade the package to the fixed version (or the direct dependency that pulls it in), on a branch of its own, and run the app's E2E tests. |
 | `secrets` | Move the value to an environment variable, listed in `.env.example`, never printing or repeating it, and tell the user to rotate it: it stays in the history. A public client key (Firebase or Maps) goes in the baseline, with the user's approval. |
 | `misconfig` (`DS-…` in Dockerfiles; other Trivy ids in infrastructure files) | Do what the message says, in the file it names; for `DS-0002`, create a user and switch to it after the steps that need root. |
 | `test-file-deleted`, `tests-removed`, `test-skipped`, `test-focused`, `test-config-loosened`, `ci-loosened`, `ci-tests-removed` | Put the test or the step back and fix what fails. Deleting a test that is not worth fixing is the user's call: ask, and with a yes, `sp check . --only tamper --update` once it reports only that deletion, and commit the baseline with the change ([config.md](config.md), *Change-scoped checks*). |
