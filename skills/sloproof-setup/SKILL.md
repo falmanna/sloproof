@@ -4,7 +4,7 @@ description: Adopts or updates sloproof, the engineering standards, in a reposit
 argument-hint: "[update]"
 allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *), Bash(python ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *), Bash(py ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *)
 metadata:
-  version: "0.11.0"
+  version: "0.10.0"
 ---
 
 # Set up the standards in a repository

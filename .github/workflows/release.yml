@@ -1,6 +1,6 @@
-# One click releases (Actions → Release → Run workflow). A version the files carry that has no
-# release yet is released as it is; otherwise it is bumped in pyproject.toml and every SKILL.md
-# and committed to main first. The notes list the pull requests since the last release.
+# One click releases (Actions → Release → Run workflow): bumps the version in pyproject.toml and
+# every SKILL.md, commits it to main, tags it and publishes notes listing the pull requests since
+# the last release.
 name: Release
 
 on:
@@ -32,26 +32,23 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0  # the tags and the commits since the last one
-      - name: Bump the version unless it is unreleased
+      - name: Bump the version
         id: version
         env:
           BUMP: ${{ inputs.bump }}
           GH_TOKEN: ${{ github.token }}
         run: |
           current=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
-          if ! git rev-parse -q --verify "refs/tags/v$current" >/dev/null; then
-            echo "version=$current" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          log=$(git log --format='%s%n%b' "v$current..HEAD")
+          last=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          log=$(git log --format='%s%n%b' ${last:+"$last..HEAD"})
           if [ -z "$log" ]; then
-            echo "::error::nothing merged since v$current"
+            echo "::error::nothing merged since $last"
             exit 1
           fi
           if [ "$BUMP" = auto ]; then
-            if grep -qE '^[a-z]+(\([^)]*\))?!:|^BREAKING CHANGE' <<<"$log"; then BUMP=major
-            elif grep -qE '^feat(\([^)]*\))?:' <<<"$log"; then BUMP=minor
-            else BUMP=patch; fi
+            if grep -qE '^[a-z]+(\([^)]*\))?!:|^BREAKING CHANGE' <<<"$log"; then BUMP="major"
+            elif grep -qE '^feat(\([^)]*\))?:' <<<"$log"; then BUMP="minor"
+            else BUMP="patch"; fi
           fi
           IFS=. read -r major minor patch <<<"$current"
           case "$BUMP" in
