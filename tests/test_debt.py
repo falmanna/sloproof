@@ -1,0 +1,80 @@
+"""`debt`: the debt file's shape and paths, and its entries in `hotspots`."""
+
+import contextlib
+import io
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from sloproof import hotspots
+from sloproof.checks import debt
+from sloproof.context import App
+
+HEADER = 'surveyed = 2026-01-31\ncommit = "abc123"\n'
+TEST = '[[debt]]\nkind = "test"\npath = "api/tests/test_totals.py"\nverdict = "replace"\nwhat = "mocks it"\n'
+
+
+class DebtTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        (self.root / "api/tests").mkdir(parents=True)
+        (self.root / "api/tests/test_totals.py").write_text("x = 1\n", encoding="utf-8")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def found(self, text: str) -> list[tuple[str, str]]:
+        (self.root / ".sloproof").mkdir(exist_ok=True)
+        (self.root / debt.FILE).write_text(text, encoding="utf-8")
+        return [(d.rule, d.message) for d in debt.check(App(self.root, "platform"))]
+
+    def test_no_file_is_no_debt(self):
+        self.assertEqual(debt.check(App(self.root, "platform")), [])
+
+    def test_a_well_formed_file_passes(self):
+        gap = '[[debt]]\nkind = "review"\nwhat = "main takes direct pushes"\n'
+        self.assertEqual(self.found(HEADER + TEST + gap), [])
+
+    def test_the_survey_day_and_commit_are_required(self):
+        rules = [rule for rule, _ in self.found(TEST)]
+        self.assertEqual(rules, ["debt-invalid", "debt-invalid"])
+
+    def test_an_entry_missing_its_fields_is_invalid(self):
+        entry = '[[debt]]\nkind = "test"\nverdict = "keep"\n'
+        messages = [message for _, message in self.found(HEADER + entry)]
+        self.assertEqual(len(messages), 3)
+        self.assertIn("`what`", messages[0])
+        self.assertIn("`verdict`", messages[1])
+        self.assertIn("no `path`", messages[2])
+
+    def test_an_entry_naming_a_gone_path_is_reported(self):
+        (self.root / "api/tests/test_totals.py").unlink()
+        self.assertEqual([rule for rule, _ in self.found(HEADER + TEST)], ["debt-gone"])
+
+    def test_unreadable_toml_is_invalid(self):
+        self.assertEqual([rule for rule, _ in self.found("surveyed = \n")], ["debt-invalid"])
+
+
+class DebtHotspotsTest(unittest.TestCase):
+    def test_an_apps_debt_entries_count_as_findings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+            subprocess.run([*git, "init", "-q", "-b", "main"], cwd=root, check=True)
+            (root / "api/tests").mkdir(parents=True)
+            (root / ".sloproof").mkdir()
+            (root / debt.FILE).write_text(HEADER + TEST, encoding="utf-8")
+            for n in range(2):
+                (root / "api/tests/test_totals.py").write_text(f"x = {n}\n", encoding="utf-8")
+                subprocess.run([*git, "add", "-A"], cwd=root, check=True)
+                subprocess.run([*git, "commit", "-qm", str(n)], cwd=root, check=True)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                hotspots.run(App(root / "api", "odoo"), [], "10 years ago", 5)
+            self.assertIn("tests/test_totals.py  debt 1", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

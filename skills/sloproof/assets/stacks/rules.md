@@ -109,8 +109,8 @@ what you hand someone must cost them less to take in than it cost you to make.
   the same change as the flow. Below that, test only an invariant whose failure is costly and
   silent: money, permissions, data a migration rewrites, a contract another system reads.
 - **A test proves the outcome:** it walks the use case through the inputs that change the result
-  (edge cases, roles, failures) and asserts what the user and the data end up with at each step;
-  it never mocks what it tests.
+  (edge cases, roles, failures) and asserts what the user and the data end up with; it never
+  mocks what it tests.
 - **A test exists only while CI runs it and it passes:** fix a broken, skipped or flaky test, or
   propose deleting it; never disable or delete it to get green. (`tamper`)
 
@@ -119,8 +119,9 @@ what you hand someone must cost them less to take in than it cost you to make.
 - **A fact has one home:** the code, else the config and infrastructure files, else the
   `AGENTS.md` of the directory it is about; a topic only some changes need is a skill. A
   `README.md` is for people who will not change the code. Others link; none copies. (`sync`)
-- **No other docs:** plans, status and history live in the pull request or issue; API references
-  are generated. A doc another party reads is listed under `[docs] keep`. (`docs`)
+- **No other docs:** plans, status and history live in the pull request or issue, the debt no
+  check sees in `.sloproof/debt.toml`; API references are generated. A doc another party reads
+  is listed under `[docs] keep`. (`docs`)
 - **Write the least that is true:** change the line that changed; current state only. An edited
   doc never grows unless the user accepts it (`doc-growth`); a `CLAUDE.md` holds only
   `@AGENTS.md`. (`sync`)
@@ -135,5 +136,4 @@ what you hand someone must cost them less to take in than it cost you to make.
 - **Local first:** the compose file runs every app with the cloud's services and versions, and
   changes with the cloud in the same pull request.
 - **The pipeline:** a pull request runs the checks, builds the images and runs the E2E tests;
-  `main` deploys stage; prod is a release. Migrations run as a job first; every step is safe to
-  run twice.
+  `main` deploys stage; prod is a release. Migrations run as a job first.

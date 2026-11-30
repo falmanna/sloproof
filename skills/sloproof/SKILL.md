@@ -18,7 +18,7 @@ The commands, each doing what its name says and nothing more:
 
 | Command | Does |
 |---|---|
-| `/sloproof-setup [update]` | adopts or updates the standards in a repository, fitted to it |
+| `/sloproof-setup [update\|survey]` | adopts, updates or resurveys the standards in a repository, fitted to it |
 | `/sloproof-final-pass` | reviews finished work against the rules and the checks, and fixes what it finds |
 | `/sloproof-pr-review <pr> [pending]` | reviews a pull request; with `pending`, writes the comments into your pending GitHub review |
 
@@ -26,8 +26,7 @@ The rules each holds work to are the shared section of the root `AGENTS.md`.
 
 ## The command-line tool
 
-`scripts/run` runs the checks for people, scripts and GitHub workflows alike, so what
-passes here passes in CI. Below and in the other sloproof skills, `sp` stands for:
+`scripts/run` runs the checks locally and in CI alike, so what passes here passes there. Below and in the other sloproof skills, `sp` stands for:
 
 ```bash
 python3 ${CLAUDE_SKILL_DIR}/scripts/run     # Windows: py instead of python3
@@ -39,10 +38,10 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/run     # Windows: py instead of python3
 |---|---|
 | `sp init <app>` | writes the app's `.sloproof/config.toml` from what its files show |
 | `sp check <app>` | the app's checks, held to its baselines in `<app>/.sloproof/` |
-| `sp check .` | the repository's checks: secrets, vulnerable packages, Dockerfiles, workflows, `AGENTS.md` files and docs; and, against the change's base, weakened tests and CI, the comments and doc growth it adds, its commits and pull request; and the root app's, if the root is one |
+| `sp check .` | the repository's checks: secrets, vulnerable packages, Dockerfiles, workflows, `AGENTS.md` files, docs and the debt file; and, against the change's base, weakened tests and CI, the comments and doc growth it adds, its commits and pull request; and the root app's, if the root is one |
 | `sp check <app> --prune` | lowers the baselines after fixes; anyone may run it |
 | `sp check <app> --update` | accepts every current finding of the checks it runs as debt: **only with the user's approval** (the shared rules, *Working*) |
-| `sp hotspots <app>` | the app's files ranked by commits times findings: where to pay debt first |
+| `sp hotspots <app>` | the app's files ranked by commits times findings and debt entries |
 | `sp sync` | writes the shared `AGENTS.md` sections, a `CLAUDE.md` beside each, and the `sloproof*.yml` workflows |
 | `sp list` | the stacks and their checks |
 

@@ -4,6 +4,7 @@ from .. import deslop, sync
 from . import (
     comments,
     complexity,
+    debt,
     docs,
     duplication,
     flutter_layers,
@@ -82,6 +83,7 @@ STACKS = {
     "platform": {
         "sync": sync.check,
         "docs": docs.check,
+        "debt": debt.check,
         "doc-growth": docs.growth,
         "actionlint": tools.actionlint,
         "shellcheck": tools.shellcheck,

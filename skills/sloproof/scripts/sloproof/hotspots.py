@@ -2,7 +2,7 @@
 
 A file that changes often and holds many findings costs something on every change; one that
 never changes costs nothing, however many findings it holds. Each file's score is its commits in
-the period times its findings from the app's checks.
+the period times its findings from the app's checks and its entries in the debt file.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from . import changes
-from .checks import CHANGES, STACKS
+from .checks import CHANGES, STACKS, debt
 from .context import App
 from .diagnostics import ToolError
 
@@ -75,6 +75,10 @@ def run(app: App, runs: list[tuple[App, str, str]], since: str, top: int) -> int
             continue
         for d in found:
             findings.setdefault(d.path, Counter())[label] += 1
+    for entry in debt.entries(app):
+        path = entry.get("path")
+        if isinstance(path, str) and path.startswith(app.prefix):
+            findings.setdefault(path.removeprefix(app.prefix), Counter())["debt"] += 1
     spots = rank(churn(app, since), findings)[:top]
     if not spots:
         print(f"no file with findings changed since {since}")
