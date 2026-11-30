@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 from urllib.request import url2pathname
 
-from ..context import CONFIG_DIR, App, run
+from ..context import CONFIG_DIR, App, checked_project, run, tsconfig
 from ..diagnostics import Diagnostic, ToolError, relative
 from ..toolchain import app_tool, cache_dir, node_tool, php_tool, python_path, python_tool
 
@@ -217,7 +217,7 @@ def parse_tsc(text: str, root: Path) -> list[Diagnostic]:
 
 def typecheck(app: App) -> list[Diagnostic]:
     default = ["vue-tsc" if app.stack == "vue" else "tsc", "--noEmit", "--pretty", "false"]
-    default += ["-p", project] if (project := _checked_project(app)) else []
+    default += ["-p", project] if (project := checked_project(app)) else []
     argv = app.section(app.stack).get("typecheck", default)
     result = run([*app_tool(argv[0], app), *argv[1:]], app.dir, {0, 1, 2})
     diagnostics = parse_tsc(result.stdout, app.dir)
@@ -226,32 +226,6 @@ def typecheck(app: App) -> list[Diagnostic]:
             f"{argv[0]} failed without a diagnostic:\n{(result.stdout + result.stderr)[-2000:]}"
         )
     return diagnostics
-
-
-def tsconfig(app: App) -> str:
-    """The TypeScript project depcruise and deslop read: the app's `tsconfig`, else the project a
-    solution-style `tsconfig.json` points at, else `tsconfig.json`."""
-    return app.section(app.stack).get("tsconfig") or _checked_project(app) or "tsconfig.json"
-
-
-def _checked_project(app: App) -> str | None:
-    """The project that holds the source when `tsconfig.json` only lists references (`"files": []`),
-    which a plain `--noEmit` run would check nothing of."""
-    path = app.dir / "tsconfig.json"
-    if not path.exists():
-        return None
-    text = re.sub(
-        r"(?m)^\s*//[^\n]*$|/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.DOTALL
-    )
-    try:
-        config = json.loads(re.sub(r",(\s*[}\]])", r"\1", text))
-    except json.JSONDecodeError:
-        return None
-    if config.get("files") != [] or not config.get("references"):
-        return None
-    refs = [ref["path"] for ref in config["references"]]
-    chosen = next((r for r in refs if "app" in r), refs[0])
-    return chosen if chosen.endswith(".json") else f"{chosen}/tsconfig.json"
 
 
 def parse_depcruise(text: str) -> list[Diagnostic]:

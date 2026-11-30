@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -102,11 +103,9 @@ class Model:
     def has_children(self, node: int) -> bool:
         return node in self._parents
 
-    @property
+    @cached_property
     def _parents(self) -> set[int]:
-        if not hasattr(self, "_parent_set"):
-            self._parent_set = {n.parent for n in self.nodes if n.parent is not None}
-        return self._parent_set
+        return {n.parent for n in self.nodes if n.parent is not None}
 
 
 def load(data: dict[str, Any]) -> Model:

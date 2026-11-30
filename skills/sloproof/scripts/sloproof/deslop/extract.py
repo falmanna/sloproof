@@ -6,7 +6,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from ..context import App, run
+from ..context import App, run, tsconfig
 from ..diagnostics import ToolError
 from ..toolchain import node_home
 from .model import Model, read
@@ -27,13 +27,11 @@ def model(app: App) -> Model:
 
 
 def _typescript(app: App, output: Path) -> None:
-    from ..checks.tools import tsconfig as project
-
     config = app.section("deslop")
     source = config.get("src", app.section(app.stack).get("src", "src"))
-    tsconfig = project(app)
-    if not (app.dir / tsconfig).exists():
-        raise ToolError(f"{tsconfig} not found: set `tsconfig` under [{app.stack}]")
+    project = tsconfig(app)
+    if not (app.dir / project).exists():
+        raise ToolError(f"{project} not found: set `tsconfig` under [{app.stack}]")
     home = node_home()
     code = home / "deslop-typescript"
     shutil.copytree(HERE / "typescript", code, dirs_exist_ok=True)
@@ -45,7 +43,7 @@ def _typescript(app: App, output: Path) -> None:
             str(code / "extract.ts"),
             str(app.dir),
             source,
-            tsconfig,
+            project,
             str(output),
         ],
         app.dir,

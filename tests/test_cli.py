@@ -185,8 +185,7 @@ class AnyLayoutTest(unittest.TestCase):
 
 class TypecheckProjectTest(unittest.TestCase):
     def test_a_solution_tsconfig_checks_its_app_project(self):
-        from sloproof.checks.tools import _checked_project
-        from sloproof.context import App
+        from sloproof.context import App, checked_project
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -195,9 +194,9 @@ class TypecheckProjectTest(unittest.TestCase):
                 '{"path": "./tsconfig.app.json"},]\n}',
                 encoding="utf-8",
             )
-            self.assertEqual(_checked_project(App(root, "vue")), "./tsconfig.app.json")
+            self.assertEqual(checked_project(App(root, "vue")), "./tsconfig.app.json")
             (root / "tsconfig.json").write_text('{"include": ["src"]}', encoding="utf-8")
-            self.assertIsNone(_checked_project(App(root, "vue")))
+            self.assertIsNone(checked_project(App(root, "vue")))
 
 
 if __name__ == "__main__":
