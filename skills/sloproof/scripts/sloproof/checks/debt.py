@@ -38,7 +38,8 @@ def check(app: App) -> list[Diagnostic]:
 
 
 def entries(app: App) -> list[dict]:
-    """The file's well-formed entries, for the commands that read the debt."""
+    """The file's entries that are tables, for the commands that read the debt; the check reports
+    the malformed ones."""
     try:
         data = tomllib.loads((app.repo_root / FILE).read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError):

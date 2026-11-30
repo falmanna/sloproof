@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     spots = commands.add_parser(
-        "hotspots", help="rank an app's files by commits times findings: where to pay debt first"
+        "hotspots", help="rank an app's files by commits times findings and debt entries"
     )
     _target(spots)
     spots.add_argument("--since", default="12 months ago", help="the period (default: 12 months)")

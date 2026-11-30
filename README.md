@@ -11,14 +11,14 @@ beside it. Every step, and every message, follows [No AI Slop](https://www.slopm
 npx skills add falmanna/sloproof --skill '*'
 ```
 
-Then run `/sloproof-setup`: a wizard that asks each decision that is yours. To update, run
+Then run `/sloproof-setup`: a wizard asking only your decisions. To update, run
 `npx skills update -p`, then `/sloproof-setup update`.
 
 ## Commands
 
 | Command | Does |
 |---|---|
-| `/sloproof-setup [update]` | adopts or updates the standards, fitted to the repository |
+| `/sloproof-setup [update\|survey]` | adopts, updates or resurveys the standards, fitted to the repository |
 | `/sloproof-final-pass` | reviews finished work and fixes what it finds |
 | `/sloproof-pr-review <pr> [pending]` | reviews a pull request; with `pending`, comments in your pending GitHub review |
 
