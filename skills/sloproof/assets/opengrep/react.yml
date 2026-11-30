@@ -1,0 +1,9 @@
+# The React stack's own rules, beside web.yml.
+rules:
+  - id: barrel-file
+    message: "A file that only re-exports hides where things live: import from the file that defines them, and delete this one."
+    severity: ERROR
+    languages: [regex]
+    paths:
+      include: ["index.ts", "index.tsx", "index.js"]
+    pattern-regex: '\A(?:\s*(?://[^\n]*|/\*[\s\S]*?\*/|export\s+(?:type\s+)?(?:\*(?:\s+as\s+\w+)?|\{[^}]*\})\s+from\s+["''][^"'']+["''];?))+\s*\z'

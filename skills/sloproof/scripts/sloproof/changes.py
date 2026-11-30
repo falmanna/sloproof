@@ -1,0 +1,246 @@
+"""What the change under check is: where it left its base, and which files it touches.
+
+The base is `SLOPROOF_BASE` when set, else the pull request's base in GitHub Actions, else
+`main` (or `master`), local or fetched. The change is everything since that point, uncommitted
+edits included.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import posixpath
+import re
+import subprocess
+from dataclasses import dataclass
+from fnmatch import fnmatchcase
+from pathlib import Path, PurePosixPath
+
+from .context import App
+from .diagnostics import ToolError
+
+
+def _git(app: App, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", "-c", "core.quotepath=off", *args],
+        cwd=app.dir,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+
+
+def merge_base(app: App) -> str:
+    named = os.environ.get("SLOPROOF_BASE")
+    if not named and os.environ.get("GITHUB_BASE_REF"):
+        named = f"origin/{os.environ['GITHUB_BASE_REF']}"
+    candidates = [named] if named else ["origin/main", "main", "origin/master", "master"]
+    for ref in candidates:
+        found = _git(app, "merge-base", "HEAD", ref)
+        if found.returncode == 0:
+            return found.stdout.strip()
+    raise ToolError(
+        f"no base to compare with ({', '.join(candidates)}): fetch it, or set "
+        "SLOPROOF_BASE (in CI, check out with `fetch-depth: 0`)"
+    )
+
+
+def split_paths(output: str) -> list[str]:
+    """The paths of a `-z` listing: separated by NUL, so no path is quoted or split."""
+    return [name.strip("\n") for name in output.split("\0") if name.strip("\n")]
+
+
+def untracked(app: App, *where: str) -> list[str]:
+    """New files git does not ignore, relative to the app (or under `where`, from the root)."""
+    return split_paths(_git(app, *where, "ls-files", "-z", "--others", "--exclude-standard").stdout)
+
+
+def modified(app: App, base: str) -> list[tuple[str, str | None]]:
+    """(path on the base, path now or None when deleted) for every modified, renamed or deleted
+    file, uncommitted changes included; submodules left out."""
+    result = _git(
+        app, "diff", "--name-status", "-z", "-M", "--diff-filter=MRD", "--ignore-submodules",
+        *DIFF, base, "--", ".",
+    )  # fmt: skip
+    if result.returncode:
+        raise ToolError(f"`git diff` failed: {result.stderr.strip()[:500]}")
+    tokens, changed = split_paths(result.stdout), []
+    while tokens:
+        status = tokens.pop(0)
+        old = tokens.pop(0)
+        if status[0] in "RC":
+            changed.append((old, tokens.pop(0)))
+        else:
+            changed.append((old, None if status.startswith("D") else old))
+    return changed
+
+
+def touched(app: App, base: str) -> set[str]:
+    """Every path the change adds, modifies, renames or deletes, untracked files included."""
+    diff = _git(app, "diff", "--name-only", "-z", *DIFF, base, "--", ".")
+    return {*split_paths(diff.stdout), *untracked(app)}
+
+
+PROSE = ("*.md", "*.rst", "*.adoc")
+"""Docs no app check reads (MDX is code): a change to them alone reaches no app."""
+
+
+def reaches(app: App, also: list[str], watch: list[str]) -> bool:
+    """Whether the change touches what the app's checks read: a file in the app, one beside a
+    directory above it (a root lockfile or shared config), or one `also` matches, unless it is
+    prose; or one `watch` matches, prose too (globs from the repository root). True on the base
+    branch, or with no base."""
+    try:
+        base = merge_base(app)
+    except ToolError:
+        return True
+    if at_base(app, base):
+        return True
+    root = str(app.repo_root)
+    diff = _git(app, "-C", root, "diff", "--name-only", "-z", "--no-renames", base)
+    if diff.returncode:
+        raise ToolError(f"`git diff` failed: {diff.stderr.strip()[:500]}")
+    above = {"" if p == "." else p for p in map(str, PurePosixPath(app.prefix).parents)}
+    return any(
+        any(fnmatchcase(path, pattern) for pattern in watch)
+        or not any(fnmatchcase(posixpath.basename(path), prose) for prose in PROSE)
+        and (
+            path.startswith(app.prefix)
+            or posixpath.dirname(path) in above
+            or any(fnmatchcase(path, pattern) for pattern in also)
+        )
+        for path in [*split_paths(diff.stdout), *untracked(app, "-C", root)]
+    )
+
+
+def last_commit(app: App, path: Path) -> str | None:
+    """The last commit that wrote `path`, or None when none has."""
+    found = _git(app, "log", "-1", "--format=%H", "--", str(path)).stdout.strip()
+    return found or None
+
+
+def at_base(app: App, base: str) -> bool:
+    """True on the base branch itself (`main`, edits or not): there is no change to scope to. A
+    new branch that has not committed yet is a change, though it still points at the base."""
+    if _git(app, "rev-parse", "HEAD").stdout.strip() != base:
+        return False
+    branch = _git(app, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+    named = [os.environ.get("SLOPROOF_BASE"), os.environ.get("GITHUB_BASE_REF")]
+    return branch in {"main", "master", "HEAD", *(n.removeprefix("origin/") for n in named if n)}
+
+
+@dataclass(frozen=True)
+class Commit:
+    sha: str
+    subject: str
+    body: str
+
+
+def commits(app: App, base: str) -> list[Commit]:
+    """The change's own commits, oldest first, merges left out."""
+    result = _git(
+        app, "log", "--no-merges", "--reverse", "--format=%H%x1f%s%x1f%b%x1e", f"{base}..HEAD"
+    )
+    if result.returncode:
+        raise ToolError(f"`git log` failed: {result.stderr.strip()[:500]}")
+    found = []
+    for record in result.stdout.split("\x1e"):
+        if record.strip():
+            sha, subject, body = (record.strip("\n").split("\x1f") + ["", ""])[:3]
+            found.append(Commit(sha, subject, body.strip()))
+    return found
+
+
+HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+DIFF = ("--relative", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/")
+"""Paths relative to the app, and the same output whatever the user's git config says."""
+
+
+def _diff_path(header: str) -> str | None:
+    """The path a `+++ ` header names, or None for a deleted file."""
+    path = header[4:].rstrip("\t")
+    if path.startswith('"'):
+        path = _unquote(path[1:-1])
+    return path[2:] if path.startswith("b/") else None
+
+
+ESCAPES = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13, '"': 34, "\\": 92}
+
+
+def _unquote(text: str) -> str:
+    """A path git quoted: C escapes, and octal bytes for anything outside ASCII."""
+    out, i = bytearray(), 0
+    while i < len(text):
+        if text[i] == "\\" and i + 1 < len(text):
+            if text[i + 1] in ESCAPES:
+                out.append(ESCAPES[text[i + 1]])
+                i += 2
+                continue
+            out.append(int(text[i + 1 : i + 4], 8))
+            i += 4
+            continue
+        out += text[i].encode()
+        i += 1
+    return out.decode("utf-8", "replace")
+
+
+def added_lines(app: App, base: str) -> dict[str, list[tuple[int, str]]]:
+    """Per file the change adds or edits, its added lines as (line number, text), uncommitted
+    and untracked files included. Renamed lines are not added."""
+    result = _git(app, "diff", "-U0", "-M", *DIFF, base, "--", ".")
+    if result.returncode:
+        raise ToolError(f"`git diff` failed: {result.stderr.strip()[:500]}")
+    lines: dict[str, list[tuple[int, str]]] = {}
+    path, number, header = None, 0, False
+    for line in result.stdout.split("\n"):
+        if line.startswith("diff --git "):
+            path, header = None, True
+        elif header and line.startswith("+++ "):
+            path = _diff_path(line)
+        elif match := HUNK.match(line):
+            number, header = int(match.group(1)), False
+        elif path and not header and line.startswith("+"):
+            lines.setdefault(path, []).append((number, line[1:]))
+            number += 1
+    for path in untracked(app):
+        try:
+            text = (app.dir / path).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue  # binary or unreadable: no lines to read
+        lines[path] = list(enumerate(text.removesuffix("\n").split("\n"), 1)) if text else []
+    return lines
+
+
+def check_attr(app: App, attribute: str, paths: list[str]) -> dict[str, str]:
+    """Each path's value of a `.gitattributes` attribute (`set`, `unset`, `unspecified`, …)."""
+    result = subprocess.run(
+        ["git", "check-attr", "-z", "--stdin", attribute],
+        cwd=app.dir,
+        input="\0".join(paths) + "\0",
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    fields = result.stdout.split("\0")
+    return {fields[i]: fields[i + 2] for i in range(0, len(fields) - 2, 3)}
+
+
+def pull_request() -> dict | None:
+    """The pull request a GitHub Actions run checks (its title and body), or None."""
+    path = os.environ.get("GITHUB_EVENT_PATH")
+    if not path or not os.path.exists(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle).get("pull_request")
+    except (OSError, ValueError, AttributeError) as error:
+        raise ToolError(f"cannot read the GitHub event at {path}: {error}") from error
+
+
+def show(app: App, base: str, path: str) -> str:
+    """The file's text on the base (`path` relative to the app), or "" when it did not exist
+    there."""
+    result = _git(app, "show", f"{base}:./{path}")
+    return result.stdout if result.returncode == 0 else ""

@@ -1,0 +1,13 @@
+# Describes a Laravel app for the deslop rules (see deslop/model.py): PHPStan, with Larastan,
+# resolves what each name and member access means, and `ModelWriter` writes the model as JSON to
+# the file in SLOPROOF_DESLOP_OUTPUT. It reports no errors of its own.
+services:
+    -
+        class: Sloproof\Deslop\DeclarationCollector
+        tags: [phpstan.collector]
+    -
+        class: Sloproof\Deslop\UseCollector
+        tags: [phpstan.collector]
+    -
+        class: Sloproof\Deslop\ModelWriter
+        tags: [phpstan.rules.rule]

@@ -1,0 +1,22 @@
+# The Next.js stack's own rules, beside web.yml. `{source}` is the app's source (`[nextjs] src`)
+# and `{env-modules}` its env modules (`[nextjs] env-modules`), filled in before each run.
+rules:
+  - id: process-env-outside-env-modules
+    message: "Read configuration through the app's env modules, which validate it at start, never `process.env` directly."
+    severity: ERROR
+    languages: [typescript]
+    paths:
+      include: ["{source}"]
+      exclude: {env-modules}
+    patterns:
+      - pattern: process.env
+      - pattern-not-inside: process.env.NODE_ENV
+      - pattern-not-inside: process.env.NEXT_RUNTIME
+
+  - id: server-file-without-server-only
+    message: 'A server file starts with `import "server-only";`, so a client import of it fails the build instead of shipping it.'
+    severity: ERROR
+    languages: [regex]
+    paths:
+      include: ["**/server/**/*.ts", "**/server/**/*.tsx"]
+    pattern-regex: '\A(?![\s\S]*^import\s+["'']server-only["''];?\s*$)'

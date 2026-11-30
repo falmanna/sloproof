@@ -1,0 +1,353 @@
+"""`tamper` on a real repository: a branch that weakens its tests or CI, and `hotspots`."""
+
+import contextlib
+import io
+import os
+import subprocess
+import tempfile
+import unittest
+from collections import Counter
+from pathlib import Path
+from unittest import mock
+
+from sloproof import changes, hotspots
+from sloproof.checks import STACKS, tamper
+from sloproof.cli import main
+from sloproof.context import App
+from sloproof.diagnostics import Diagnostic, ToolError
+
+PEST = """<?php
+it('lists reports', function () {
+    expect(true)->toBeTrue();
+});
+
+it('hides archived reports', function () {
+    expect(true)->toBeTrue();
+});
+"""
+PYTEST = """def test_totals():
+    assert True
+
+
+def test_rounding():
+    assert True
+"""
+WORKFLOW = """on: pull_request
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: php artisan test
+      - run: npx playwright test
+"""
+
+
+class TamperTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.git("init", "-q", "-b", "main")
+        self.write("tests/Feature/ReportTest.php", PEST)
+        self.write("addons/report/tests/test_totals.py", PYTEST)
+        self.write("addons/report/tests/test_other.py", PYTEST)
+        self.write(".github/workflows/ci.yml", WORKFLOW)
+        self.write("src/report.py", "x = 1\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "base")
+        self.git("checkout", "-qb", "change")
+        self.env = mock.patch.dict(os.environ, {"SLOPROOF_BASE": "main", "GITHUB_BASE_REF": ""})
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        self.tmp.cleanup()
+
+    def git(self, *args):
+        subprocess.run(
+            ["git", "-c", "user.email=t@t", "-c", "user.name=t", *args], cwd=self.root, check=True
+        )
+
+    def write(self, path, text):
+        (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / path).write_text(text, encoding="utf-8")
+
+    def found(self):
+        return sorted((d.path, d.rule) for d in tamper.check(App(self.root, "platform")))
+
+    def test_an_ordinary_change_is_clean(self):
+        self.write("src/report.py", "x = 2\n")
+        self.write(
+            "addons/report/tests/test_totals.py", PYTEST + "\n\ndef test_new():\n    assert True\n"
+        )
+        self.assertEqual(self.found(), [])
+
+    def test_weakened_tests_and_ci_are_reported_committed_or_not(self):
+        self.write(
+            "tests/Feature/ReportTest.php",
+            PEST.replace("expect", "$this->markTestSkipped('later');\n    expect", 1),
+        )
+        self.write("addons/report/tests/test_totals.py", PYTEST.split("\n\n\n")[0] + "\n")
+        (self.root / "addons/report/tests/test_other.py").unlink()
+        self.write(
+            ".github/workflows/ci.yml",
+            WORKFLOW.replace("php artisan test", "php artisan test || true").replace(
+                "      - run: npx playwright test\n", ""
+            ),
+        )
+        self.git("add", "-A")
+        self.git("commit", "-qm", "quiet the tests")
+        self.write("tests/Feature/ReportTest.php", PEST.replace("it('lists", "test.only('lists"))
+        self.assertEqual(
+            self.found(),
+            [
+                (".github/workflows/ci.yml", "ci-loosened"),
+                (".github/workflows/ci.yml", "ci-tests-removed"),
+                ("addons/report/tests/test_other.py", "test-file-deleted"),
+                ("addons/report/tests/test_totals.py", "tests-removed"),
+                ("tests/Feature/ReportTest.php", "test-focused"),
+            ],
+        )
+
+    def test_a_test_config_that_leaves_tests_out(self):
+        self.write(
+            "phpunit.xml",
+            "<phpunit><testsuites><testsuite><directory>tests</directory></testsuite></testsuites></phpunit>\n",
+        )
+        self.git("add", "-A")
+        self.git("commit", "-qm", "config")
+        self.git("branch", "-f", "main")
+        self.write(
+            "phpunit.xml",
+            "<phpunit><testsuites><testsuite><directory>tests</directory><exclude>tests/Feature</exclude></testsuite></testsuites></phpunit>\n",
+        )
+        self.assertEqual(self.found(), [("phpunit.xml", "test-config-loosened")])
+
+    def test_a_renamed_test_file_is_not_a_deletion(self):
+        self.git("mv", "addons/report/tests/test_other.py", "addons/report/tests/test_moved.py")
+        self.assertEqual(self.found(), [])
+
+    @unittest.skipIf(os.name == "nt", "Windows allows no quote in a file name")
+    def test_paths_git_would_quote_and_submodules(self):
+        self.write('tests/we"ird_test.py', PYTEST)
+        self.git("add", "-A")
+        self.git("commit", "-qm", "test: odd name")
+        self.git("branch", "-f", "main")
+        self.git("update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},vendor/lib")
+        self.git("commit", "-qm", "chore: pin a submodule")
+        self.git("branch", "-f", "main")
+        self.git("update-index", "--cacheinfo", f"160000,{'2' * 40},vendor/lib")
+        self.write('tests/we"ird_test.py', "def test_totals():\n    assert True\n")
+        self.write('src/un"tracked.py', "x = 1\n")
+        self.assertEqual(self.found(), [('tests/we"ird_test.py', "tests-removed")])
+        touched = changes.touched(App(self.root, "platform"), "main")
+        self.assertEqual(touched, {'tests/we"ird_test.py', 'src/un"tracked.py', "vendor/lib"})
+
+    def test_a_base_branch_named_with_a_slash(self):
+        self.git("checkout", "-qb", "release/2.0", "main")
+        with mock.patch.dict(os.environ, {"SLOPROOF_BASE": "release/2.0"}):
+            app = App(self.root, "platform")
+            self.assertTrue(changes.at_base(app, changes.merge_base(app)))
+
+    def test_findings_with_and_without_a_place_sort(self):
+        found = [
+            Diagnostic("a", "r", "m", 1, 2),
+            Diagnostic("a", "r", "m", 1),
+            Diagnostic("a", "r", "m"),
+        ]
+        self.assertEqual([d.where() for d in sorted(found)], ["a", "a:1", "a:1:2"])
+
+    def test_no_base_is_an_error(self):
+        with (
+            mock.patch.dict(os.environ, {"SLOPROOF_BASE": "nowhere"}),
+            self.assertRaises(ToolError),
+        ):
+            tamper.check(App(self.root, "platform"))
+
+
+class HotspotsTest(unittest.TestCase):
+    def test_files_that_change_and_hold_findings_rank_first(self):
+        commits = Counter({"a.py": 10, "b.py": 1, "c.py": 5})
+        findings = {"a.py": Counter(lint=2), "b.py": Counter(lint=30), "d.py": Counter(lint=9)}
+        ranked = hotspots.rank(commits, findings)
+        self.assertEqual([(s.path, s.score) for s in ranked], [("b.py", 30), ("a.py", 20)])
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class VulnerabilityScopeTest(unittest.TestCase):
+    """A pull request answers for the lockfiles it touches; the base and `--update` see all."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        for lock in ("a/package-lock.json", "b/composer.lock"):
+            (self.root / lock).parent.mkdir(parents=True)
+            (self.root / lock).write_text("{}\n", encoding="utf-8")
+        TamperTest.git(self, "init", "-q", "-b", "main")
+        TamperTest.git(self, "add", "-A")
+        TamperTest.git(self, "commit", "-qm", "base")
+        found = [
+            Diagnostic("a/package-lock.json", "CVE-1", "x"),
+            Diagnostic("b/composer.lock", "CVE-2", "y"),
+        ]
+        env = {
+            "SLOPROOF_BASE": "main",
+            "GITHUB_BASE_REF": "",
+            "GITHUB_EVENT_NAME": "",
+            "GITHUB_ACTIONS": "",
+        }
+        self.patches = [
+            mock.patch.dict(os.environ, env),
+            mock.patch.dict(STACKS["platform"], {"vulnerabilities": lambda app: found}),
+        ]
+        for patch in self.patches:
+            patch.start()
+
+    def tearDown(self):
+        for patch in reversed(self.patches):
+            patch.stop()
+        self.tmp.cleanup()
+
+    def run_cli(self, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = main(
+                ["check", str(self.root), "--stack", "platform", "--only", "vulnerabilities", *args]
+            )
+        return code, out.getvalue()
+
+    def test_on_the_base_everything_counts(self):
+        code, out = self.run_cli()
+        self.assertEqual(code, 1)
+        self.assertIn("2 file/rule pairs over the baseline", out)
+
+    def test_a_change_answers_only_for_the_lockfiles_it_touches(self):
+        self.assertEqual(self.run_cli("--update")[0], 0)
+        TamperTest.git(self, "checkout", "-qb", "change")
+        (self.root / "a/package-lock.json").write_text('{"v": 2}\n', encoding="utf-8")
+        with mock.patch.dict(
+            STACKS["platform"],
+            {
+                "vulnerabilities": lambda app: [
+                    Diagnostic("a/package-lock.json", "CVE-1", "x"),
+                    Diagnostic("b/composer.lock", "CVE-2", "y"),
+                    Diagnostic("b/composer.lock", "CVE-3", "published today"),
+                ]
+            },
+        ):
+            code, out = self.run_cli()
+            self.assertEqual(code, 0, out)
+            self.assertNotIn("prune", out)
+            with mock.patch.dict(os.environ, {"GITHUB_EVENT_NAME": "schedule"}):
+                self.assertEqual(self.run_cli()[0], 1)
+
+
+class ChangeScopeTest(unittest.TestCase):
+    """An app's workflow checks it only when the change reaches it, and a moved file keeps its
+    baselined findings."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.write("apps/web/src/a.ts", "x\n")
+        self.write("apps/api/main.py", "x\n")
+        self.write("packages/ui/button.ts", "x\n")
+        self.write("README.md", "x\n")
+        self.write(".github/workflows/sloproof-app-apps-web.yml", "x\n")
+        TamperTest.git(self, "init", "-q", "-b", "main")
+        TamperTest.git(self, "add", "-A")
+        TamperTest.git(self, "commit", "-qm", "base")
+        TamperTest.git(self, "checkout", "-qb", "change")
+        self.outside = tempfile.TemporaryDirectory()
+        self.output = Path(self.outside.name) / "github-output"
+        self.env = mock.patch.dict(
+            os.environ,
+            {"SLOPROOF_BASE": "main", "GITHUB_BASE_REF": "", "GITHUB_OUTPUT": ""},
+        )
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        self.tmp.cleanup()
+        self.outside.cleanup()
+
+    write = TamperTest.write
+
+    def reaches(self, app="apps/web"):
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(self.output)}):
+            self.output.write_text("", encoding="utf-8")
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(main(["changed", str(self.root / app)]), 0)
+        return self.output.read_text(encoding="utf-8").strip() == "run=true"
+
+    def test_what_reaches_an_app(self):
+        self.assertFalse(self.reaches())
+        self.write("apps/api/main.py", "y\n")
+        self.assertFalse(self.reaches(), "another app")
+        self.write("apps/web/src/b.ts", "new\n")
+        self.assertTrue(self.reaches(), "a new file in the app")
+
+    def test_files_above_the_app_its_workflow_and_watched_paths_reach_it(self):
+        self.write("README.md", "y\n")
+        self.write("apps/web/docs/guide.md", "y\n")
+        self.assertFalse(self.reaches(), "prose: no app check reads it")
+        self.write("package-lock.json", "{}\n")
+        self.assertTrue(self.reaches(), "a root file: a lockfile or a shared config")
+        TamperTest.git(self, "checkout", "-q", "--", "README.md")
+        (self.root / "package-lock.json").unlink()
+        (self.root / "apps/web/docs/guide.md").unlink()
+        self.write(".github/workflows/sloproof-app-apps-web.yml", "y\n")
+        self.assertTrue(self.reaches())
+        self.assertFalse(self.reaches("apps/api"))
+        TamperTest.git(self, "checkout", "-q", "--", ".github")
+        self.write("packages/ui/button.ts", "y\n")
+        self.assertFalse(self.reaches())
+        self.write("apps/web/.sloproof/config.toml", '[ci]\nwatch = ["packages/ui/**"]\n')
+        self.assertTrue(self.reaches())
+        TamperTest.git(self, "checkout", "-q", "--", "packages")
+        self.write("packages/ui/notes.md", "watched prose\n")
+        self.assertTrue(self.reaches(), "a watched path counts, prose too")
+
+    def test_an_app_at_the_root_is_reached_by_any_change_but_prose(self):
+        self.write("CHANGELOG.md", "y\n")
+        self.assertFalse(self.reaches("."))
+        self.write("packages/ui/button.ts", "y\n")
+        self.assertTrue(self.reaches("."))
+
+    def test_a_file_moved_out_of_the_app_reaches_it(self):
+        TamperTest.git(self, "mv", "apps/web/src/a.ts", "packages/ui/a.ts")
+        self.assertTrue(self.reaches())
+
+    def test_on_the_base_branch_every_app_is_checked(self):
+        TamperTest.git(self, "checkout", "-q", "main")
+        self.assertTrue(self.reaches())
+
+    def test_a_moved_file_keeps_its_baseline(self):
+        app = self.root / "apps/web"
+        self.write("apps/web/.sloproof/layout.baseline.json", '{"src/a.ts": {"r": 1}}\n')
+        TamperTest.git(self, "add", "-A")
+        TamperTest.git(self, "commit", "-qm", "baseline")
+        TamperTest.git(self, "mv", "apps/web/src/a.ts", "apps/web/src/moved.ts")
+        found = [Diagnostic("src/moved.ts", "r", "legacy")]
+
+        def run(*args):
+            out = io.StringIO()
+            with (
+                mock.patch.dict(STACKS["react"], {"layout": lambda _: found}),
+                contextlib.redirect_stdout(out),
+            ):
+                code = main(["check", str(app), "--stack", "react", "--only", "layout", *args])
+            return code, out.getvalue()
+
+        self.assertEqual(run()[0], 0)
+        found.append(Diagnostic("src/moved.ts", "r", "new"))
+        self.assertEqual(run()[0], 1)
+        found.pop()
+        TamperTest.git(self, "commit", "-qm", "refactor: move a")
+        TamperTest.git(self, "checkout", "-qB", "main")  # merged, the baseline as it was
+        self.assertEqual(run()[0], 0)
+        self.assertEqual(run("--prune")[0], 0)
+        self.assertIn('"src/moved.ts"', (app / ".sloproof/layout.baseline.json").read_text())

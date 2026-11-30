@@ -1,0 +1,60 @@
+# The checks
+
+What each check finds. `sp list` shows which checks each stack runs; the settings are in
+[config.md](config.md), and how to fix each finding in [fixing.md](fixing.md). The tools the
+standard owns are pinned in [`../assets/tools.toml`](../assets/tools.toml); a check whose tool is
+missing fails, never passing silently. The baseline idea and the `layout` and `deslop` checks
+come from [deslop-please](https://github.com/deterministic-machines/deslop-please).
+
+| Check | Tool | Finds |
+|---|---|---|
+| `layout` | this tool | files over 2,000 lines (`long-file`), directories over 30 entries (`wide-directory`) |
+| `ruff` | ruff, [`stacks/odoo/ruff.toml`](../assets/stacks/odoo/ruff.toml) | likely bugs, unused code, commented-out code, SQL built from strings |
+| `ruff-format` | ruff | unformatted files |
+| `odoo-addons` | this tool | an addon using a model, XML id or module of an addon outside its `depends` (`addon-dependency`), importing an addon it reaches only transitively (`addon-undeclared-import`), `depends` cycles (`addon-cycle`) |
+| `pint` | Pint, pinned, with [`stacks/laravel/pint.json`](../assets/stacks/laravel/pint.json) or the app's `pint.json` | unformatted code, per fixer |
+| `phpstan` | the app's PHPStan with Larastan | type errors, dead code, relations and properties that do not exist, at the app's level (5 by default) |
+| `laravel-layers` | this tool | a layer using one above it (`layer-direction`), a wrapped facade used outside its wrapper (`seam`), controllers validating inline or querying `DB::` (`controller-validates`, `controller-queries`), files without `strict_types` |
+| `typecheck` | the app's `tsc` or `vue-tsc` | type errors |
+| `eslint` | the app's ESLint and its own config | whatever the app's config enforces |
+| `depcruise` | dependency-cruiser, [`stacks/react/dependency-cruiser.cjs`](../assets/stacks/react/dependency-cruiser.cjs) (Vue and Next.js too) | one feature importing another or anything but its public files (feature directories at any depth), shared code importing a feature, client code importing server code (Next.js), a package used outside its wrapper (`seam`), modules nothing imports, unresolvable imports, devDependencies in shipped code |
+| `knip` | knip | unused files, exports, types and dependencies: an interface wider than its users need |
+| `complexity` | ruff (Odoo), our pinned ESLint with only its size rules (web, `.vue` included), PHPMD (Laravel), our Dart program on the Dart analyzer's parser (Flutter) | functions over the same limits in every stack: 15 branches, 10 parameters, 100 statements (Laravel: 200 lines); set in `[complexity]`. Dart counts positional parameters only and does not count `??` as a branch: named parameters and `x ?? this.x` are its idioms |
+| `duplication` | jscpd | code repeated across the app's source (`duplicate-code`), a finding on each copy; tests and generated files left out |
+| `opengrep` | Opengrep with [`assets/opengrep/`](../assets/opengrep/) and the app's `.sloproof/opengrep.yml` | the written rules no linter checks: `any` and `@ts-ignore`, raw HTML, barrel files (React), `process.env` outside the env modules and server files without `server-only` (Next.js), `env()` outside `config/`, SQL with interpolated variables, TLS verification off (Laravel) |
+| `dart-format` | the app's `dart format` | unformatted files |
+| `dart-analyze` | the app's `dart analyze` and `analysis_options.yaml` | analyzer errors, warnings and lints |
+| `flutter-layers` | this tool | `core/`/`shared/` importing features, one feature importing another, `ui → cubit → data` broken, widgets importing repositories, cubits importing Flutter, a package outside its one wrapper |
+| `deslop` | this tool, reading each stack's code through its own analyzer: the TypeScript compiler (with Vue's SFC parser), PHPStan with Larastan, the Dart analyzer, Python's `ast` with Odoo's models | sibling modules using each other in a circle (`module-cycle`), things that know each other in a circle across modules (`tangle`), a class's fields worked on by code outside it (`field-leak`), directories that show as much as they hide (`shallow-module`): [deslop-please](https://github.com/deterministic-machines/deslop-please)'s rules, the same in every stack |
+| `sync` | this tool | an `AGENTS.md` missing or with a stale shared section, or linking to nothing; a sentence a repository wrote in one `AGENTS.md`, `CLAUDE.md` or `README.md` and again in another, or that restates the shared rules (`repeated-text`); a `CLAUDE.md` holding more than `@AGENTS.md` (or linked to it); a sloproof workflow missing, edited or orphaned |
+| `docs` | this tool | a tracked doc outside a fact's homes (`stray-doc`): anything but an `AGENTS.md`, `CLAUDE.md`, `README.md`, `LICENSE.md` or `SECURITY.md`, a file under `.github/`, or the skills, subagents, commands and path-scoped rules an agent loads (`skills/`, and those directories under `.claude/` or `.agents/`), unless the root config keeps it under `[docs] keep`; a skill the repository wrote that an agent cannot load: a `name` other than its folder's, or a `description` missing or over the Agent Skills limit (`skill-invalid`) |
+| `doc-growth` | this tool, against the change's base | an edited doc that ends with more words of the repository's own than it had (`doc-grew`); installed skills are left out |
+| `actionlint` | actionlint | workflow errors, script injection |
+| `zizmor` | zizmor (offline) | workflow security: unpinned actions, credential leaks, injection |
+| `shellcheck` | shellcheck | shell script bugs, for every tracked `*.sh` |
+| `vulnerabilities` | Trivy, over every lockfile in the repository | packages with a high or critical advisory that a newer version fixes; dev dependencies left out. A change answers only for the lockfiles it touches; the weekly run, a run on the base, `--update` and `--prune` see them all |
+| `secrets` | Trivy | credentials written into tracked files (never repeating the value) |
+| `misconfig` | Trivy | Dockerfiles and infrastructure files that run as root or expose what they should not, at high or critical |
+| `tamper` | this tool, against the change's base | deleted, removed, skipped or focused tests, test-runner configs that newly leave tests out, and CI steps made unable to fail or test commands dropped |
+| `comments` | this tool, in the lines the change adds | comments about the edit rather than the code (`edit-narration`), placeholders for missing code (`placeholder-comment`), code left in a `//` comment (`commented-out-code`) |
+| `handover` | this tool, against the change's base and the pull request event | a pull request title, and commits where they land as they are, that are no Conventional Commits header or say nothing (`pr-title`, `commit-message`); a pull request with no description of its own (`pr-description`); where the repository sets a limit, more lines added than it, lockfiles and generated code left out (`change-too-large`) |
+
+## In GitHub
+
+`sync` writes one workflow per app. Its first job runs `sp changed <app>`; when the change
+reaches the app (its files, the files above it, the skill, `[ci] watch`), the check sets up the
+app's toolchain, caches the pinned linters and runs `sp check <app>`, else it is skipped, which
+passes, so it can be a required check. The platform
+workflow runs on every pull request with the full history, again when its title or description
+is edited, and weekly for new advisories. Findings over the baseline are annotated on their lines
+in "Files changed" (GitHub shows 10 per step; the log has all), one about the whole change on the
+run, and the job summary gets a table per app. No token or code-scanning licence is needed.
+
+A repository that does not carry the skill can call the root [`action.yml`](../../../action.yml)
+instead, after setting up the app's toolchain:
+
+```yaml
+- uses: falmanna/sloproof@<commit sha> # vX.Y.Z
+  with:
+    working-directory: apps/odoo
+```

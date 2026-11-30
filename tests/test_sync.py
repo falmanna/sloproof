@@ -1,0 +1,213 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from sloproof import sync, workflows
+from sloproof.context import App
+
+
+class SyncTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        for app, config in {
+            "apps/api": 'stack = "odoo"\n',
+            "apps/web": 'stack = "react"\n[react]\nnode-version = "24"\n',
+            "apps/mobile": 'stack = "flutter"\n[flutter]\nflutter-version = "3.47.0"\n',
+            "apps/backend": 'stack = "laravel"\n[laravel]\nphp-version = "8.4"\n',
+        }.items():
+            (self.root / app / ".sloproof").mkdir(parents=True)
+            (self.root / app / ".sloproof/config.toml").write_text(config, encoding="utf-8")
+        skill = self.root / ".claude/skills/sloproof"
+        skill.mkdir(parents=True)
+        patcher = mock.patch.object(workflows, "skill_dir", return_value=skill)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def found(self):
+        return sorted((d.path, d.rule) for d in sync.check(App(self.root, "platform")))
+
+    def test_an_app_with_two_stacks_and_apps_that_share_a_name(self):
+        (self.root / "apps/backend/.sloproof/config.toml").write_text(
+            'stack = ["laravel", "vue"]\n', encoding="utf-8"
+        )
+        (self.root / "packages/web/.sloproof").mkdir(parents=True)
+        (self.root / "packages/web/.sloproof/config.toml").write_text(
+            'stack = "react"\n', encoding="utf-8"
+        )
+        sync.write(self.root)
+        workflows_dir = self.root / ".github/workflows"
+        backend = (workflows_dir / "sloproof-app-apps-backend.yml").read_text(encoding="utf-8")
+        self.assertIn("setup-php", backend)
+        self.assertIn("setup-node", backend)
+        self.assertTrue((workflows_dir / "sloproof-app-apps-web.yml").exists())
+        self.assertTrue((workflows_dir / "sloproof-app-packages-web.yml").exists())
+        agents = (self.root / "apps/backend/AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("sloproof:begin laravel-rules", agents)
+        self.assertIn("sloproof:begin vue-rules", agents)
+        self.assertEqual(self.found(), [])
+
+    def test_writes_one_workflow_per_app_and_one_for_the_platform(self):
+        (self.root / "apps/backend/composer.json").write_text(
+            '{"require": {"ext-gd": "*"}}', encoding="utf-8"
+        )
+        changed = sync.write(self.root)
+        backend = (self.root / ".github/workflows/sloproof-app-apps-backend.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('php-version: "8.4"', backend)
+        self.assertIn("extensions: gd\n", backend)
+        self.assertIn(
+            "composer install --no-interaction --no-progress --prefer-dist --no-scripts", backend
+        )
+        self.assertEqual(
+            sorted(p for p in changed if p.startswith(".github")),
+            [
+                ".github/workflows/sloproof-app-apps-api.yml",
+                ".github/workflows/sloproof-app-apps-backend.yml",
+                ".github/workflows/sloproof-app-apps-mobile.yml",
+                ".github/workflows/sloproof-app-apps-web.yml",
+                ".github/workflows/sloproof.yml",
+            ],
+        )
+        web = (self.root / ".github/workflows/sloproof-app-apps-web.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("paths:", web)
+        self.assertIn(
+            "run: python3 .claude/skills/sloproof/scripts/run changed apps/web",
+            web,
+        )
+        self.assertIn("    needs: scope\n    if: needs.scope.outputs.run == 'true'\n", web)
+        self.assertIn('node-version: "24"', web)
+        self.assertIn("working-directory: apps/web", web)
+        self.assertIn(
+            "run: python3 .claude/skills/sloproof/scripts/run check apps/web",
+            web,
+        )
+        self.assertIn("hashFiles('.claude/skills/sloproof/assets/tools.toml')", web)
+        mobile = (self.root / ".github/workflows/sloproof-app-apps-mobile.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('flutter-version: "3.47.0"', mobile)
+        platform = (self.root / ".github/workflows/sloproof.yml").read_text(encoding="utf-8")
+        self.assertNotIn("paths:", platform)
+        self.assertIn(
+            "run: python3 .claude/skills/sloproof/scripts/run check . --stack platform\n",
+            platform,
+        )
+        self.assertEqual(sync.write(self.root), [])
+        self.assertEqual(self.found(), [])
+
+    def test_stale_and_orphan_workflows(self):
+        sync.write(self.root)
+        api = self.root / ".github/workflows/sloproof-app-apps-api.yml"
+        api.write_text(api.read_text(encoding="utf-8") + "# hand edit\n")
+        (self.root / "apps/mobile/.sloproof/config.toml").unlink()
+        self.assertEqual(
+            [f for f in self.found() if f[0].startswith(".github")],
+            [
+                (".github/workflows/sloproof-app-apps-api.yml", "stale-workflow"),
+                (".github/workflows/sloproof-app-apps-mobile.yml", "orphan-workflow"),
+            ],
+        )
+        sync.write(self.root)
+        self.assertFalse((self.root / ".github/workflows/sloproof-app-apps-mobile.yml").exists())
+        self.assertEqual(self.found(), [])
+
+    def test_an_app_at_the_root_gets_its_own_workflow_with_its_package_manager(self):
+        (self.root / ".sloproof").mkdir()
+        (self.root / ".sloproof/config.toml").write_text('stack = "nextjs"\n', encoding="utf-8")
+        (self.root / "pnpm-lock.yaml").write_text("", encoding="utf-8")
+        sync.write(self.root)
+        app = (self.root / ".github/workflows/sloproof-app.yml").read_text(encoding="utf-8")
+        self.assertIn("pnpm/action-setup@", app)
+        self.assertIn("package_json_file: ./package.json", app)
+        self.assertIn("run: pnpm install --frozen-lockfile", app)
+        self.assertIn("sloproof check .\n", app)
+        self.assertIn("changed .\n", app)
+        self.assertIn(
+            "--stack platform",
+            (self.root / ".github/workflows/sloproof.yml").read_text(encoding="utf-8"),
+        )
+
+    def test_each_yarn_installs_from_its_lockfile_unchanged(self):
+        web = self.root / "apps/web"
+        (web / "yarn.lock").write_text("# yarn lockfile v1\n", encoding="utf-8")
+        sync.write(self.root)
+        workflow = self.root / ".github/workflows/sloproof-app-apps-web.yml"
+        self.assertIn("run: yarn install --frozen-lockfile", workflow.read_text(encoding="utf-8"))
+        (web / "yarn.lock").write_text("__metadata:\n  version: 8\n", encoding="utf-8")
+        sync.write(self.root)
+        self.assertIn("yarn install --immutable", workflow.read_text(encoding="utf-8"))
+
+    def test_a_skill_outside_the_repository_manages_no_workflow(self):
+        with mock.patch.object(workflows, "skill_dir", return_value=Path("/elsewhere")):
+            self.assertFalse(any(p.startswith(".github") for p in sync.write(self.root)))
+
+    def test_rules_and_workflows_a_repository_leaves_out(self):
+        (self.root / ".sloproof").mkdir()
+        (self.root / ".sloproof/config.toml").write_text(
+            '[rules]\nleave-out = ["Delivery", "write plainly", "No such rule"]\n',
+            encoding="utf-8",
+        )
+        (self.root / "apps/web/.sloproof/config.toml").write_text(
+            'stack = "react"\n[ci]\nworkflows = false\n'
+            '[rules]\nleave-out = ["Every user-visible string is translated"]\n',
+            encoding="utf-8",
+        )
+        sync.write(self.root)
+        root = (self.root / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertNotIn("### Delivery", root)
+        self.assertNotIn("**Write plainly,**", root)
+        self.assertIn(
+            "Left out in this repository (`[rules] leave-out`): Write plainly; Delivery.", root
+        )
+        web = (self.root / "apps/web/AGENTS.md").read_text(encoding="utf-8")
+        self.assertNotIn("**Every user-visible string is translated**", web)
+        self.assertIn("**Routes are thin:**", web)
+        self.assertFalse((self.root / ".github/workflows/sloproof-app-apps-web.yml").exists())
+        self.assertTrue((self.root / ".github/workflows/sloproof-app-apps-api.yml").exists())
+        self.assertEqual(self.found(), [("AGENTS.md", "unknown-rule")])
+
+        (self.root / ".sloproof/config.toml").write_text(
+            "[ci]\nworkflows = false\n", encoding="utf-8"
+        )
+        sync.write(self.root)
+        self.assertEqual(list((self.root / ".github/workflows").glob("*.yml")), [])
+        self.assertIn("### Delivery", (self.root / "AGENTS.md").read_text(encoding="utf-8"))
+        self.assertEqual(self.found(), [])
+
+    def test_no_app_name_takes_another_workflow(self):
+        for app in ("platform", "app"):
+            (self.root / app / ".sloproof").mkdir(parents=True)
+            (self.root / app / ".sloproof/config.toml").write_text(
+                'stack = "odoo"\n', encoding="utf-8"
+            )
+        (self.root / ".sloproof").mkdir()
+        (self.root / ".sloproof/config.toml").write_text('stack = "react"\n', encoding="utf-8")
+        sync.write(self.root)
+        workflows_dir = self.root / ".github/workflows"
+        self.assertIn(
+            "check . --stack platform",
+            (workflows_dir / "sloproof.yml").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            "check . --stack react",
+            (workflows_dir / "sloproof-app.yml").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            "check platform",
+            (workflows_dir / "sloproof-app-platform.yml").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            "check app", (workflows_dir / "sloproof-app-app.yml").read_text(encoding="utf-8")
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

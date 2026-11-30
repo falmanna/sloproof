@@ -1,0 +1,455 @@
+"""Checks that run an existing linter and read its machine output.
+
+Each `parse_*` turns one tool's output into diagnostics and has no side effects,
+so it is tested on recorded output; each check function runs the tool."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import subprocess
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+from urllib.request import url2pathname
+
+from ..context import CONFIG_DIR, App, run
+from ..diagnostics import Diagnostic, ToolError, relative
+from ..toolchain import app_tool, cache_dir, node_tool, php_tool, python_tool
+
+ANY_EXIT = range(256)
+PHPSTAN_LEVEL = 5
+"""The lowest level that checks the types of arguments passed in, which *Type safety* needs."""
+
+
+def _json(text: str, tool: str):
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as error:
+        raise ToolError(f"{tool} printed no JSON: {text.strip()[:500]}") from error
+
+
+def _tracked(app: App, *patterns: str) -> list[str]:
+    result = subprocess.run(
+        ["git", "-c", "core.quotepath=off", "ls-files", "--", *patterns],
+        cwd=app.dir,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    return [line for line in result.stdout.splitlines() if line]
+
+
+# Python
+
+
+def parse_ruff(text: str, root: Path) -> list[Diagnostic]:
+    return [
+        Diagnostic(
+            relative(item["filename"], root),
+            item.get("code") or "syntax-error",
+            item["message"],
+            item["location"]["row"],
+            item["location"]["column"],
+        )
+        for item in _json(text, "ruff")
+    ]
+
+
+def ruff(app: App) -> list[Diagnostic]:
+    cmd = [
+        *python_tool("ruff"),
+        "check",
+        ".",
+        "--output-format=json",
+        "--no-cache",
+        "--exit-zero",
+        "--config",
+        str(app.config_file("ruff.toml")),
+    ]
+    return parse_ruff(run(cmd, app.dir, {0}).stdout, app.dir)
+
+
+def parse_ruff_format(text: str, root: Path) -> list[Diagnostic]:
+    """One finding per unformatted file, however many places in it would change."""
+    files = sorted(
+        {relative(item["filename"], root) for item in _json(text or "[]", "ruff format")}
+    )
+    return [Diagnostic(path, "unformatted", "not formatted: run `ruff format`") for path in files]
+
+
+def ruff_format(app: App) -> list[Diagnostic]:
+    cmd = [
+        *python_tool("ruff"),
+        "format",
+        ".",
+        "--check",
+        "--no-cache",
+        "--output-format=json",
+        "--config",
+        str(app.config_file("ruff.toml")),
+    ]
+    return parse_ruff_format(run(cmd, app.dir, {0, 1}).stdout, app.dir)
+
+
+# PHP
+
+
+def parse_pint(text: str, root: Path) -> list[Diagnostic]:
+    return [
+        Diagnostic(relative(item["path"], root), fixer, f"not formatted: `{fixer}` (run `pint`)")
+        for item in _json(text, "pint").get("files", [])
+        for fixer in item.get("fixers", ["format"])
+    ]
+
+
+def pint(app: App) -> list[Diagnostic]:
+    own = app.dir / "pint.json"
+    config = app.config_file("pint.json")
+    if config.parent != app.dir / CONFIG_DIR and own.exists():
+        config = own
+    cmd = [*php_tool("pint"), "--test", "--format=json", "--config", str(config)]
+    return parse_pint(run(cmd, app.dir, {0, 1}).stdout, app.dir)
+
+
+def parse_phpstan(text: str, root: Path) -> list[Diagnostic]:
+    data = _json(text, "phpstan")
+    diagnostics = [
+        Diagnostic(
+            relative(path, root),
+            message.get("identifier") or "phpstan",
+            message["message"],
+            message.get("line"),
+        )
+        for path, file in (data.get("files") or {}).items()
+        for message in file["messages"]
+    ]
+    diagnostics += [Diagnostic(".", "phpstan-error", error) for error in data.get("errors", [])]
+    return diagnostics
+
+
+def phpstan(app: App) -> list[Diagnostic]:
+    """PHPStan with Larastan, from the app's vendor: it boots the app's own Laravel."""
+    config = app.dir / CONFIG_DIR / "phpstan.neon"
+    if not config.exists():
+        if not (app.dir / "vendor" / "larastan" / "larastan").is_dir():
+            raise ToolError(
+                "Larastan is not installed: `composer require --dev larastan/larastan` in the app"
+            )
+        config = _phpstan_config(app)
+    cmd = [
+        *app_tool("phpstan", app),
+        "analyse",
+        "--error-format=json",
+        "--no-progress",
+        "--no-interaction",
+        "--memory-limit=2G",
+        "--configuration",
+        str(config),
+    ]
+    return parse_phpstan(run(cmd, app.dir, {0, 1}).stdout, app.dir)
+
+
+def _phpstan_config(app: App) -> Path:
+    section = app.section("laravel")
+    paths = [str(app.dir / p) for p in section.get("phpstan-paths", ["app"])]
+    tmp = cache_dir() / "phpstan" / hashlib.sha256(str(app.dir).encode()).hexdigest()[:12]
+    tmp.mkdir(parents=True, exist_ok=True)
+    config = tmp / "phpstan.neon"
+    config.write_text(
+        "includes:\n"
+        f"    - {app.dir / 'vendor/larastan/larastan/extension.neon'}\n"
+        "parameters:\n"
+        f"    level: {section.get('phpstan-level', PHPSTAN_LEVEL)}\n"
+        "    paths:\n"
+        + "".join(f"        - {p}\n" for p in paths)
+        + f"    tmpDir: {tmp / 'cache'}\n",
+        encoding="utf-8",
+    )
+    return config
+
+
+# TypeScript
+
+
+def parse_eslint(text: str, root: Path) -> list[Diagnostic]:
+    return [
+        Diagnostic(
+            relative(item["filePath"], root),
+            message.get("ruleId") or "parse-error",
+            message["message"],
+            message.get("line"),
+            message.get("column"),
+        )
+        for item in _json(text, "eslint")
+        for message in item["messages"]
+    ]
+
+
+def eslint(app: App) -> list[Diagnostic]:
+    targets = app.section(app.stack).get("lint", ["src"])
+    cmd = [*app_tool("eslint", app), "--format", "json", *targets]
+    return parse_eslint(run(cmd, app.dir, {0, 1}).stdout, app.dir)
+
+
+TSC_LINE = re.compile(
+    r"^(?P<file>.+?)\((?P<line>\d+),(?P<col>\d+)\): (?:error|warning) (?P<code>TS\d+): (?P<msg>.*)$"
+)
+
+
+def parse_tsc(text: str, root: Path) -> list[Diagnostic]:
+    diagnostics = []
+    for line in text.splitlines():
+        match = TSC_LINE.match(line)
+        if match:
+            diagnostics.append(
+                Diagnostic(
+                    relative(match["file"], root),
+                    match["code"],
+                    match["msg"],
+                    int(match["line"]),
+                    int(match["col"]),
+                )
+            )
+    return diagnostics
+
+
+def typecheck(app: App) -> list[Diagnostic]:
+    default = ["vue-tsc" if app.stack == "vue" else "tsc", "--noEmit", "--pretty", "false"]
+    default += ["-p", project] if (project := _checked_project(app)) else []
+    argv = app.section(app.stack).get("typecheck", default)
+    result = run([*app_tool(argv[0], app), *argv[1:]], app.dir, {0, 1, 2})
+    diagnostics = parse_tsc(result.stdout, app.dir)
+    if result.returncode and not diagnostics:
+        raise ToolError(
+            f"{argv[0]} failed without a diagnostic:\n{(result.stdout + result.stderr)[-2000:]}"
+        )
+    return diagnostics
+
+
+def tsconfig(app: App) -> str:
+    """The TypeScript project depcruise and deslop read: the app's `tsconfig`, else the project a
+    solution-style `tsconfig.json` points at, else `tsconfig.json`."""
+    return app.section(app.stack).get("tsconfig") or _checked_project(app) or "tsconfig.json"
+
+
+def _checked_project(app: App) -> str | None:
+    """The project that holds the source when `tsconfig.json` only lists references (`"files": []`),
+    which a plain `--noEmit` run would check nothing of."""
+    path = app.dir / "tsconfig.json"
+    if not path.exists():
+        return None
+    text = re.sub(
+        r"(?m)^\s*//[^\n]*$|/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.DOTALL
+    )
+    try:
+        config = json.loads(re.sub(r",(\s*[}\]])", r"\1", text))
+    except json.JSONDecodeError:
+        return None
+    if config.get("files") != [] or not config.get("references"):
+        return None
+    refs = [ref["path"] for ref in config["references"]]
+    chosen = next((r for r in refs if "app" in r), refs[0])
+    return chosen if chosen.endswith(".json") else f"{chosen}/tsconfig.json"
+
+
+def parse_depcruise(text: str) -> list[Diagnostic]:
+    diagnostics = []
+    for violation in _json(text, "dependency-cruiser")["summary"]["violations"]:
+        rule = violation["rule"]["name"]
+        source, target = violation["from"], violation["to"]
+        if violation.get("cycle"):
+            steps = [s["name"] if isinstance(s, dict) else s for s in violation["cycle"]]
+            message = "cycle: " + " -> ".join([source, *steps])
+        elif source == target:
+            message = "nothing imports it"
+        else:
+            message = f"imports {target}"
+        diagnostics.append(Diagnostic(source, rule, message))
+    return diagnostics
+
+
+def depcruise(app: App) -> list[Diagnostic]:
+    section = {**app.section(app.stack), "tsconfig": tsconfig(app)}
+    env = {
+        "SLOPROOF_APP": json.dumps(section),
+        "SLOPROOF_STACK": app.stack,
+    }
+    cmd = [
+        *node_tool("depcruise"),
+        section.get("src", "src"),
+        "--config",
+        str(app.config_file("dependency-cruiser.cjs")),
+        "--output-type",
+        "json",
+    ]
+    return parse_depcruise(run(cmd, app.dir, ANY_EXIT, env).stdout)
+
+
+KNIP_LABELS = {
+    "exports": "unused export",
+    "types": "unused exported type",
+    "nsExports": "unused export",
+    "nsTypes": "unused exported type",
+    "enumMembers": "unused enum member",
+    "classMembers": "unused class member",
+    "namespaceMembers": "unused namespace member",
+    "dependencies": "unused dependency",
+    "devDependencies": "unused devDependency",
+    "optionalPeerDependencies": "unused peer dependency",
+    "unlisted": "dependency not in package.json",
+    "binaries": "binary not in package.json",
+    "unresolved": "unresolved import",
+    "duplicates": "exported twice",
+}
+
+
+def parse_knip(text: str) -> list[Diagnostic]:
+    data = _json(text, "knip")
+    diagnostics = [Diagnostic(path, "files", "unused file") for path in data.get("files", [])]
+    for issue in data.get("issues", []):
+        path = issue["file"]
+        for kind, value in issue.items():
+            if kind in ("file", "owners"):
+                continue
+            if kind == "files" and value:
+                diagnostics.append(Diagnostic(path, "files", "unused file"))
+                continue
+            items = value
+            if isinstance(value, dict):
+                items = [
+                    dict(i, name=f"{parent}.{i['name']}")
+                    for parent, members in value.items()
+                    for i in (members.values() if isinstance(members, dict) else members)
+                ]
+            for item in items if isinstance(items, list) else []:
+                if isinstance(item, dict) and "name" in item:
+                    label = KNIP_LABELS.get(kind, kind)
+                    diagnostics.append(
+                        Diagnostic(
+                            path,
+                            kind,
+                            f"{label}: {item['name']}",
+                            item.get("line"),
+                            item.get("col"),
+                        )
+                    )
+    return diagnostics
+
+
+def knip(app: App) -> list[Diagnostic]:
+    cmd = [*node_tool("knip"), "--reporter", "json", "--no-progress", "--no-exit-code"]
+    return parse_knip(run(cmd, app.dir, {0}).stdout)
+
+
+# Dart
+
+
+def parse_dart_analyze(text: str, root: Path) -> list[Diagnostic]:
+    diagnostics = []
+    for line in text.splitlines():
+        fields = line.split("|", 7)
+        if len(fields) != 8 or fields[0] not in ("ERROR", "WARNING", "INFO"):
+            continue
+        _, _, code, path, row, col, _, message = fields
+        diagnostics.append(
+            Diagnostic(
+                relative(path, root),
+                code.lower(),
+                message.replace("\\|", "|"),
+                int(row),
+                int(col),
+            )
+        )
+    return diagnostics
+
+
+def dart_analyze(app: App) -> list[Diagnostic]:
+    result = run(
+        [*app_tool("dart", app), "analyze", "--format=machine", "."], app.dir, {0, 1, 2, 3}
+    )
+    return parse_dart_analyze(result.stdout + "\n" + result.stderr, app.dir)
+
+
+def parse_dart_format(text: str, root: Path) -> list[Diagnostic]:
+    return [
+        Diagnostic(
+            relative(line.removeprefix("Changed ").strip(), root),
+            "format",
+            "not formatted: run `dart format`",
+        )
+        for line in text.splitlines()
+        if line.startswith("Changed ")
+    ]
+
+
+def dart_format(app: App) -> list[Diagnostic]:
+    roots = [r for r in ("lib", "test", "bin", "tool") if (app.dir / r).is_dir()]
+    cmd = [*app_tool("dart", app), "format", "--output=none", "--set-exit-if-changed", *roots]
+    return parse_dart_format(run(cmd, app.dir, {0, 1}).stdout, app.dir)
+
+
+# Platform: the files every repository has
+
+
+def parse_actionlint(text: str, root: Path) -> list[Diagnostic]:
+    return [
+        Diagnostic(
+            relative(item["filepath"], root),
+            item.get("kind") or "actionlint",
+            item["message"],
+            item.get("line"),
+            item.get("column"),
+        )
+        for item in _json(text or "[]", "actionlint")
+    ]
+
+
+def actionlint(app: App) -> list[Diagnostic]:
+    if not (app.dir / ".github" / "workflows").is_dir():
+        return []
+    cmd = [*python_tool("actionlint"), "-format", "{{json .}}", "-no-color"]
+    return parse_actionlint(run(cmd, app.dir, {0, 1}).stdout, app.dir)
+
+
+def parse_shellcheck(text: str) -> list[Diagnostic]:
+    return [
+        Diagnostic(item["file"], f"SC{item['code']}", item["message"], item["line"], item["column"])
+        for item in _json(text, "shellcheck")["comments"]
+    ]
+
+
+def shellcheck(app: App) -> list[Diagnostic]:
+    files = _tracked(app, "*.sh", "*.bash")
+    if not files:
+        return []
+    cmd = [*python_tool("shellcheck"), "--format", "json1", *files]
+    return parse_shellcheck(run(cmd, app.dir, {0, 1}).stdout)
+
+
+def parse_sarif(text: str, root: Path) -> list[Diagnostic]:
+    diagnostics = []
+    for sarif_run in _json(text, "SARIF")["runs"]:
+        for result in sarif_run.get("results", []):
+            location = (result.get("locations") or [{}])[0].get("physicalLocation", {})
+            region = location.get("region", {})
+            uri = location.get("artifactLocation", {}).get("uri", ".")
+            path = url2pathname(urlparse(uri).path) if uri.startswith("file:") else unquote(uri)
+            diagnostics.append(
+                Diagnostic(
+                    relative(path, root),
+                    result.get("ruleId", "sarif"),
+                    result["message"]["text"],
+                    region.get("startLine"),
+                    region.get("startColumn"),
+                )
+            )
+    return diagnostics
+
+
+def zizmor(app: App) -> list[Diagnostic]:
+    if not (app.dir / ".github").is_dir():
+        return []
+    cmd = [*python_tool("zizmor"), "--offline", "--format", "sarif", "."]
+    return parse_sarif(run(cmd, app.dir, ANY_EXIT).stdout, app.dir)

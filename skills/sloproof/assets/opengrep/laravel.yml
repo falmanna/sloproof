@@ -1,0 +1,50 @@
+# The Laravel stack's rules.
+rules:
+  - id: env-outside-config
+    message: "`env()` returns null once the config is cached: read it in `config/*.php`, and use `config()` here."
+    severity: ERROR
+    languages: [php]
+    paths:
+      exclude: ["/config/**", "/bootstrap/**", "/tests/**", "/database/**"]
+    pattern: env(...)
+
+  - id: raw-sql-interpolation
+    message: "SQL built from an interpolated variable: pass the value as a binding (`?` and an array), or say it with the query builder."
+    severity: ERROR
+    languages: [php]
+    paths:
+      exclude: ["/tests/**"]
+    pattern-either:
+      - pattern: DB::raw("...$X...")
+      - pattern: DB::select("...$X...", ...)
+      - pattern: DB::select("...$X...")
+      - pattern: DB::statement("...$X...", ...)
+      - pattern: DB::statement("...$X...")
+      - pattern: DB::update("...$X...", ...)
+      - pattern: DB::delete("...$X...", ...)
+      - pattern: DB::insert("...$X...", ...)
+      - pattern: DB::unprepared("...$X...")
+      - pattern: $Q->whereRaw("...$X...", ...)
+      - pattern: $Q->whereRaw("...$X...")
+      - pattern: $Q->orWhereRaw("...$X...", ...)
+      - pattern: $Q->orWhereRaw("...$X...")
+      - pattern: $Q->selectRaw("...$X...", ...)
+      - pattern: $Q->selectRaw("...$X...")
+      - pattern: $Q->orderByRaw("...$X...", ...)
+      - pattern: $Q->orderByRaw("...$X...")
+      - pattern: $Q->havingRaw("...$X...", ...)
+      - pattern: $Q->havingRaw("...$X...")
+      - pattern: $Q->groupByRaw("...$X...")
+
+  - id: tls-verification-off
+    message: "TLS verification is off, so any server can pose as this one: keep it on, and give the client the CA it needs."
+    severity: ERROR
+    languages: [php]
+    pattern-either:
+      - pattern: curl_setopt($C, CURLOPT_SSL_VERIFYPEER, false)
+      - pattern: curl_setopt($C, CURLOPT_SSL_VERIFYPEER, 0)
+      - pattern: curl_setopt($C, CURLOPT_SSL_VERIFYHOST, 0)
+      - pattern: curl_setopt($C, CURLOPT_SSL_VERIFYHOST, false)
+      - pattern: Http::withoutVerifying(...)
+      - pattern: $H->withoutVerifying(...)
+      - pattern: "[..., 'verify' => false, ...]"

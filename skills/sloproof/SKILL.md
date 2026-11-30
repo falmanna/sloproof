@@ -1,0 +1,72 @@
+---
+name: sloproof
+description: Runs the sloproof checks (the engineering standards) on an app or the repository and fixes what they find from first principles - structure (deslop), linters, security, comments, docs, commits and pull requests, each held to a baseline. Use when asked to check, deslop or untangle code, fix a failing sloproof job or a finding, prune a baseline, commit or open a pull request, or when another sloproof skill runs the checks.
+allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/run *), Bash(python ${CLAUDE_SKILL_DIR}/scripts/run *), Bash(py ${CLAUDE_SKILL_DIR}/scripts/run *)
+user-invocable: false
+metadata:
+  version: "0.10.0"
+---
+
+# Sloproof
+
+Given an app, run its checks and fix the findings as [references/fixing.md](references/fixing.md)
+says; given nothing, the apps the current change touches and the repository. It edits code and
+baselines; it commits nothing. Committing and opening a pull request, when the user asks, follow
+[references/handover.md](references/handover.md).
+
+The commands, each doing what its name says and nothing more:
+
+| Command | Does |
+|---|---|
+| `/sloproof-setup [update]` | adopts or updates the standards in a repository, fitted to it |
+| `/sloproof-final-pass` | reviews finished work against the rules and the checks, and fixes what it finds |
+| `/sloproof-pr-review <pr> [pending]` | reviews a pull request; with `pending`, writes the comments into your pending GitHub review |
+
+The rules each holds work to are the shared section of the root `AGENTS.md`.
+
+## The command-line tool
+
+`scripts/run` runs the checks for people, scripts and GitHub workflows alike, so what
+passes here passes in CI. Below and in the other sloproof skills, `sp` stands for:
+
+```bash
+python3 ${CLAUDE_SKILL_DIR}/scripts/run     # Windows: py instead of python3
+```
+
+`${CLAUDE_SKILL_DIR}` is this skill's folder: `.agents/skills/sloproof` once installed.
+
+| Command | Does |
+|---|---|
+| `sp init <app>` | writes the app's `.sloproof/config.toml` from what its files show |
+| `sp check <app>` | the app's checks, held to its baselines in `<app>/.sloproof/` |
+| `sp check .` | the repository's checks: secrets, vulnerable packages, Dockerfiles, workflows, `AGENTS.md` files and docs; and, against the change's base, weakened tests and CI, the comments and doc growth it adds, its commits and pull request; and the root app's, if the root is one |
+| `sp check <app> --prune` | lowers the baselines after fixes; anyone may run it |
+| `sp check <app> --update` | accepts every current finding of the checks it runs as debt: **only with the user's approval** (the shared rules, *Working*) |
+| `sp hotspots <app>` | the app's files ranked by commits times findings: where to pay debt first |
+| `sp sync` | writes the shared `AGENTS.md` sections, a `CLAUDE.md` beside each, and the `sloproof*.yml` workflows |
+| `sp list` | the stacks and their checks |
+
+An app is any directory, wherever the repository puts it; with no config, its stacks come from
+its files. `--only a,b` and `--skip a,b` narrow a run to named checks, `--stack a,b` picks the
+stacks, and `--set section.key=value` gives any setting for one run
+([references/config.md](references/config.md)). What each check finds is in
+[references/checks.md](references/checks.md).
+
+## What it needs
+
+Python 3.11+ and git always; then what the app's stack needs. The tools the standard owns are
+pinned in `assets/tools.toml` and installed on first use into `~/.cache/sloproof`, never
+into the app; the app's own toolchain must be installed first.
+
+| Stack | Needs | Install the app's toolchain with |
+|---|---|---|
+| every stack | Node.js 22.6+ with npm (duplication; on the web stacks also complexity, depcruise, knip and deslop) | |
+| `odoo` | nothing more | |
+| `laravel` | PHP 8.2+ and Composer | `composer install`, with Larastan as a dev dependency (`phpstan` and `deslop` read the app through it) |
+| `react`, `vue`, `nextjs` | | `npm ci`, `pnpm install` or `yarn install` |
+| `flutter` | Flutter (its `dart`) | `flutter pub get` |
+
+A check whose tool is missing fails and names what to install; it never passes silently.
+
+Never edit the sloproof skills' files to make a check pass: every repository shares them, and
+they change in `falmanna/sloproof`.

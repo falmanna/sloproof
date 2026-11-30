@@ -1,0 +1,29 @@
+# The Odoo stack's ruff rules. An app needing different ones copies this file to
+# `<app>/.sloproof/ruff.toml`; findings that already exist go in the baseline.
+line-length = 120
+target-version = "py312"
+extend-exclude = ["**/migrations/**"]
+
+[lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes: unused names, undefined names
+    "I",        # import order
+    "B",        # bugbear: likely bugs
+    "UP",       # syntax the target Python has a better form for
+    "SIM",      # simpler equivalents
+    "T20",      # print
+    "ERA001",   # commented-out code
+    "S102", "S307", "S113", "S324", "S608",  # exec, eval, requests without timeout, weak hashes, SQL from strings
+    "RUF100",   # unused noqa
+]
+ignore = [
+    "E501",     # the formatter owns line length
+    "RUF012",   # Odoo's class attributes (_inherit, _order) are lists by design
+    "UP031",    # `%` formatting is Odoo's own idiom for translated strings
+]
+
+[lint.per-file-ignores]
+"__manifest__.py" = ["B018"]
+"__init__.py" = ["F401"]
+"**/tests/**" = ["PLR0913", "PLR0915", "S608"]

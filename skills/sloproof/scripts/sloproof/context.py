@@ -1,0 +1,244 @@
+"""What a check needs to know about the app it runs on."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import tomllib
+from dataclasses import dataclass, field
+from functools import cached_property
+from pathlib import Path
+from typing import Any
+
+from .diagnostics import ToolError
+
+CONFIG_DIR = ".sloproof"
+
+SKIP_DIRS = {  # never source: dependencies, build output, caches
+    ".git",
+    "node_modules",
+    "vendor",
+    ".dart_tool",
+    "build",
+    "dist",
+    "__pycache__",
+    ".venv",
+    "venv",
+    ".sloproof",
+    "coverage",
+}
+
+
+def skill_dir() -> Path:
+    """The skill folder this code runs from (`scripts/sloproof/` inside it)."""
+    return Path(__file__).resolve().parents[2]
+
+
+def installed_skill(repo_root: Path) -> str | None:
+    """Where this skill sits in the repository, relative to its root, when it is an installed
+    copy (under a hidden directory such as `.claude/`, or pinned in `skills-lock.json`) rather
+    than the skill's own source; None otherwise."""
+    try:
+        path = skill_dir().resolve().relative_to(repo_root.resolve()).as_posix()
+    except ValueError:
+        return None
+    hidden = any(part.startswith(".") for part in path.split("/"))
+    return path if hidden or (repo_root / "skills-lock.json").exists() else None
+
+
+SKILLS = (
+    "sloproof",
+    "sloproof-setup",
+    "sloproof-final-pass",
+    "sloproof-pr-review",
+)
+"""The skills `falmanna/sloproof` ships, installed side by side."""
+
+
+def installed_skills(repo_root: Path) -> list[str]:
+    """Where the sloproof skills sit in the repository when they are an installed copy, relative to
+    its root; none for the skills' own source."""
+    skill = installed_skill(repo_root)
+    if skill is None:
+        return []
+    home = skill.rsplit("/", 1)[0]
+    return [f"{home}/{name}" for name in SKILLS if (repo_root / home / name).is_dir()]
+
+
+def assets_dir() -> Path:
+    """`tools.toml` and `stacks/`: the skill's `assets/`, or the installed package's copy."""
+    packaged = Path(__file__).resolve().parent / "assets"
+    return packaged if packaged.is_dir() else skill_dir() / "assets"
+
+
+def stacks_dir() -> Path:
+    return assets_dir() / "stacks"
+
+
+STACKS = ("odoo", "laravel", "nextjs", "react", "vue", "flutter")
+"""The app stacks, in the order detection tries them (Next.js before React)."""
+
+
+def read_config(directory: Path) -> dict[str, Any]:
+    path = directory / CONFIG_DIR / "config.toml"
+    if not path.exists():
+        return {}
+    with path.open("rb") as handle:
+        return tomllib.load(handle)
+
+
+def detect(directory: Path) -> list[str]:
+    """The stacks a directory's own files show, for an app that names none."""
+    found = []
+    composer = _json_file(directory / "composer.json")
+    package = _json_file(directory / "package.json")
+    dependencies = {**package.get("dependencies", {}), **package.get("devDependencies", {})}
+    pubspec = directory / "pubspec.yaml"
+    if any(directory.glob("*/__manifest__.py")) or any(directory.glob("*/*/__manifest__.py")):
+        found.append("odoo")
+    if "laravel/framework" in composer.get("require", {}):
+        found.append("laravel")
+    if "next" in dependencies:
+        found.append("nextjs")
+    elif "vue" in dependencies:
+        found.append("vue")
+    elif "react" in dependencies:
+        found.append("react")
+    if pubspec.is_file() and "flutter:" in pubspec.read_text(encoding="utf-8", errors="replace"):
+        found.append("flutter")
+    return found
+
+
+def stacks(directory: Path) -> list[str]:
+    """An app's stacks: `stack` in its config (one name or a list), else what its files show."""
+    named = read_config(directory).get("stack", [])
+    return ([named] if isinstance(named, str) else list(named)) or detect(directory)
+
+
+def _json_file(path: Path) -> dict[str, Any]:
+    import json
+
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+@dataclass
+class App:
+    """One app directory, checked as one stack; an app with several stacks is one App per stack.
+    `overrides` are settings given for this run only (`--set`), over the config file's."""
+
+    dir: Path
+    stack: str = ""
+    overrides: dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self):
+        """The stack is the one given, else the app's only stack, else `platform` at a
+        repository root."""
+        if not self.stack:
+            found = stacks(self.dir)
+            if len(found) > 1:
+                raise ToolError(f"{self.dir} has the stacks {', '.join(found)}: name one")
+            self.stack = found[0] if found else ""
+        if not self.stack and self.dir.resolve() == self.repo_root.resolve():
+            self.stack = "platform"
+        if not self.stack:
+            raise ToolError(
+                f"{self.dir} names no stack and none shows from its files: run "
+                f"`sloproof init {self.dir}`, or pass `--stack`"
+            )
+
+    @cached_property
+    def config(self) -> dict[str, Any]:
+        return merged(read_config(self.dir), self.overrides)
+
+    def section(self, name: str) -> dict[str, Any]:
+        """A config section, with the stack's own `[<stack>.<name>]` over the shared `[<name>]`:
+        an app with two stacks can give each its own `layout`, `complexity` and so on."""
+        own = self.config.get(self.stack, {}).get(name) if name != self.stack else None
+        base = self.config.get(name, {})
+        return {**base, **own} if isinstance(own, dict) else base
+
+    @property
+    def stack_dir(self) -> Path:
+        return stacks_dir() / self.stack
+
+    def config_file(self, name: str) -> Path:
+        """The app's own copy in `.sloproof/` when it has one, else the stack's."""
+        own = self.dir / CONFIG_DIR / name
+        return own if own.exists() else self.stack_dir / name
+
+    @cached_property
+    def repo_root(self) -> Path:
+        try:
+            top = subprocess.run(
+                ["git", "rev-parse", "--show-toplevel"],
+                cwd=self.dir,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                check=True,
+            ).stdout.strip()
+            return Path(top)
+        except (OSError, subprocess.CalledProcessError):
+            return self.dir
+
+    @property
+    def prefix(self) -> str:
+        """The app directory relative to the repository root, for annotations."""
+        rel = self.dir.resolve().relative_to(self.repo_root.resolve()).as_posix()
+        return "" if rel == "." else rel + "/"
+
+
+def run(
+    cmd: list[str], cwd: Path, ok: set[int] | range, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    """`cmd`'s result; an exit code outside `ok` means the tool failed rather than found problems."""
+    environment = {**os.environ, **(env or {})}
+    try:
+        result = subprocess.run(
+            cmd,
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=environment,
+        )
+    except OSError as error:
+        raise ToolError(f"`{cmd[0]}` could not start: {error}") from error
+    if result.returncode not in ok:
+        detail = (result.stderr or result.stdout).strip()[-2000:]
+        raise ToolError(f"`{' '.join(cmd[:3])}` exited with {result.returncode}:\n{detail}")
+    return result
+
+
+def merged(base: dict[str, Any], over: dict[str, Any]) -> dict[str, Any]:
+    """`base` with `over` laid on it, table by table."""
+    result = dict(base)
+    for key, value in over.items():
+        if isinstance(value, dict) and isinstance(result.get(key), dict):
+            result[key] = merged(result[key], value)
+        else:
+            result[key] = value
+    return result
+
+
+def parse_override(text: str) -> dict[str, Any]:
+    """`section.key=value` as a nested dict; the value is read as TOML, else taken as text."""
+    if "=" not in text:
+        raise ToolError(f"`--set {text}`: write it as section.key=value")
+    path, raw = text.split("=", 1)
+    try:
+        value = tomllib.loads(f"v = {raw}")["v"]
+    except tomllib.TOMLDecodeError:
+        value = raw
+    result: dict[str, Any] = {}
+    node = result
+    keys = [k for k in path.strip().split(".") if k]
+    for key in keys[:-1]:
+        node = node.setdefault(key, {})
+    node[keys[-1]] = value
+    return result

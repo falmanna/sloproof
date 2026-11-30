@@ -1,0 +1,8 @@
+name: sloproof_deslop
+description: Describes a Dart or Flutter app for the sloproof deslop rules.
+publish_to: none
+environment:
+  sdk: ^3.11.0
+dependencies:
+  analyzer: 14.5.0
+  path: ^1.9.0

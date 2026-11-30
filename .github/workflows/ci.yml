@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scope:
+    # Docs alone change nothing the tests read: `changed .` says whether the code did.
+    name: what the change reaches
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: scope
+        run: python3 skills/sloproof/scripts/run changed .
+        env:
+          SLOPROOF_BASE: ${{ github.event_name == 'push' && github.event.before || '' }}
+
+  lint:
+    name: ruff
+    needs: scope
+    if: needs.scope.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - run: pipx run ruff==0.17.6 check skills tests
+      - run: pipx run ruff==0.17.6 format --check skills tests
+
+  test:
+    # Every tool is installed and run for real here, on each platform the standard supports.
+    name: Tests on ${{ matrix.os }}
+    needs: scope
+    if: needs.scope.outputs.run == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONPATH: skills/sloproof/scripts
+      SLOPROOF_TOOL_TESTS: "1"
+      PY: ${{ matrix.os == 'windows-latest' && 'python' || 'python3' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.3"
+          tools: composer
+          coverage: none
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          cache: true
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/sloproof
+          key: sloproof-tests-${{ runner.os }}-${{ hashFiles('skills/sloproof/assets/tools.toml', 'skills/sloproof/scripts/sloproof/deslop/extractors/**') }}
+      - run: $PY -m unittest discover -s tests -v
+      # The tool's own Python, held to the limits it sets every stack: ruff's complexity rules in
+      # the lint job, and here the language-neutral checks the Odoo stack runs on Python.
+      - run: $PY skills/sloproof/scripts/run check skills/sloproof/scripts --stack odoo --only layout,duplication
+      - run: $PY skills/sloproof/scripts/run check . --stack platform

@@ -1,0 +1,2 @@
+[ci]
+watch = ["skills/sloproof/assets/**"]   # the tests read the rules.md files

@@ -1,0 +1,105 @@
+"""Which checks each stack runs, in order."""
+
+from .. import deslop, sync
+from . import (
+    comments,
+    complexity,
+    docs,
+    duplication,
+    flutter_layers,
+    handover,
+    laravel_layers,
+    layout,
+    odoo_addons,
+    opengrep,
+    security,
+    tamper,
+    tools,
+)
+
+STACKS = {
+    "odoo": {
+        "layout": layout.check,
+        "ruff": tools.ruff,
+        "ruff-format": tools.ruff_format,
+        "complexity": complexity.check,
+        "duplication": duplication.check,
+        "odoo-addons": odoo_addons.check,
+        "deslop": deslop.check,
+    },
+    "laravel": {
+        "layout": layout.check,
+        "pint": tools.pint,
+        "phpstan": tools.phpstan,
+        "complexity": complexity.check,
+        "duplication": duplication.check,
+        "opengrep": opengrep.check,
+        "laravel-layers": laravel_layers.check,
+        "deslop": deslop.check,
+    },
+    "react": {
+        "layout": layout.check,
+        "typecheck": tools.typecheck,
+        "eslint": tools.eslint,
+        "depcruise": tools.depcruise,
+        "knip": tools.knip,
+        "complexity": complexity.check,
+        "duplication": duplication.check,
+        "opengrep": opengrep.check,
+        "deslop": deslop.check,
+    },
+    "vue": {
+        "layout": layout.check,
+        "typecheck": tools.typecheck,
+        "eslint": tools.eslint,
+        "depcruise": tools.depcruise,
+        "knip": tools.knip,
+        "complexity": complexity.check,
+        "duplication": duplication.check,
+        "opengrep": opengrep.check,
+        "deslop": deslop.check,
+    },
+    "nextjs": {
+        "layout": layout.check,
+        "typecheck": tools.typecheck,
+        "eslint": tools.eslint,
+        "depcruise": tools.depcruise,
+        "knip": tools.knip,
+        "complexity": complexity.check,
+        "duplication": duplication.check,
+        "opengrep": opengrep.check,
+        "deslop": deslop.check,
+    },
+    "flutter": {
+        "layout": layout.check,
+        "dart-format": tools.dart_format,
+        "dart-analyze": tools.dart_analyze,
+        "complexity": complexity.check,
+        "duplication": duplication.check,
+        "flutter-layers": flutter_layers.check,
+        "deslop": deslop.check,
+    },
+    "platform": {
+        "sync": sync.check,
+        "docs": docs.check,
+        "doc-growth": docs.growth,
+        "actionlint": tools.actionlint,
+        "shellcheck": tools.shellcheck,
+        "zizmor": tools.zizmor,
+        "vulnerabilities": security.vulnerabilities,
+        "secrets": security.secrets,
+        "misconfig": security.misconfig,
+        "tamper": tamper.check,
+        "comments": comments.check,
+        "handover": handover.check,
+    },
+}
+
+SCOPES = {"vulnerabilities": security.vulnerability_scope}
+"""Checks that hold a change only to the files it touches, when it touches any: the paths in
+scope, or None for all. `--update` and `--prune` always see everything."""
+
+CHANGES = {"tamper", "comments", "handover", "doc-growth"}
+"""Checks that read only the change against its base. What the user accepts in one holds only in
+the change that commits the baseline: an allowance left from an earlier change counts for
+nothing, so no later change inherits it."""

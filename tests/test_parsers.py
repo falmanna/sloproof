@@ -1,0 +1,253 @@
+"""Each tool's machine output, recorded, read into diagnostics."""
+
+import json
+import unittest
+from pathlib import Path
+
+from sloproof.checks import tools
+
+ROOT = Path("/repo/app")
+
+
+class ParserTest(unittest.TestCase):
+    def test_ruff(self):
+        text = json.dumps(
+            [
+                {
+                    "code": "F401",
+                    "message": "`os` imported but unused",
+                    "filename": "/repo/app/a/b.py",
+                    "location": {"row": 3, "column": 8},
+                },
+                {
+                    "code": None,
+                    "message": "SyntaxError",
+                    "filename": "/repo/app/c.py",
+                    "location": {"row": 1, "column": 1},
+                },
+            ]
+        )
+        found = tools.parse_ruff(text, ROOT)
+        self.assertEqual(
+            [(x.path, x.rule, x.line) for x in found],
+            [("a/b.py", "F401", 3), ("c.py", "syntax-error", 1)],
+        )
+
+    def test_ruff_format_counts_a_file_once(self):
+        text = json.dumps([{"filename": "/repo/app/a.py"}, {"filename": "/repo/app/a.py"}])
+        self.assertEqual(len(tools.parse_ruff_format(text, ROOT)), 1)
+        self.assertEqual(tools.parse_ruff_format("", ROOT), [])
+
+    def test_pint_reports_each_fixer(self):
+        text = json.dumps(
+            {
+                "tool": "pint",
+                "result": "fail",
+                "files": [
+                    {"path": "app/A.php", "fixers": ["ordered_imports", "single_quote"]},
+                ],
+            }
+        )
+        found = tools.parse_pint(text, ROOT)
+        self.assertEqual(
+            [(x.path, x.rule) for x in found],
+            [("app/A.php", "ordered_imports"), ("app/A.php", "single_quote")],
+        )
+
+    def test_phpstan(self):
+        text = json.dumps(
+            {
+                "totals": {"errors": 1, "file_errors": 2},
+                "files": {
+                    "/repo/app/app/Models/User.php": {
+                        "errors": 2,
+                        "messages": [
+                            {
+                                "message": "Relation 'posts' is not found",
+                                "line": 12,
+                                "identifier": "larastan.relationExistence",
+                            },
+                            {"message": "Old style", "line": 3},
+                        ],
+                    }
+                },
+                "errors": ["Ignored error pattern was not matched"],
+            }
+        )
+        found = tools.parse_phpstan(text, ROOT)
+        self.assertEqual(
+            [(x.path, x.rule, x.line) for x in found],
+            [
+                ("app/Models/User.php", "larastan.relationExistence", 12),
+                ("app/Models/User.php", "phpstan", 3),
+                (".", "phpstan-error", None),
+            ],
+        )
+
+    def test_eslint(self):
+        text = json.dumps(
+            [
+                {
+                    "filePath": "/repo/app/src/x.tsx",
+                    "messages": [
+                        {"ruleId": "max-lines", "message": "too long", "line": 301, "column": 1},
+                        {"ruleId": None, "message": "Parsing error", "line": 2, "column": 4},
+                    ],
+                }
+            ]
+        )
+        found = tools.parse_eslint(text, ROOT)
+        self.assertEqual(
+            [(x.path, x.rule) for x in found],
+            [("src/x.tsx", "max-lines"), ("src/x.tsx", "parse-error")],
+        )
+
+    def test_tsc(self):
+        text = (
+            "src/a.ts(12,5): error TS2322: Type 'string' is not assignable to type 'number'.\n"
+            "  continuation line\n"
+        )
+        [found] = tools.parse_tsc(text, ROOT)
+        self.assertEqual(
+            (found.path, found.rule, found.line, found.col), ("src/a.ts", "TS2322", 12, 5)
+        )
+
+    def test_depcruise(self):
+        text = json.dumps(
+            {
+                "summary": {
+                    "violations": [
+                        {
+                            "from": "src/a.ts",
+                            "to": "src/b.ts",
+                            "rule": {"name": "no-circular"},
+                            "cycle": [{"name": "src/b.ts"}, {"name": "src/a.ts"}],
+                        },
+                        {"from": "src/o.ts", "to": "src/o.ts", "rule": {"name": "no-orphans"}},
+                        {
+                            "from": "src/features/x/a.ts",
+                            "to": "src/features/y/b.ts",
+                            "rule": {"name": "no-cross-feature"},
+                        },
+                    ]
+                }
+            }
+        )
+        messages = [x.message for x in tools.parse_depcruise(text)]
+        self.assertEqual(
+            messages,
+            [
+                "cycle: src/a.ts -> src/b.ts -> src/a.ts",
+                "nothing imports it",
+                "imports src/features/y/b.ts",
+            ],
+        )
+
+    def test_knip(self):
+        text = json.dumps(
+            {
+                "issues": [
+                    {"file": "public/sw.js", "files": [{"name": "public/sw.js"}], "exports": []},
+                    {
+                        "file": "src/a.ts",
+                        "owners": [],
+                        "files": [],
+                        "exports": [{"name": "FOO", "line": 3, "col": 14}],
+                        "types": [{"name": "Bar", "line": 9, "col": 13}],
+                        "enumMembers": {"Color": [{"name": "Red", "line": 2, "col": 3}]},
+                    },
+                ]
+            }
+        )
+        found = tools.parse_knip(text)
+        self.assertEqual(
+            [(x.path, x.rule, x.message) for x in found],
+            [
+                ("public/sw.js", "files", "unused file"),
+                ("src/a.ts", "exports", "unused export: FOO"),
+                ("src/a.ts", "types", "unused exported type: Bar"),
+                ("src/a.ts", "enumMembers", "unused enum member: Color.Red"),
+            ],
+        )
+
+    def test_dart_analyze(self):
+        text = (
+            "Analyzing app...\n"
+            "INFO|LINT|PREFER_CONST_CONSTRUCTORS|/repo/app/lib/a.dart|4|9|12|Use 'const' with the constructor\n"
+            "ERROR|COMPILE_TIME_ERROR|UNDEFINED_IDENTIFIER|/repo/app/lib/b.dart|1|1|3|Undefined name 'x\\|y'\n"
+        )
+        found = tools.parse_dart_analyze(text, ROOT)
+        self.assertEqual(
+            [(x.path, x.rule, x.line) for x in found],
+            [
+                ("lib/a.dart", "prefer_const_constructors", 4),
+                ("lib/b.dart", "undefined_identifier", 1),
+            ],
+        )
+        self.assertEqual(found[1].message, "Undefined name 'x|y'")
+
+    def test_dart_format(self):
+        text = "Changed lib/a.dart\nFormatted 3 files (1 changed) in 0.1 seconds.\n"
+        self.assertEqual([x.path for x in tools.parse_dart_format(text, ROOT)], ["lib/a.dart"])
+
+    def test_actionlint(self):
+        text = json.dumps(
+            [
+                {
+                    "message": "bad",
+                    "filepath": ".github/workflows/a.yml",
+                    "line": 3,
+                    "column": 5,
+                    "kind": "expression",
+                }
+            ]
+        )
+        [found] = tools.parse_actionlint(text, ROOT)
+        self.assertEqual((found.path, found.rule), (".github/workflows/a.yml", "expression"))
+        self.assertEqual(tools.parse_actionlint("", ROOT), [])
+
+    def test_shellcheck(self):
+        text = json.dumps(
+            {
+                "comments": [
+                    {
+                        "file": "run.sh",
+                        "line": 2,
+                        "column": 1,
+                        "code": 2086,
+                        "message": "Double quote",
+                    },
+                ]
+            }
+        )
+        self.assertEqual(tools.parse_shellcheck(text)[0].rule, "SC2086")
+
+    def test_sarif(self):
+        text = json.dumps(
+            {
+                "runs": [
+                    {
+                        "results": [
+                            {
+                                "ruleId": "zizmor/unpinned-uses",
+                                "message": {"text": "unpinned"},
+                                "locations": [
+                                    {
+                                        "physicalLocation": {
+                                            "artifactLocation": {"uri": ".github/workflows/a.yml"},
+                                            "region": {"startLine": 7, "startColumn": 9},
+                                        }
+                                    }
+                                ],
+                            }
+                        ]
+                    }
+                ]
+            }
+        )
+        [found] = tools.parse_sarif(text, ROOT)
+        self.assertEqual((found.path, found.line), (".github/workflows/a.yml", 7))
+
+
+if __name__ == "__main__":
+    unittest.main()

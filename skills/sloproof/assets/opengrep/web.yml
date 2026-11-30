@@ -1,0 +1,38 @@
+# Rules every web stack (react, vue, nextjs) runs. Each enforces a line of the written standard;
+# its test cases are in tests/opengrep/.
+rules:
+  - id: explicit-any
+    message: "`any` turns type checking off: name the type, or infer it from the library or the API layer."
+    severity: ERROR
+    languages: [regex]
+    paths:
+      include: ["*.ts", "*.tsx", "*.vue"]
+      exclude: ["*.d.ts"]
+    pattern-regex: '(?::\s*|(?<![\w$.])as\s+|<)any(?![\w$])'
+
+  - id: ts-ignore
+    message: "`@ts-ignore`, `@ts-expect-error` and `@ts-nocheck` hide a type error instead of fixing it."
+    severity: ERROR
+    languages: [regex]
+    paths:
+      include: ["*.ts", "*.tsx", "*.vue"]
+    pattern-regex: '@ts-(?:ignore|expect-error|nocheck)\b'
+
+  - id: unsafe-html
+    message: "Raw HTML is rendered: render text, or sanitise the HTML where it enters the app."
+    severity: ERROR
+    languages: [typescript]
+    pattern-either:
+      - pattern: <$EL dangerouslySetInnerHTML={...} />
+      - pattern: <$EL dangerouslySetInnerHTML={...}>...</$EL>
+      - pattern: $NODE.innerHTML = $VALUE
+      - pattern: $NODE.outerHTML = $VALUE
+      - pattern: $NODE.insertAdjacentHTML(...)
+
+  - id: unsafe-html-vue
+    message: "`v-html` renders raw HTML: render text, or sanitise the HTML where it enters the app."
+    severity: ERROR
+    languages: [regex]
+    paths:
+      include: ["*.vue"]
+    pattern-regex: '\sv-html\s*='

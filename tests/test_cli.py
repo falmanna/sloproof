@@ -1,0 +1,204 @@
+import contextlib
+import io
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from sloproof.cli import main
+
+
+class CliTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.app = Path(self._tmp.name)
+        (self.app / "src").mkdir()
+        (self.app / "src" / "big.ts").write_text("x\n" * 2001, encoding="utf-8")
+        self.summary = self.app / "summary.md"
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def run_cli(self, *args):
+        out = io.StringIO()
+        env = {"GITHUB_ACTIONS": "true", "GITHUB_STEP_SUMMARY": str(self.summary)}
+        with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, env):
+            code = main(["check", str(self.app), "--stack", "react", "--only", "layout", *args])
+        return code, out.getvalue()
+
+    def test_new_finding_fails_with_an_annotation_then_passes_once_baselined(self):
+        code, out = self.run_cli()
+        self.assertEqual(code, 1)
+        self.assertIn("::error file=src/big.ts,title=layout/long-file::2001 lines", out)
+        self.assertIn("| layout | ✘ 1 new | 1 | 0 | 0 |", self.summary.read_text(encoding="utf-8"))
+
+        self.assertEqual(self.run_cli("--update")[0], 0)
+        self.assertTrue((self.app / ".sloproof" / "layout.baseline.json").exists())
+        self.assertEqual(self.run_cli()[0], 0)
+
+    def test_a_fix_is_noticed_and_prune_removes_it_from_the_baseline(self):
+        self.run_cli("--update")
+        (self.app / "src" / "big.ts").write_text("x\n", encoding="utf-8")
+        code, out = self.run_cli()
+        self.assertEqual(code, 0)
+        self.assertIn("::notice title=layout::1 baselined findings are fixed", out)
+        self.run_cli("--prune")
+        self.assertFalse((self.app / ".sloproof" / "layout.baseline.json").exists())
+
+    def test_a_check_that_cannot_run_fails(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, {"PATH": ""}):
+            code = main(["check", str(self.app), "--stack", "react", "--only", "eslint"])
+        self.assertEqual(code, 1)
+        self.assertIn("eslint could not run: the app has no `eslint`", out.getvalue())
+
+
+class RootAppTest(unittest.TestCase):
+    """At a repository root that is also an app, `check .` runs the app's checks and the
+    repository's; `--stack` picks one of them."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        (self.root / ".sloproof").mkdir()
+        (self.root / ".sloproof" / "config.toml").write_text('stack = "react"\n', encoding="utf-8")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def run_cli(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(["check", str(self.root), *args])
+        return code, out.getvalue() + err.getvalue()
+
+    def test_check_dot_runs_both_and_stack_picks_one(self):
+        code, out = self.run_cli("--only", "layout,docs")
+        self.assertIn("react and platform checks", out)
+        self.assertIn("✔ layout", out)
+        self.assertIn("✔ docs", out)
+        code, out = self.run_cli("--stack", "react", "--only", "layout")
+        self.assertIn("react checks", out)
+        self.assertNotIn("platform", out)
+
+    def test_a_check_the_stack_does_not_have_is_an_error(self):
+        code, out = self.run_cli("--stack", "react", "--only", "tamper")
+        self.assertEqual(code, 2)
+        self.assertIn("no check tamper here", out)
+
+
+class AnyLayoutTest(unittest.TestCase):
+    """No config, two stacks in one app, a setting for one run, and `init`: the tool assumes
+    nothing about the repository it runs in."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        self.app = self.root / "services" / "billing"
+        (self.app / "src").mkdir(parents=True)
+        (self.app / "src" / "big.ts").write_text("x\n" * 2001, encoding="utf-8")
+        (self.app / "package.json").write_text(
+            '{"dependencies": {"react": "19.0.0"}}', encoding="utf-8"
+        )
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def run_cli(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(list(args))
+        return code, out.getvalue() + err.getvalue()
+
+    def test_an_app_without_config_is_checked_as_its_files_show(self):
+        code, out = self.run_cli("check", str(self.app), "--only", "layout")
+        self.assertIn("react checks", out)
+        self.assertIn("✘ layout", out)
+
+    def test_a_setting_for_one_run(self):
+        code, _ = self.run_cli(
+            "check", str(self.app), "--only", "layout", "--set", "layout.max-lines=3000"
+        )
+        self.assertEqual(code, 0)
+
+    def test_two_stacks_in_one_app_keep_their_baselines_apart(self):
+        (self.app / ".sloproof").mkdir()
+        (self.app / ".sloproof" / "config.toml").write_text(
+            'stack = ["react", "vue"]\n[vue.layout]\nroots = ["web"]\n', encoding="utf-8"
+        )
+        code, out = self.run_cli(
+            "check", str(self.app), "--only", "react.layout,vue.layout", "--update"
+        )
+        self.assertEqual(code, 0, out)
+        self.assertTrue((self.app / ".sloproof" / "react.layout.baseline.json").exists())
+        self.assertFalse((self.app / ".sloproof" / "vue.layout.baseline.json").exists())
+
+    def test_a_repository_root_is_an_app_only_by_its_config(self):
+        (self.root / "package.json").write_text(
+            '{"devDependencies": {"react": "19.0.0"}}', encoding="utf-8"
+        )
+        _, out = self.run_cli("check", str(self.root), "--only", "docs")
+        self.assertIn("platform checks", out)
+        self.assertNotIn("react", out)
+
+    def test_a_stack_skips_checks_of_its_own(self):
+        (self.app / ".sloproof").mkdir()
+        (self.app / ".sloproof" / "config.toml").write_text(
+            'stack = ["react", "vue"]\n[vue.checks]\nskip = ["layout"]\n', encoding="utf-8"
+        )
+        code, out = self.run_cli("check", str(self.app), "--only", "layout")
+        self.assertIn("react.layout", out)
+        self.assertNotIn("vue.layout", out)
+
+    def test_init_writes_what_the_files_show(self):
+        nextapp = self.root / "site"
+        (nextapp / "app").mkdir(parents=True)
+        (nextapp / "package.json").write_text(
+            '{"dependencies": {"next": "16.0.0"}}', encoding="utf-8"
+        )
+        code, _ = self.run_cli("init", str(nextapp))
+        self.assertEqual(code, 0)
+        config = (nextapp / ".sloproof" / "config.toml").read_text(encoding="utf-8")
+        self.assertIn('stack = "nextjs"', config)
+        self.assertIn('[nextjs]\nsrc = "."', config)
+        self.assertEqual(self.run_cli("init", str(nextapp))[0], 1)
+
+    def test_init_for_a_laravel_app_with_vue_inside(self):
+        api = self.root / "api"
+        (api / "resources" / "js").mkdir(parents=True)
+        (api / "app").mkdir()  # Laravel's, not a Next.js app directory
+        (api / "composer.json").write_text(
+            '{"require": {"laravel/framework": "^11"}}', encoding="utf-8"
+        )
+        (api / "package.json").write_text('{"devDependencies": {"vue": "3.5.0"}}', encoding="utf-8")
+        self.assertEqual(self.run_cli("init", str(api))[0], 0)
+        config = (api / ".sloproof" / "config.toml").read_text(encoding="utf-8")
+        self.assertIn('stack = ["laravel", "vue"]', config)
+        self.assertIn('[vue]\nsrc = "resources/js"', config)
+        self.assertIn('[vue.layout]\nroots = ["resources/js"]', config)
+        self.assertEqual(config.count("src = "), 1)
+
+
+class TypecheckProjectTest(unittest.TestCase):
+    def test_a_solution_tsconfig_checks_its_app_project(self):
+        from sloproof.checks.tools import _checked_project
+        from sloproof.context import App
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "tsconfig.json").write_text(
+                '{\n  // solution\n  "files": [],\n  "references": [{"path": "./tsconfig.node.json"}, '
+                '{"path": "./tsconfig.app.json"},]\n}',
+                encoding="utf-8",
+            )
+            self.assertEqual(_checked_project(App(root, "vue")), "./tsconfig.app.json")
+            (root / "tsconfig.json").write_text('{"include": ["src"]}', encoding="utf-8")
+            self.assertIsNone(_checked_project(App(root, "vue")))
+
+
+if __name__ == "__main__":
+    unittest.main()

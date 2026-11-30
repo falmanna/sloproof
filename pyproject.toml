@@ -1,0 +1,36 @@
+[project]
+name = "sloproof"
+version = "0.6.0"
+description = "Code-quality checks per stack, with a baseline ratchet"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+sloproof = "sloproof.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["skills/sloproof/scripts/sloproof"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"skills/sloproof/assets" = "sloproof/assets"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+# C901 and PLR09: the complexity limits the standard holds every stack to (`[complexity]`).
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "C901", "PLR0913", "PLR0915"]
+ignore = ["E501"]  # the formatter owns line length
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15
+
+[tool.ruff.lint.pylint]
+max-args = 10
+max-statements = 100

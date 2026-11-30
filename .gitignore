@@ -1,0 +1,14 @@
+node_modules/
+vendor/
+.dart_tool/
+__pycache__/
+.venv/
+.env
+.env.*
+!.env.example
+.DS_Store
+.idea/
+.claude/settings.local.json
+dist/
+.ruff_cache/
+*.egg-info/

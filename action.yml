@@ -1,0 +1,37 @@
+name: Sloproof
+description: >-
+  Run `sloproof check` on an app straight from this repository, for a repository that
+  does not carry the sloproof skill (one that does runs the workflows `sync` writes).
+  Set up the app's own toolchain first (`npm ci`, `flutter pub get`), and check out with
+  `fetch-depth: 0` when it runs the repository's checks (`tamper` compares with the base).
+inputs:
+  working-directory:
+    description: The app directory, or `.` for the repository's platform checks.
+    required: false
+    default: "."
+  args:
+    description: Extra arguments for `sloproof check`, such as `--skip knip`.
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Find Python and key the tool cache on the pinned versions
+      id: pins
+      shell: bash
+      run: |
+        PY="$(command -v python3 || command -v python)"
+        echo "python=$PY" >> "$GITHUB_OUTPUT"
+        "$PY" -c 'import hashlib, sys; print("key=" + hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest()[:16])' \
+          "$GITHUB_ACTION_PATH/skills/sloproof/assets/tools.toml" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/sloproof
+        key: sloproof-${{ runner.os }}-${{ steps.pins.outputs.key }}
+    - name: sloproof check
+      shell: bash
+      env:
+        APP_DIR: ${{ inputs.working-directory }}
+        EXTRA_ARGS: ${{ inputs.args }}
+        PY: ${{ steps.pins.outputs.python }}
+      run: '"$PY" "$GITHUB_ACTION_PATH/skills/sloproof/scripts/run" check "$APP_DIR" $EXTRA_ARGS'
