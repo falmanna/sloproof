@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from .context import CONFIG_DIR, read_config, skill_dir
 from .diagnostics import ToolError
@@ -146,27 +146,23 @@ def _php_extensions(root: Path | None, app: str, section: dict) -> list[str]:
 def _node(app: str, section: dict, root: Path | None) -> str:
     """Node and the app's dependencies, with the package manager its lockfile names."""
     version = section.get("node-version", "22")
-    here = (root / app) if root else None
-    manager = next(
-        (
-            m
-            for m, lock in (("pnpm", "pnpm-lock.yaml"), ("yarn", "yarn.lock"))
-            if here and (here / lock).exists()
-        ),
-        "npm",
-    )
+    where, manager = _lockfile(app, root)
     lock = {"pnpm": "pnpm-lock.yaml", "yarn": "yarn.lock", "npm": "package-lock.json"}[manager]
     install = {
         "pnpm": "pnpm install --frozen-lockfile",
         "yarn": "corepack enable && yarn install --immutable",
         "npm": "npm ci",
     }[manager]
-    if manager == "yarn" and "__metadata:" not in (here / lock).read_text(encoding="utf-8"):
+    if (
+        root
+        and manager == "yarn"
+        and "__metadata:" not in (root / where / lock).read_text(encoding="utf-8")
+    ):
         install = "yarn install --frozen-lockfile"  # Yarn 1, which ignores --immutable
     pnpm = (
         f"""      - uses: {PNPM}
         with:
-          package_json_file: {app}/package.json
+          package_json_file: {where}/package.json
 """
         if manager == "pnpm"
         else ""
@@ -175,10 +171,27 @@ def _node(app: str, section: dict, root: Path | None) -> str:
         with:
           node-version: "{version}"
           cache: {manager}
-          cache-dependency-path: {app}/{lock}
+          cache-dependency-path: {where}/{lock}
       - run: {install}
         working-directory: {app}
 """
+
+
+def _lockfile(app: str, root: Path | None) -> tuple[str, str]:
+    """The folder holding the app's lockfile, the app's or a workspace's above it, and the package
+    manager it names; npm at the app when there is none."""
+    if root:
+        parts = PurePosixPath(app).parts
+        for depth in range(len(parts), -1, -1):
+            folder = PurePosixPath(*parts[:depth]).as_posix() if depth else "."
+            for manager, lock in (
+                ("pnpm", "pnpm-lock.yaml"),
+                ("yarn", "yarn.lock"),
+                ("npm", "package-lock.json"),
+            ):
+                if (root / folder / lock).exists():
+                    return folder, manager
+    return app, "npm"
 
 
 def _toolchain(stack: str, app: str, config: dict, root: Path | None) -> str:

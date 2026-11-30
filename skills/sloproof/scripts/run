@@ -7,9 +7,6 @@ from pathlib import Path
 
 if sys.version_info < (3, 11):
     sys.exit(f"sloproof needs Python 3.11 or newer; this is {sys.version.split()[0]}")
-for stream in (sys.stdout, sys.stderr):
-    stream.reconfigure(encoding="utf-8", errors="replace")  # Windows pipes default to cp1252
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from sloproof.cli import main  # noqa: E402

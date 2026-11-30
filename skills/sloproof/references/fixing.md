@@ -8,7 +8,7 @@ deterministic; the fix is a design decision, not a way to quiet the check.
 
 `sp check <app>` for the app, and `sp check .` for the repository ([SKILL.md](../SKILL.md),
 *The command-line tool*). If a tool is missing, the run says which: run the app's install, and if the tool is
-not among the app's dev dependencies, propose adding it ([sloproof-setup](../../sloproof-setup/SKILL.md), step 1). Never
+not among the app's dev dependencies, propose adding it ([sloproof-setup](../../sloproof-setup/SKILL.md), step 2). Never
 skip the check.
 
 Read the whole report before touching code. Findings that share a cause get one fix.

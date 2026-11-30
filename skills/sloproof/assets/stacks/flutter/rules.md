@@ -11,7 +11,7 @@
   survive a missing or renamed field.
 - **One place per kind of literal:** translation keys, colours, route paths and form validators
   each live in their one file, never inline.
-- **Arabic RTL is the default:** `EdgeInsetsDirectional`, `AlignmentDirectional`, `start`/`end`,
+- **Layout follows the text direction:** `EdgeInsetsDirectional`, `AlignmentDirectional`, `start`/`end`,
   never left/right.
 - **Configuration is read in one file;** no secrets in the app. A store build takes it at compile
   time (`--dart-define-from-file`), one build per environment from one commit; a web build reads

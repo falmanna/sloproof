@@ -14,5 +14,5 @@
 - **Reuse before building:** a generic piece (a button, a table) lives in `components/ui/` and
   takes its data and translated labels from the caller.
 - **Every user-visible string is translated**, in every locale in the same change; layout uses
-  logical directions (`ms-`/`me-`, `start`/`end`) because Arabic is the default.
+  logical directions (`ms-`/`me-`, `start`/`end`), never left/right.
 - **E2E tests drive the browser** with Playwright, against the local stack.
