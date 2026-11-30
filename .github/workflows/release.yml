@@ -1,0 +1,72 @@
+# One click releases (Actions → Release → Run workflow): bumps the version in pyproject.toml and
+# every SKILL.md, commits it to main, tags it and publishes notes listing the pull requests since
+# the last release.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "auto: major for a breaking change since the last release, minor for a feat, else patch"
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write  # the version commit, the tag and the release
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # the tags and the commits since the last one
+      - name: Bump the version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          last=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          log=$(git log --format='%s%n%b' ${last:+"$last..HEAD"})
+          if [ -z "$log" ]; then
+            echo "::error::nothing merged since $last"
+            exit 1
+          fi
+          if [ "$BUMP" = auto ]; then
+            if grep -qE '^[a-z]+(\([^)]*\))?!:|^BREAKING CHANGE' <<<"$log"; then BUMP="major"
+            elif grep -qE '^feat(\([^)]*\))?:' <<<"$log"; then BUMP="minor"
+            else BUMP="patch"; fi
+          fi
+          IFS=. read -r major minor patch <<<"$current"
+          case "$BUMP" in
+            major) version="$((major + 1)).0.0" ;;
+            minor) version="$major.$((minor + 1)).0" ;;
+            *) version="$major.$minor.$((patch + 1))" ;;
+          esac
+          sed -i "s/^version = \"$current\"$/version = \"$version\"/" pyproject.toml
+          sed -i "s/^  version: \".*\"$/  version: \"$version\"/" skills/*/SKILL.md
+          python3 -m unittest discover -s tests -p test_release.py
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qam "chore(release): v$version"
+          git push "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" HEAD:main
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Publish the release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "v$VERSION" --target "$(git rev-parse HEAD)" --title "v$VERSION" --generate-notes

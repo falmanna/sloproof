@@ -15,7 +15,7 @@ from urllib.request import url2pathname
 
 from ..context import CONFIG_DIR, App, run
 from ..diagnostics import Diagnostic, ToolError, relative
-from ..toolchain import app_tool, cache_dir, node_tool, php_tool, python_tool
+from ..toolchain import app_tool, cache_dir, node_tool, php_tool, python_path, python_tool
 
 ANY_EXIT = range(256)
 PHPSTAN_LEVEL = 5
@@ -409,8 +409,8 @@ def parse_actionlint(text: str, root: Path) -> list[Diagnostic]:
 def actionlint(app: App) -> list[Diagnostic]:
     if not (app.dir / ".github" / "workflows").is_dir():
         return []
-    cmd = [*python_tool("actionlint"), "-format", "{{json .}}", "-no-color"]
-    return parse_actionlint(run(cmd, app.dir, {0, 1}).stdout, app.dir)
+    cmd = [*python_tool("actionlint", "shellcheck"), "-format", "{{json .}}", "-no-color"]
+    return parse_actionlint(run(cmd, app.dir, {0, 1}, python_path()).stdout, app.dir)
 
 
 def parse_shellcheck(text: str) -> list[Diagnostic]:

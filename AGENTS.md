@@ -1,20 +1,20 @@
 # AGENTS.md — sloproof
 
-Rules for working on this repository. [`README.md`](README.md) is how other
-repositories use it; read it first.
+Rules for working on this repository. Read [`README.md`](README.md), how others use it,
+first.
 
 ## What lives where
 
-[`skills/`](skills/) is the product: its four skills are copied into every repository that
-installs them, side by side, and nothing outside them is.
+[`skills/`](skills/) is the product: its four skills are copied, side by side, into every
+repository that installs them; nothing else is.
 
 | Path | What it is |
 |---|---|
-| `skills/sloproof-setup/`, `sloproof-final-pass/`, `sloproof-pr-review/` | the slash commands, each doing what its name says and nothing more; they run the CLI from `sloproof/` beside them (`context.SKILLS` lists them) |
+| `skills/sloproof-setup/`, `sloproof-final-pass/`, `sloproof-pr-review/` | the slash commands, each doing only what its name says; they run the CLI from `sloproof/` beside them (`context.SKILLS` lists them) |
 | `skills/sloproof/SKILL.md`, `references/` | the skill, not a command, that runs and fixes the checks: the commands, the CLI and what it needs (`SKILL.md`), what each check finds, fixing a finding, config, commits and pull requests (`handover.md`) |
 | `skills/sloproof/scripts/run` | the CLI entry point, runnable with plain `python3` |
-| `skills/sloproof/scripts/sloproof/` | the CLI: `cli.py`, the ratchet (`baseline.py`), the report, the toolchain, `sync` (`agents.py`, `workflows.py`), `hotspots.py`, and `changes.py` (the change under check: its base and the files it touches) |
-| `skills/sloproof/scripts/sloproof/checks/` | one module per check this tool implements or kind of tool it wraps (`security.py` for Trivy, `complexity.py`, `duplication.py`, `opengrep.py`), `tools.py` for the single-linter ones, `__init__.py` for which stack runs which and which checks read only the change |
+| `skills/sloproof/scripts/sloproof/` | the CLI: `cli.py`, the ratchet (`baseline.py`), the report, the toolchain, `sync` (`agents.py`, `workflows.py`), `hotspots.py`, and `changes.py` (the change's base and files) |
+| `skills/sloproof/scripts/sloproof/checks/` | one module per own check or wrapped tool (`security.py` for Trivy, `complexity.py`, `duplication.py`, `opengrep.py`), `tools.py` for the single-linter ones, `__init__.py` for which stack runs which and which checks read only the change |
 | `skills/sloproof/scripts/sloproof/deslop/` | the `deslop` check: the model every stack is read into (`model.py`), the rules over it (`graph.py`, `rules.py`, `report.py`), and one extractor per language (`odoo.py`; `extractors/` for TypeScript, PHP and Dart, run with the app's own toolchain; the Dart package also holds the `complexity` check's program) |
 | `skills/sloproof/assets/tools.toml` | the pinned linter versions, and each binary's sha256 per platform |
 | `skills/sloproof/assets/opengrep/` | the Opengrep rules per stack; their annotated cases are in `tests/opengrep/` |
@@ -22,7 +22,7 @@ installs them, side by side, and nothing outside them is.
 | `skills/sloproof/assets/pull_request_template.md` | the template setup copies into a repository that has none |
 | `skills/sloproof/assets/stacks/` | each stack's linter configs and `rules.md` (its section of every app's `AGENTS.md`); `rules.md` at the top is the root `AGENTS.md` section |
 | `action.yml` | the action for repositories that do not carry the skill |
-| `pyproject.toml` | packages the same folder for `uvx` |
+| `pyproject.toml` | packages the CLI for `uvx` |
 | `tests/` | `python3 -m unittest discover -s tests` with `PYTHONPATH=skills/sloproof/scripts` |
 
 ## Rules
@@ -44,8 +44,8 @@ installs them, side by side, and nothing outside them is.
   JSON from its language's own analyzer; the rules never learn a language, so they mean the same
   everywhere. Check a change to the rules against deslop-please, which they port.
 - **A wrapped linter gets a pure `parse_*` function** tested on recorded output in
-  `tests/test_parsers.py` or `tests/test_quality_checks.py`. When a tool changes its output,
-  record the new output there.
+  `tests/test_parsers.py` or `tests/test_quality_checks.py`. When a tool's output changes,
+  record it there.
 - **Every Opengrep rule enforces a written rule** and cites it back: the rule's line in a
   `rules.md` names `opengrep`, the fixing guide has its row, and `tests/opengrep/` has a case that
   fires and one that does not (`SLOPROOF_TOOL_TESTS=1` runs them).
@@ -66,10 +66,10 @@ installs them, side by side, and nothing outside them is.
 ## The shared AGENTS.md sections
 
 `stacks/rules.md` and `stacks/<stack>/rules.md` land in every repository's `AGENTS.md` files,
-so each line costs every agent's context in every session there. Keep them to rules that hold
-for every app of the stack, one line each, none that a check already enforces without saying
-which check, and none that another part already says. A rule only one app needs belongs in that
-app's own `AGENTS.md`.
+so each line costs every agent's context there. Keep them to rules that hold
+for every app of the stack, one line each, none a check already enforces without naming
+it, and none another part already says. A rule only one app needs belongs in its
+own `AGENTS.md`.
 
 ## Adding a check
 
@@ -84,13 +84,19 @@ app's own `AGENTS.md`.
 
 The checks, its toolchain steps in `workflows.py`, its default `layout` patterns, its
 `stacks/` configs and `rules.md`, its rows in `sloproof-setup`, `SKILL.md` (*What it
-needs*) and `references/config.md`, its rule ids in `references/fixing.md`, and its rows in `references/checks.md`. Try it on a copy of a real app before the PR, never on the
+needs*) and `references/config.md`, its rule ids in `references/fixing.md`, and its rows in `references/checks.md`. Try it on a copy of a real app, never the
 app's own repository, and put what it found in the PR description.
 
 ## Commits
 
 Conventional Commits, scope by stack (`feat(odoo): …`, `fix(react): …`, `feat(core): …`).
 `feat`/`fix`/`refactor` end with a `Why:` trailer.
+
+## Releasing
+
+Repositories follow `main` (`npx skills update`), so keep it releasable. Actions → Release
+(`release.yml`) bumps `version` in `pyproject.toml` and every `SKILL.md`, commits it to `main`
+and publishes `v<version>`.
 
 <!-- sloproof:begin rules -->
 ## Engineering standards
