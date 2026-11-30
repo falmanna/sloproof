@@ -2,14 +2,12 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
@@ -27,8 +25,6 @@ jobs:
           fetch-depth: 0
       - id: scope
         run: python3 skills/sloproof/scripts/run changed .
-        env:
-          SLOPROOF_BASE: ${{ github.event_name == 'push' && github.event.before || '' }}
 
   lint:
     name: ruff
