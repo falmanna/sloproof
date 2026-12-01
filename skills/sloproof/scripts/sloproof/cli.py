@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 from . import baseline, changes, hotspots, init, sync, workflows
-from .checks import CHANGES, SCOPES, STACKS
+from .checks import CHANGES, NOTICES, SCOPES, STACKS
 from .context import CONFIG_DIR, App, installed_skills, merged, parse_override, stacks
 from .diagnostics import ToolError
 from .report import Report
@@ -186,6 +186,8 @@ def _check(apps: list[App], runs: list[tuple[App, str, str]], args) -> int:
     named = set(_split(args.only))
     moves: dict[str, dict[str, str]] = {}
     for target, name, label in runs:
+        if name in NOTICES and (args.update or args.prune):
+            continue
         path = target.dir / CONFIG_DIR / f"{label}.baseline.json"
         if args.update and name in CHANGES and not named & {name, label}:
             print(f"• {label}: not accepted unless named, with --only {label}")
@@ -195,6 +197,9 @@ def _check(apps: list[App], runs: list[tuple[App, str, str]], args) -> int:
             allowed = baseline.load(path)
         except ToolError as error:
             report.error(label, str(error))
+            continue
+        if name in NOTICES:
+            report.notices(label, found)
             continue
         if name in CHANGES and not args.update and not _in_change(target, path):
             allowed = {}

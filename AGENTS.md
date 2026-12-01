@@ -224,7 +224,7 @@ what you hand someone must cost them less to take in than it cost you to make.
   check sees in `.sloproof/debt.toml`; API references are generated. A doc another party reads
   is listed under `[docs] keep`. (`docs`)
 - **Write the least that is true:** change the line that changed; current state only. An edited
-  doc never grows unless the user accepts it (`doc-growth`); a `CLAUDE.md` holds only
+  doc grows only by what the change needs (`doc-growth` shows how much); a `CLAUDE.md` holds only
   `@AGENTS.md`. (`sync`)
 
 ### Delivery

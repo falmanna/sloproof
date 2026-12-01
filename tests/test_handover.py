@@ -281,6 +281,21 @@ class ChangeTest(unittest.TestCase):
             [("src/app.ts", 3, "edit-narration"), ("src/new.ts", 2, "placeholder-comment")],
         )
 
+    def test_a_grown_doc_is_shown_and_never_fails_the_run(self):
+        self.write("AGENTS.md", "# app\n\nRun it with make.\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "docs: start")
+        self.git("branch", "-f", "main")
+        self.write("AGENTS.md", "# app\n\nRun it with make, then run the tests.\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = main(["check", str(self.root), "--stack", "platform", "--only", "doc-growth"])
+        self.assertEqual(code, 0)
+        self.assertIn("AGENTS.md  doc-grew  grew from", out.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()):
+            main(["check", str(self.root), "--only", "doc-growth", "--update"])
+        self.assertFalse((self.root / ".sloproof/doc-growth.baseline.json").exists())
+
     def test_an_accepted_finding_holds_only_in_the_change_that_accepts_it(self):
         def run(*extra):
             with contextlib.redirect_stdout(io.StringIO()):

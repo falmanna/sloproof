@@ -54,6 +54,18 @@ class Report:
             f"| {check} | {status} | {outcome.findings} | {outcome.baselined} | {outcome.prunable} |"
         )
 
+    def notices(self, check: str, found: list[Diagnostic]) -> None:
+        """Findings for the reviewer to weigh; they never fail the run."""
+        if not found:
+            print(f"✔ {check}: nothing to note")
+            self.rows.append(f"| {check} | ✔ | 0 | | |")
+            return
+        print(f"\n• {check}: {len(found)} for the reviewer to weigh; the run does not fail on them")
+        for diagnostic in found[:SHOWN_PER_CHECK]:
+            print(f"    {diagnostic.where()}  {diagnostic.rule}  {diagnostic.message}")
+            self._annotate("notice", check, diagnostic)
+        self.rows.append(f"| {check} | • {len(found)} to weigh | {len(found)} | | |")
+
     def scoped(self, check: str) -> None:
         print(
             f"• {check}: only the files this change touches (all of them weekly, and on the base)"

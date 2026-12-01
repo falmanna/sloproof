@@ -135,7 +135,7 @@ change with `SLOPROOF_BASE`, else the pull request's base, else `main`, so their
 needs `fetch-depth: 0`. `handover` reads the title and description from the GitHub Actions
 event, so the platform workflow reruns when they are edited.
 
-**Change-scoped checks** (`tamper`, `comments`, `handover`, `doc-growth`) read only the change, so
+**Change-scoped checks** (`tamper`, `comments`, `handover`) read only the change, so
 a finding accepted into their baseline holds only for the change that commits it: later changes
 ignore it, and `--prune` on the base removes it. `--update` accepts them only when
 named with `--only`.

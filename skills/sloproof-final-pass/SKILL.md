@@ -50,7 +50,7 @@ work most often drifts, and how to look:
 - **Tests:** an important flow the change touched has its E2E test updated; no test was skipped,
   disabled or loosened to pass; no new test only restates the code.
 - **Docs and comments:** no new doc file, no appended narrative; each fact the change altered is
-  changed in its one home, no doc grows without the user's yes (`doc-growth`), and
+  changed in its one home, a doc grows only by what the change needs (`doc-growth`), and
   comments describe the code as it stands, not the edit (no placeholder, no code left commented
   out).
 - **Size:** could a reviewer read it in one sitting? If not, propose how to split it into changes
