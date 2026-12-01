@@ -9,8 +9,8 @@ what you hand someone must cost them less to take in than it cost you to make.
 
 - **Own what you hand over:** only what you have read, run and can answer for line by line,
   however it was written. A reader's time costs more than an agent's.
-- **Understand before building:** the outcome and who it is for, the code and its history, the
-  skills that cover it, how the codebase already solves it, and for a bug its cause. Unless the
+- **Understand before building:** the outcome and who it is for, the code and its history, how
+  the codebase already solves it, and for a bug its cause. Unless the
   change is plain, agree the plan with the user first (the approach, each decision with the
   alternative it rules out, the pull requests, the verification); stop and say when it proves
   wrong.
@@ -24,7 +24,9 @@ what you hand someone must cost them less to take in than it cost you to make.
   wrote is fixed in the same change.
 - **Write plainly,** in answers, commits, pull requests, comments and docs: the answer first,
   each point once, in the reader's terms; no filler, praise, hedging or recap. Say what you did
-  not do or verify.
+  not do or verify. Short does not mean compressed: write whole sentences that keep their
+  articles and "that", in common words, with verbs used as verbs; never stack nouns or give a
+  thing an action only a person takes.
 - **Decide and report.** Make reversible choices yourself and say which you made. Ask first for
   what is hard to undo or beyond the task: deleting data or someone else's work, a deploy or live
   infrastructure, loosening a check or excluding code from it, accepting findings into a
@@ -88,12 +90,19 @@ what you hand someone must cost them less to take in than it cost you to make.
 - **Type safety:** strict types wherever the language has them; narrow with guards, never with a
   cast, `any` or an ignore comment. (each stack's type and lint checks)
 - **Boundaries:** validate input where it enters (a request, a message, a file, a response from
-  another system) and trust it inside; turn error codes into messages in one place.
+  another system) and trust it inside. Never swallow an error: handle it, or let it rise to the
+  one place that turns it into a message and logs it once, without secrets or personal data.
 - **State-driven flow:** the stages of a process react to the state it records, never call each
-  other.
-- **Idempotency:** a job, a handler, a migration or a deploy gives the same result when rerun.
-- **Secure by default:** secrets from the environment, SQL with bindings, HTML as text, TLS
-  verified, fixed advisories upgraded. (`secrets`, `vulnerabilities`, `opengrep`)
+  other. Work that outlives a request is queued after the request's transaction commits, never
+  fired and forgotten; a job carries ids and reads the current state itself.
+- **Idempotency:** a job, a handler, a migration or a deploy gives the same result when it runs
+  twice, at the same time or out of order. No transaction stays open across a network call, every
+  call has a timeout, retries are limited, and a failure that outlasts its retries is reported.
+- **Bounded work:** a list that grows is paginated, and data is read in batches, never with one
+  query per item.
+- **Secure by default:** the server authorizes every action; secrets come from the environment,
+  SQL uses bindings, HTML is rendered as text, TLS is verified, and fixed advisories are upgraded.
+  (`secrets`, `vulnerabilities`, `opengrep`)
 
 ### Enforcement
 
@@ -136,4 +145,5 @@ what you hand someone must cost them less to take in than it cost you to make.
 - **Local first:** the compose file runs every app with the cloud's services and versions, and
   changes with the cloud in the same pull request.
 - **The pipeline:** a pull request runs the checks, builds the images and runs the E2E tests;
-  `main` deploys stage; prod is a release. Migrations run as a job first.
+  `main` deploys stage; prod is a release. Migrations run as a job first and work with both the
+  old and the new code.
