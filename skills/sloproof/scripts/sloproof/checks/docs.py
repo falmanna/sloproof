@@ -127,10 +127,12 @@ def _frontmatter(text: str) -> dict[str, str]:
 def growth(app: App) -> list[Diagnostic]:
     """`doc-grew`: a doc the change edits ends longer than it was on the change's base.
 
-    Less is better while a doc still says what its reader needs, so the bar is the doc itself:
-    what a change adds, it pays for by saying the rest in fewer words. Only the words a
-    repository wrote count (not the sections `sync` writes), and a new doc is judged by `docs`
-    and its reviewer instead. A skill installed from elsewhere is not the repository's writing.
+    Less is better while a doc still says what its reader needs, but a word count cannot tell
+    padding from content, and failing on it pushes a writer to compress the text instead. So the
+    finding is a notice (`NOTICES`): the reviewer sees how much each doc grew and judges whether
+    the words earn their place. Only the words a repository wrote count (not the sections `sync`
+    writes), and a new doc is judged by `docs` and its reviewer instead. A skill installed from
+    elsewhere is not the repository's writing.
     """
     base = changes.merge_base(app)
     vendored = _vendored(app)
@@ -145,9 +147,8 @@ def growth(app: App) -> list[Diagnostic]:
         was, words = _words(changes.show(app, base, before)), _words(text)
         if words > was:
             message = (
-                f"grew from {was} to {words} words: say it in fewer, or cut what the code or "
-                "another file already says, until it is no longer than it was; if the change "
-                "needs the words, ask the user to accept them for this change"
+                f"grew from {was} to {words} words: keep what the change needs, written "
+                "plainly, and cut what the code or another file already says"
             )
             found.append(Diagnostic(now, "doc-grew", message))
     return found

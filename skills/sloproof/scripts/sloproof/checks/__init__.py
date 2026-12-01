@@ -105,3 +105,7 @@ CHANGES = {"tamper", "comments", "handover", "doc-growth"}
 """Checks that read only the change against its base. What the user accepts in one holds only in
 the change that commits the baseline: an allowance left from an earlier change counts for
 nothing, so no later change inherits it."""
+
+NOTICES = {"doc-growth"}
+"""Checks whose findings a reviewer weighs rather than a rule settles: they are shown, never fail
+the run and have no baseline."""
