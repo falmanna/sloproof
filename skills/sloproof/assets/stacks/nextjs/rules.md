@@ -14,7 +14,6 @@
   modules (`opengrep`).
 - **Route handlers and pages compose; they hold no business logic.** Data access goes through
   the request's access-controlled client, never a raw one.
-- **Work that outlives the request is queued**, never fire-and-forget.
 - **Runtime imports are dependencies, not devDependencies**, so a production install has them.
   (`depcruise`)
 - **Types are strict:** no `any`, no `@ts-ignore` or `@ts-expect-error` (`opengrep`). The app's

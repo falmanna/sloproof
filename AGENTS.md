@@ -189,12 +189,18 @@ what you hand someone must cost them less to take in than it cost you to make.
 - **Type safety:** strict types wherever the language has them; narrow with guards, never with a
   cast, `any` or an ignore comment. (each stack's type and lint checks)
 - **Boundaries:** validate input where it enters (a request, a message, a file, a response from
-  another system) and trust it inside; turn error codes into messages in one place.
+  another system) and trust it inside. Never swallow an error: handle it, or let it rise to the
+  one place that turns it into a message and logs it once, without secrets or personal data.
 - **State-driven flow:** the stages of a process react to the state it records, never call each
-  other.
-- **Idempotency:** a job, a handler, a migration or a deploy gives the same result when rerun.
-- **Secure by default:** secrets from the environment, SQL with bindings, HTML as text, TLS
-  verified, fixed advisories upgraded. (`secrets`, `vulnerabilities`, `opengrep`)
+  other. Work that outlives a request is queued once its transaction commits, never
+  fire-and-forget; a job carries ids and reads the state afresh.
+- **Idempotency:** a job, a handler, a migration or a deploy gives the same result when it runs
+  twice, at once or out of order. No transaction spans a network call, and every call has a
+  timeout; retries are bounded, and a final failure is seen.
+- **Bounded work:** lists are paginated and data is read in batches, never a query per item.
+- **Secure by default:** every action authorized on the server, secrets from the environment,
+  SQL with bindings, HTML as text, TLS verified, fixed advisories upgraded. (`secrets`,
+  `vulnerabilities`, `opengrep`)
 
 ### Enforcement
 
@@ -237,5 +243,6 @@ what you hand someone must cost them less to take in than it cost you to make.
 - **Local first:** the compose file runs every app with the cloud's services and versions, and
   changes with the cloud in the same pull request.
 - **The pipeline:** a pull request runs the checks, builds the images and runs the E2E tests;
-  `main` deploys stage; prod is a release. Migrations run as a job first.
+  `main` deploys stage; prod is a release. Migrations run as a job first, and work with the
+  code before and after them.
 <!-- sloproof:end rules -->

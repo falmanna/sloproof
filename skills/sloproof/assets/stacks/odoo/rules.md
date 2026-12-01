@@ -9,7 +9,7 @@
   button and `action_*` methods stay public and check access themselves, and a controller
   checks authorization itself, on top of access and record rules.
 - **The ORM, in batches.** No SQL where the ORM can say it; never `env.cr.execute` with a
-  formatted string (`ruff`). No query per record in a loop: prefetch, `read_group`, `search` once.
+  formatted string (`ruff`). Batch reads with prefetch, `read_group` and one `search`.
   `sudo()` only with a reason, on the narrowest recordset.
 - **Data changes ship with the module:** XML/CSV data, access rows and record rules in the
   addon; data migrations in `migrations/<version>/`. A model, field, security or data change

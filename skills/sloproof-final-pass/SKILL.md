@@ -38,8 +38,8 @@ work most often drifts, and how to look:
 - **Outcome:** it does what was asked, for the people it is for, as the plan agreed; work beyond
   that is a change of its own.
 - **Design:** hold each new unit to the shared *Structure*, *Construction* and *Data and types*
-  rules: where it sits and what it imports, side effects at its edges, dependencies passed in,
-  types derived rather than restated, input validated where it enters, safe to rerun.
+  rules: where it sits and what it imports, side effects at its edges, dependencies injected,
+  types derived, input validated at entry, no error swallowed, actions authorized, safe to rerun.
 - **Code, built on the stack:** for each new helper, type, wrapper or option, check (do not
   assume) whether the framework or a library already does it, in those skills and the library's
   docs. Two ways to do one thing, a wrapper beside what it wraps, or one value set in
