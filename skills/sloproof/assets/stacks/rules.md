@@ -9,28 +9,26 @@ what you hand someone must cost them less to take in than it cost you to make.
 
 - **Own what you hand over:** only what you have read, run and can answer for line by line,
   however it was written. A reader's time costs more than an agent's.
-- **Understand before building:** the outcome and who it is for, the code and its history, the
-  skills that cover it, how the codebase already solves it, and for a bug its cause. Unless the
-  change is plain, agree the plan with the user first (the approach, each decision with the
-  alternative it rules out, the pull requests, the verification); stop and say when it proves
-  wrong.
+- **Understand before building:** the outcome and who it is for, the code and its history, how
+  the codebase already solves it, and for a bug its cause. Unless the change is plain, agree the
+  plan with the user first (the approach, each decision and its alternative, the pull requests,
+  the verification); stop and say when it proves wrong.
 - **The code is the source of truth.** Read it before answering or planning; where a doc
   disagrees, fix the doc in the same change.
 - **Fix the cause, not the symptom:** find why it fails before changing code. A workaround stays
   only where the cause is out of reach, and its comment says why.
 - **Follow the repository's skills:** before changing code, load each skill that covers it (its
-  stack, a library, a workflow) and work to it; the final pass and the review hold the change to
-  them. Where one disagrees with an `AGENTS.md`, the `AGENTS.md` wins; a skill the repository
-  wrote is fixed in the same change.
-- **Write plainly,** in answers, commits, pull requests, comments and docs: the answer first,
-  each point once, in the reader's terms; no filler, praise, hedging or recap. Say what you did
-  not do or verify.
+  stack, a library, a workflow) and work to it, as the final pass and the review will. Where one
+  disagrees with an `AGENTS.md`, the `AGENTS.md` wins; a skill the repository wrote is fixed in
+  the same change.
+- **Write plainly,** everywhere: the answer first, each point once, in the reader's terms; no
+  filler, praise, hedging or recap. Say what you did not do or verify.
 - **Decide and report.** Make reversible choices yourself and say which you made. Ask first for
   what is hard to undo or beyond the task: deleting data or someone else's work, a deploy or live
   infrastructure, loosening a check or excluding code from it, accepting findings into a
   baseline, a redesign.
-- **Commit, push and post only when asked:** a commit, a push, a pull request, a review or a
-  comment is a step the user calls for. A command does what its name says, and nothing more.
+- **Commit, push and post only when asked:** a commit, push, pull request, review or comment is
+  a step the user calls for; a command does only what its name says.
 - **One task, one branch, one pull request,** small enough to review in one sitting; a larger
   change lands as a series that each works. Never push to `main`.
 - **Run it before handing it over:** the change on the local stack, the app's E2E tests, and the
@@ -44,7 +42,7 @@ what you hand someone must cost them less to take in than it cost you to make.
 - **Commits and pull requests are written for their reader:** Conventional Commits headers
   naming the change (`fix(app): round totals half up`, never `fix: updates`), and a description
   as `{skill}/references/handover.md` sets out. (`handover`)
-- **Say what an agent wrote** in what you send a person (a pull request, a review, an issue, a
+- **Say what an agent wrote** in what you send a person (a pull request, review, issue or
   message), having checked the parts that matter yourself.
 - **A person reviews every pull request,** after the checks, as `{skills}/sloproof-pr-review/SKILL.md`
   sets out; whoever answers a review checks each point against the code before acting on it.
@@ -59,14 +57,14 @@ what you hand someone must cost them less to take in than it cost you to make.
 - **Pure core:** side effects (the database, files, the network, the clock, globals) stay at the
   edges; the logic that decides takes values and returns values, so it runs without them.
 - **Declarative shape:** configuration, schemas and workflows are data the framework reads; the
-  logic is small functions, within the limits on branches, parameters and statements.
+  logic is small functions within the limits on branches, parameters and statements.
   (`complexity`)
 
 ### Construction
 
 - **Build on the stack:** use the framework's and its libraries' own tools before writing your
   own, never restating or patching them; one dependency per job, added only when the stack has
-  none for it, maintained and free of known advisories, and removed once unused.
+  none for it, maintained, free of known advisories, and removed once unused.
 - **Consistency:** build each kind of component (a controller, a job, a screen, a store) the way
   the code already builds it; extend an abstraction before adding one.
 - **Injection:** a unit is given its dependencies (arguments, a constructor, the framework's
@@ -87,17 +85,17 @@ what you hand someone must cost them less to take in than it cost you to make.
   generated or inferred, never restated by hand.
 - **Type safety:** strict types wherever the language has them; narrow with guards, never with a
   cast, `any` or an ignore comment. (each stack's type and lint checks)
-- **Boundaries:** validate input where it enters (a request, a message, a file, a response from
-  another system) and trust it inside. Never swallow an error: handle it, or let it rise to the
-  one place that turns it into a message and logs it once, without secrets or personal data.
+- **Boundaries:** validate input where it enters (a request, a message, a file, another
+  system's reply) and trust it inside. Never swallow an error: handle it, or let it rise to the
+  one place that words it and logs it once, without secrets or personal data.
 - **State-driven flow:** the stages of a process react to the state it records, never call each
-  other. Work that outlives a request is queued once its transaction commits, never
-  fire-and-forget; a job carries ids and reads the state afresh.
-- **Idempotency:** a job, a handler, a migration or a deploy gives the same result when it runs
-  twice, at once or out of order. No transaction spans a network call, and every call has a
-  timeout; retries are bounded, and a final failure is seen.
-- **Bounded work:** lists are paginated and data is read in batches, never a query per item.
-- **Secure by default:** every action authorized on the server, secrets from the environment,
+  other. Work that outlives a request is queued after its commit, never fire-and-forget; a job
+  carries ids and rereads the state.
+- **Idempotency:** a job, handler, migration or deploy gives the same result run twice, at once
+  or out of order. No transaction spans a network call, each call times out, retries are
+  bounded, and a final failure is seen.
+- **Bounded work:** lists paginated, data read in batches, never a query per item.
+- **Secure by default:** actions authorized on the server, secrets from the environment,
   SQL with bindings, HTML as text, TLS verified, fixed advisories upgraded. (`secrets`,
   `vulnerabilities`, `opengrep`)
 
@@ -142,5 +140,5 @@ what you hand someone must cost them less to take in than it cost you to make.
 - **Local first:** the compose file runs every app with the cloud's services and versions, and
   changes with the cloud in the same pull request.
 - **The pipeline:** a pull request runs the checks, builds the images and runs the E2E tests;
-  `main` deploys stage; prod is a release. Migrations run as a job first, and work with the
-  code before and after them.
+  `main` deploys stage; prod is a release. Migrations run as a job first and suit the old code
+  and the new.
