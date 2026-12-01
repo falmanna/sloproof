@@ -26,7 +26,8 @@ has to change first: a person's judgement on what the checks cannot see.
   back now with one kind comment asking for it to be split or self-reviewed. Reviewing it line by
   line spends more of the reviewer's time than it cost to make.
 - **Did the checks pass?** If not, say so and stop. Their findings are annotated on the diff
-  already; a review never repeats them.
+  already; a review never repeats them. A notice (`doc-growth`) is yours to weigh: do the words a
+  doc gained earn their place?
 
 ## 2. Review the change, most important first
 

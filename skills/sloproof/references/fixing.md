@@ -45,7 +45,7 @@ Per kind of finding, the question to answer before writing code:
 | `missing`, `stale-part`, `missing-workflow`, `stale-workflow`, `orphan-workflow` | Run `sp sync`. Never edit inside the `sloproof` markers or a generated workflow. |
 | `unknown-rule` | Spell the name as the section's heading or the rule's bold title reads in the shared section, or drop it from `[rules] leave-out`. |
 | `claude-md-content` | `sp sync --move-claude-md` moves its content to the `AGENTS.md` beside it. |
-| `doc-grew` | Say it in fewer words, cutting what the code or another file says, until the doc is no longer than it was. If the change still needs the words, ask the user to accept them. |
+| `doc-grew` | A notice for the reviewer, never a failure. Keep what the change needs, written plainly, and cut what the code or another file already says; never compress the rest to save words. |
 | `repeated-text` | Which file is the sentence's one home (the shared rules, *Docs*)? Keep it there and, where the other file needs it, link to it; a sentence that restates the shared rules is deleted, since every agent already reads them. |
 | `broken-link` | Point the link at the file's current home, or drop it. |
 | `stray-doc` | Sort it line by line: what the code already says is deleted; what is true and about one directory moves to that directory's `AGENTS.md`; a topic only some changes need becomes a skill (or a path-scoped rule under `.claude/rules/`); a reference the code can produce is generated. Then delete the file. When another party reads it, propose keeping it under `[docs] keep` with its reason (the user's call). |
