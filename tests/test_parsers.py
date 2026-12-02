@@ -39,20 +39,19 @@ class ParserTest(unittest.TestCase):
         self.assertEqual(tools.parse_ruff_format("", ROOT), [])
 
     def test_pint_reports_each_fixer(self):
-        text = json.dumps(
-            {
-                "tool": "pint",
-                "result": "fail",
-                "files": [
-                    {"path": "app/A.php", "fixers": ["ordered_imports", "single_quote"]},
-                ],
-            }
+        php_cs_fixer = (
+            '{"about":"PHP CS Fixer 3.95.30 Adalbertus by Fabien Potencier, Dariusz Ruminski and contributors.",'
+            '"files":[{"name":"app\\/A.php","appliedFixers":["single_quote","no_unused_imports"],'
+            '"diff":"--- \\/repo\\/app\\/app\\/A.php\\n+++ \\/repo\\/app\\/app\\/A.php\\n"}],'
+            '"time":{"total":0},"memory":0}'
         )
-        found = tools.parse_pint(text, ROOT)
-        self.assertEqual(
-            [(x.path, x.rule) for x in found],
-            [("app/A.php", "ordered_imports"), ("app/A.php", "single_quote")],
-        )
+        agent = '{"tool":"pint","result":"fail","files":[{"path":"app\\/A.php","fixers":["single_quote","no_unused_imports"]}]}'
+        for text in (php_cs_fixer, agent):
+            with self.subTest(text=text[:20]):
+                self.assertEqual(
+                    [(x.path, x.rule) for x in tools.parse_pint(text, ROOT)],
+                    [("app/A.php", "single_quote"), ("app/A.php", "no_unused_imports")],
+                )
 
     def test_phpstan(self):
         text = json.dumps(

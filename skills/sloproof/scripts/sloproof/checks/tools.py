@@ -97,10 +97,15 @@ def ruff_format(app: App) -> list[Diagnostic]:
 
 
 def parse_pint(text: str, root: Path) -> list[Diagnostic]:
+    """Pint ignores `--format` when it detects an AI agent and writes its own JSON instead."""
     return [
-        Diagnostic(relative(item["path"], root), fixer, f"not formatted: `{fixer}` (run `pint`)")
+        Diagnostic(
+            relative(item.get("path") or item["name"], root),
+            fixer,
+            f"not formatted: `{fixer}` (run `pint`)",
+        )
         for item in _json(text, "pint").get("files", [])
-        for fixer in item.get("fixers", ["format"])
+        for fixer in item.get("fixers") or item.get("appliedFixers") or ["format"]
     ]
 
 
@@ -109,7 +114,7 @@ def pint(app: App) -> list[Diagnostic]:
     config = app.config_file("pint.json")
     if config.parent != app.dir / CONFIG_DIR and own.exists():
         config = own
-    cmd = [*php_tool("pint"), "--test", "--format=json", "--config", str(config)]
+    cmd = [*php_tool("pint"), "--test", "--format=json", "-v", "--config", str(config)]
     return parse_pint(run(cmd, app.dir, {0, 1}).stdout, app.dir)
 
 
