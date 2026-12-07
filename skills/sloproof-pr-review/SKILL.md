@@ -4,7 +4,7 @@ description: Reviews the changes of a pull request as a person would - its inten
 argument-hint: "<pull request number or URL> [pending]"
 allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *), Bash(python ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *), Bash(py ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *)
 metadata:
-  version: "0.14.0"
+  version: "0.15.0"
 ---
 
 # Review a pull request
