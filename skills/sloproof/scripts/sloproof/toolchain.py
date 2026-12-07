@@ -240,14 +240,16 @@ def app_tool(name: str, app: App) -> list[str]:
 
 def dart_program(app: App, package: Path, entry: str) -> list[str]:
     """argv for `bin/<entry>.dart` of one of this skill's Dart packages, run with the app's Dart;
-    the package is compiled once into the cache, keyed on its sources."""
+    the package is compiled once into the cache, keyed on its sources and the Dart SDK, which
+    loads only a kernel it compiled itself."""
     dart = app_tool("dart", app)
     sources = [
         package / "pubspec.yaml",
         package / "pubspec.lock",
         *sorted(package.glob("bin/*.dart")),
     ]
-    digest = hashlib.sha256(b"".join(f.read_bytes() for f in sources)).hexdigest()[:12]
+    sdk = _dart_version(tuple(dart)).encode()
+    digest = hashlib.sha256(sdk + b"".join(f.read_bytes() for f in sources)).hexdigest()[:12]
     home = cache_dir() / f"dart-{digest}"
     kernel = home / f"{entry}.dill"
     if not kernel.exists():
@@ -260,6 +262,19 @@ def dart_program(app: App, package: Path, entry: str) -> list[str]:
             _quiet([*dart, "pub", "get"], cwd=home)
         _quiet([*dart, "compile", "kernel", f"bin/{entry}.dart", "-o", str(kernel)], cwd=home)
     return [*dart, str(kernel)]
+
+
+@cache
+def _dart_version(dart: tuple[str, ...]) -> str:
+    try:
+        result = subprocess.run(
+            [*dart, "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace"
+        )
+    except OSError as error:
+        raise ToolError(f"`{dart[0]}` could not start: {error}") from error
+    if result.returncode:
+        raise ToolError(f"`dart --version` failed:\n{(result.stderr or result.stdout)[-2000:]}")
+    return result.stdout + result.stderr
 
 
 def _node_bin(name: str, app: App) -> Path:
