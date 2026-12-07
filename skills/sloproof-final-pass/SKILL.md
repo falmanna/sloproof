@@ -47,8 +47,10 @@ work most often drifts, and how to look:
 - **Code, less of it:** an option only one caller sets, a branch no caller reaches, and
   leftovers (unused imports, debug output, scratch files) go. Search the repository, its docs
   included, for every identifier the change removed or renamed.
-- **Tests:** an important flow the change touched has its E2E test updated; no test was skipped,
-  disabled or loosened to pass; no new test only restates the code.
+- **Tests:** an important flow the change touched has its E2E test updated, and each other new
+  test guards a costly, silent invariant; each new test asserts what the user and the data end
+  up with and mocks nothing it tests; each changed or removed test follows a behaviour change the
+  change makes on purpose, never a failure it hides.
 - **Docs and comments:** no new doc file, no appended narrative; each fact the change altered is
   changed in its one home, a doc grows only by what the change needs (`doc-growth`), and
   comments describe the code as it stands, not the edit (no placeholder, no code left commented

@@ -76,6 +76,17 @@ def modified(app: App, base: str) -> list[tuple[str, str | None]]:
     return changed
 
 
+def added(app: App, base: str) -> list[str]:
+    """Every file the change adds, committed or untracked, relative to the app."""
+    result = _git(
+        app, "diff", "--name-only", "-z", "-M", "--diff-filter=A", "--ignore-submodules",
+        *DIFF, base, "--", ".",
+    )  # fmt: skip
+    if result.returncode:
+        raise ToolError(f"`git diff` failed: {result.stderr.strip()[:500]}")
+    return [*split_paths(result.stdout), *untracked(app)]
+
+
 def touched(app: App, base: str) -> set[str]:
     """Every path the change adds, modifies, renames or deletes, untracked files included."""
     diff = _git(app, "diff", "--name-only", "-z", *DIFF, base, "--", ".")

@@ -42,8 +42,10 @@ and stop going deeper where a higher level must change:
 2. **Design:** does it keep the shared *Structure*, *Construction* and *Data and types* rules?
    A second way to do something that already has one, or an abstraction with one user, is a
    design finding, not a style one.
-3. **Tests:** does an important flow it touched have its E2E test updated? Does each new test
-   check an invariant that would fail silently and expensively, or does it mock what it tests?
+3. **Tests:** does an important flow it touched have its E2E test updated, and does each other
+   new test guard an invariant that would fail silently and expensively? Does each new test
+   assert what the user and the data end up with, without mocking what it tests? Does each
+   changed or removed test follow a behaviour change the description states, or hide a failure?
 4. **Lines:** what a reader would trip on: names, dead code, an error handled by hiding it.
 
 A problem that turns up in a second pull request deserves a rule or a check (the shared rules,

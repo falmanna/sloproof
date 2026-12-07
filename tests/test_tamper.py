@@ -32,6 +32,23 @@ PYTEST = """def test_totals():
 def test_rounding():
     assert True
 """
+HELPERS = """
+
+def _check_total(value):
+    assert value == 3
+
+
+def test_through_a_helper():
+    _check_total(3)
+
+
+def test_an_error_or_a_failure():
+    try:
+        int("x")
+    except ValueError:
+        return
+    fail("no error")
+"""
 WORKFLOW = """on: pull_request
 jobs:
   test:
@@ -121,6 +138,40 @@ class TamperTest(unittest.TestCase):
             "<phpunit><testsuites><testsuite><directory>tests</directory><exclude>tests/Feature</exclude></testsuite></testsuites></phpunit>\n",
         )
         self.assertEqual(self.found(), [("phpunit.xml", "test-config-loosened")])
+
+    def test_renamed_rewritten_and_moved_tests_are_kept(self):
+        self.write(
+            "addons/report/tests/test_totals.py",
+            PYTEST.replace(
+                "test_rounding():\n    assert True", "test_rounding_half_up():\n    assert 1"
+            ),
+        )
+        (self.root / "addons/report/tests/test_other.py").unlink()
+        self.write(
+            "addons/report/tests/test_split.py",
+            "def test_a():\n    assert 1\n\n\ndef test_b():\n    assert 2\n",
+        )
+        self.assertEqual(self.found(), [])
+
+    def test_tests_added_or_changed_that_assert_nothing(self):
+        self.write(
+            "addons/report/tests/test_totals.py",
+            PYTEST.replace("test_rounding():\n    assert True", "test_rounding():\n    pass")
+            + HELPERS,
+        )
+        self.write(
+            "tests/Feature/ExportTest.php",
+            "<?php\n\nclass ExportTest extends TestCase\n{\n    public function test_export(): void\n"
+            "    {\n        // TODO: Implement test.\n    }\n}\n",
+        )
+        found = tamper.check(App(self.root, "platform"))
+        self.assertEqual(
+            sorted((d.path, d.rule, d.message.rsplit(": ", 1)[1]) for d in found),
+            [
+                ("addons/report/tests/test_totals.py", "test-without-assertion", "test_rounding"),
+                ("tests/Feature/ExportTest.php", "test-without-assertion", "test_export"),
+            ],
+        )
 
     def test_a_renamed_test_file_is_not_a_deletion(self):
         self.git("mv", "addons/report/tests/test_other.py", "addons/report/tests/test_moved.py")
