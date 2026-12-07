@@ -137,7 +137,7 @@ event, so the platform workflow reruns when they are edited.
 
 **Change-scoped checks** (`tamper`, `comments`, `handover`) read only the change, so
 a finding accepted into their baseline holds only for the change that commits it: later changes
-ignore it, and `--prune` on the base removes it. `--update` accepts them only when
+ignore it, and the next local run outside that change removes it. `--update` accepts them only when
 named with `--only`.
 
 Keys that turn a check or a rule off, leave code out of one or loosen it (`[checks] skip`,

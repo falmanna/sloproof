@@ -65,7 +65,8 @@ work most often drifts, and how to look:
 
 Fix each finding in place, smallest first. When a fix is a redesign the shared rules ask about
 first, describe it with a recommendation instead: a final pass that rewrites the work is no
-longer a final pass.
+longer a final pass. Where a check's fix may be unwanted, ask the user
+([`../sloproof/references/fixing.md`](../sloproof/references/fixing.md), *Ask the user*).
 
 ## 4. Verify once, at the end
 

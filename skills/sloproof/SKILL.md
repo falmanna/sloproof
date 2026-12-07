@@ -1,6 +1,6 @@
 ---
 name: sloproof
-description: Runs the sloproof checks (the engineering standards) on an app or the repository and fixes what they find from first principles - structure (deslop), linters, security, comments, docs, commits and pull requests, each held to a baseline. Use when asked to check, deslop or untangle code, fix a failing sloproof job or a finding, prune a baseline, commit or open a pull request, or when another sloproof skill runs the checks.
+description: Runs the sloproof checks (the engineering standards) on an app or the repository and fixes what they find from first principles - structure (deslop), linters, security, comments, docs, commits and pull requests, each held to a baseline. Use when asked to check, deslop or untangle code, fix a failing sloproof job or a finding, accept a finding into a baseline, commit or open a pull request, or when another sloproof skill runs the checks.
 allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/run *), Bash(python ${CLAUDE_SKILL_DIR}/scripts/run *), Bash(py ${CLAUDE_SKILL_DIR}/scripts/run *)
 user-invocable: false
 metadata:
@@ -37,10 +37,9 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/run     # Windows: py instead of python3
 | Command | Does |
 |---|---|
 | `sp init <app>` | writes the app's `.sloproof/config.toml` from what its files show |
-| `sp check <app>` | the app's checks, held to its baselines in `<app>/.sloproof/` |
+| `sp check <app>` | the app's checks, held to its baselines in `<app>/.sloproof/`; outside CI it also lowers each baseline to what the code still needs (findings fixed, files moved), to commit with the change |
 | `sp check .` | the `platform` checks (secrets, vulnerable packages, Dockerfiles, workflows, `AGENTS.md` files, docs, the debt file) and, against the change's base, `tamper`, `comments`, `doc-growth`, `handover`; plus the root app's checks if the root is an app |
-| `sp check <app> --prune` | lowers the baselines after fixes; anyone may run it |
-| `sp check <app> --update` | accepts every current finding of the checks it runs into the baseline: **only with the user's approval** (the shared rules, *Working*) |
+| `sp check <app> --only <check> --update` | accepts every current finding of that check into its baseline: **only when the user chose it** ([references/fixing.md](references/fixing.md), *Ask the user*) |
 | `sp hotspots <app>` | the app's files ranked by commits times findings and debt entries |
 | `sp sync` | writes the shared `AGENTS.md` sections, a `CLAUDE.md` beside each, and the `sloproof*.yml` workflows |
 | `sp list` | the stacks and their checks |

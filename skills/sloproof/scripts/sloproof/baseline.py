@@ -1,6 +1,6 @@
 """The ratchet: findings that existed when a check was adopted are recorded per file
-and rule, and only findings above those counts fail. Fixing one never fails; it
-leaves the baseline higher than it needs to be until someone prunes it."""
+and rule, and only findings above those counts fail. Fixing one never fails, and the
+next local run lowers the baseline to match."""
 
 from __future__ import annotations
 

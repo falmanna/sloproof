@@ -99,7 +99,7 @@ STACKS = {
 
 SCOPES = {"vulnerabilities": security.vulnerability_scope}
 """Checks that hold a change only to the files it touches, when it touches any: the paths in
-scope, or None for all. `--update` and `--prune` always see everything."""
+scope, or None for all. `--update` always sees everything."""
 
 CHANGES = {"tamper", "comments", "handover", "doc-growth"}
 """Checks that read only the change against its base. What the user accepts in one holds only in

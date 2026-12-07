@@ -40,12 +40,18 @@ class CliTest(unittest.TestCase):
 
     def test_a_fix_is_noticed_and_prune_removes_it_from_the_baseline(self):
         self.run_cli("--update")
+        recorded = self.app / ".sloproof" / "layout.baseline.json"
         (self.app / "src" / "big.ts").write_text("x\n", encoding="utf-8")
         code, out = self.run_cli()
         self.assertEqual(code, 0)
         self.assertIn("::notice title=layout::1 baselined findings are fixed", out)
-        self.run_cli("--prune")
-        self.assertFalse((self.app / ".sloproof" / "layout.baseline.json").exists())
+        self.assertTrue(recorded.exists(), "CI never writes the baseline")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, {"GITHUB_ACTIONS": ""}):
+            code = main(["check", str(self.app), "--stack", "react", "--only", "layout"])
+        self.assertEqual(code, 0)
+        self.assertIn("lowered .sloproof/layout.baseline.json", out.getvalue())
+        self.assertFalse(recorded.exists())
 
     def test_a_check_that_cannot_run_fails(self):
         out = io.StringIO()

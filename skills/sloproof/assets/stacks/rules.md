@@ -108,9 +108,9 @@ what you hand someone must cost them less to take in than it cost you to make.
 
 - **Automate the rules:** the types, lint and structure checks run in CI, the same command as on
   a laptop (`{skill}/SKILL.md`); what no check sees, the final pass and the review hold.
-- **Ratchet debt:** today's findings are a baseline that only shrinks. Fix findings, never
-  silence them (`{skill}/references/fixing.md`): no ignore comments, no rule turned off, no code
-  moved out of a check's sight; `--prune` the baseline once fixed.
+- **Ratchet debt:** today's findings are a baseline that only shrinks, lowered by the next local
+  run once they are fixed. Fix findings, never silence them (`{skill}/references/fixing.md`): no
+  ignore comments, no rule turned off, no code moved out of a check's sight.
 
 ### Tests
 
