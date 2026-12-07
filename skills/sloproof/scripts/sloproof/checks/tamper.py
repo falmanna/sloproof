@@ -3,7 +3,11 @@
 It compares the working tree with where the branch left its base (`SLOPROOF_BASE`, else
 the pull request's base, else `main`) and reports, per file:
 
-- `test-file-deleted`, `tests-removed`: test cases that existed on the base and are gone;
+- `test-file-deleted`, `tests-removed`: test files that hold fewer tests than on the base, when
+  the change holds fewer tests in all. A test is known by its name, so the total keeps a test
+  that was renamed, rewritten or moved, and the review judges whether it still holds;
+- `test-without-assertion`: tests the change adds or changes that assert nothing, neither
+  themselves nor through a helper of their file;
 - `test-skipped`, `test-focused`: skip or focus markers the change added;
 - `test-config-loosened`: a test runner's config that now leaves tests out (PHPUnit
   `<exclude>`, pytest `--ignore`/`--deselect`, Playwright/Vitest/Jest ignore patterns, Dart
@@ -46,6 +50,11 @@ SKIP = re.compile(
     r"|\b(?:it|test|describe)\.(?:skip|todo|fixme)\(|\bx(?:it|describe|test)\("
     r"|\bskip:\s*(?:true|['\"])|@Skip\("
 )
+ASSERTION = re.compile(
+    r"\bassert\b|\w*(?i:assert|expect|verify)\w*\s*\(|\b(?:raises|fail|start_tour)\s*\("
+    r"|\.should\s*\(|\bshould(?:Not)?(?:Receive|HaveReceived)\s*\("
+)
+HELPER = re.compile(r"^[ \t]*(?:async\s+)?def\s+(\w+)|\bfunction\s+(\w+)\s*\(", re.MULTILINE)
 FOCUS = re.compile(r"\b(?:it|test|describe)\.only\(|\bf(?:it|describe)\(")
 LOOSE = re.compile(
     r"continue-on-error:\s*true|\|\|\s*(?:true|:)\s*$|\bif:\s*false\b"
@@ -82,32 +91,49 @@ def is_test(path: str, extra: list[str]) -> bool:
 def check(app: App) -> list[Diagnostic]:
     base = changes.merge_base(app)
     extra = app.section("tamper").get("tests", [])
-    diagnostics = []
-    for old, new in changes.modified(app, base):
+    diagnostics, tests = [], []
+    for old, new in [*changes.modified(app, base), *((p, p) for p in changes.added(app, base))]:
         if new and not (app.dir / new).is_file():
             continue  # not a file of the repository's: a submodule, or one deleted since
         before = changes.show(app, base, old)
         after = (app.dir / new).read_text(encoding="utf-8", errors="replace") if new else ""
         path = new or old
         if is_test(path, extra) or is_test(old, extra):
-            diagnostics += compare_tests(path, before, after, deleted=new is None)
+            tests.append((path, before, after, new is None))
+            diagnostics += compare_tests(path, before, after)
         if WORKFLOW_PATH.match(old) or (new and WORKFLOW_PATH.match(new)):
             diagnostics += compare_workflow(path, before, after)
         diagnostics += compare_test_config(path, before, after)
+    return diagnostics + removed_tests(tests)
+
+
+def removed_tests(tests: list[tuple[str, str, str, bool]]) -> list[Diagnostic]:
+    """The files that lost tests, when the change as a whole holds fewer than its base."""
+    counts = [(path, _cases(before), _cases(after), gone) for path, before, after, gone in tests]
+    if sum(len(c[2]) for c in counts) >= sum(len(c[1]) for c in counts):
+        return []
+    diagnostics = []
+    for path, before, after, deleted in counts:
+        if len(after) < len(before):
+            names = ", ".join(sorted((Counter(before) - Counter(after)).elements())[:10])
+            if deleted:
+                message = f"deleted with {len(before)} tests the change does not make up: {names}"
+                diagnostics.append(Diagnostic(path, "test-file-deleted", message))
+            else:
+                message = (
+                    f"{len(before) - len(after)} fewer tests, not made up elsewhere; gone: {names}"
+                )
+                diagnostics.append(Diagnostic(path, "tests-removed", message))
     return diagnostics
 
 
-def compare_tests(path: str, before: str, after: str, deleted: bool = False) -> list[Diagnostic]:
-    gone = Counter(_cases(before)) - Counter(_cases(after))
+def compare_tests(path: str, before: str, after: str) -> list[Diagnostic]:
     diagnostics = []
-    if gone:
-        names = ", ".join(sorted(gone.elements())[:10])
-        if deleted:
-            message = f"deleted with {gone.total()} tests: {names}"
-            diagnostics.append(Diagnostic(path, "test-file-deleted", message))
-        else:
-            message = f"{gone.total()} tests removed: {names}"
-            diagnostics.append(Diagnostic(path, "tests-removed", message))
+    unasserted = _unasserted(before, after)
+    if unasserted:
+        names = ", ".join(sorted(unasserted)[:10])
+        message = f"{len(unasserted)} tests added or changed with no assertion: {names}"
+        diagnostics.append(Diagnostic(path, "test-without-assertion", message))
     for rule, pattern, what in (
         ("test-skipped", SKIP, "skip markers added: a broken test is fixed, not skipped"),
         ("test-focused", FOCUS, "focus markers added: they skip every other test"),
@@ -142,4 +168,43 @@ def compare_test_config(path: str, before: str, after: str) -> list[Diagnostic]:
 
 
 def _cases(text: str) -> list[str]:
-    return [next(g for g in match.groups() if g) for match in TEST_CASE.finditer(text)]
+    return [name for name, _ in _bodies(text, TEST_CASE)]
+
+
+def _unasserted(before: str, after: str) -> list[str]:
+    """The tests `after` adds or changes that assert nothing, themselves or through a function
+    of the file that asserts."""
+    asserting = [re.escape(name) for name, body in _bodies(after, HELPER) if ASSERTION.search(body)]
+    calls = re.compile(rf"\b(?:{'|'.join(asserting)})\s*\(") if asserting else None
+    new = Counter(_bodies(after, TEST_CASE)) - Counter(_bodies(before, TEST_CASE))
+    return [
+        name
+        for name, body in new.elements()
+        if not ASSERTION.search(body) and not (calls and calls.search(body))
+    ]
+
+
+def _bodies(text: str, pattern: re.Pattern[str]) -> list[tuple[str, str]]:
+    """The name and text of each function `pattern` finds, up to the next test or function no
+    deeper than it."""
+    found = sorted({m.end() for m in (*TEST_CASE.finditer(text), *HELPER.finditer(text))})
+    names = [(end, _indent(text, end)) for end in found]
+    bodies = []
+    for match in pattern.finditer(text):
+        depth = _indent(text, match.end())
+        stop = next((end for end, indent in names if end > match.end() and indent <= depth), None)
+        bodies.append((_name(match), text[match.end() : _line(text, stop) if stop else len(text)]))
+    return bodies
+
+
+def _line(text: str, at: int) -> int:
+    return text.rfind("\n", 0, at) + 1
+
+
+def _indent(text: str, at: int) -> int:
+    line = text[_line(text, at) : at]
+    return len(line) - len(line.lstrip())
+
+
+def _name(match: re.Match[str]) -> str:
+    return next(g for g in match.groups() if g)

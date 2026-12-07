@@ -34,7 +34,7 @@ come from [deslop-please](https://github.com/deterministic-machines/deslop-pleas
 | `vulnerabilities` | Trivy, over every lockfile in the repository | packages with a high or critical advisory that a newer version fixes; dev dependencies left out. A change answers only for the lockfiles it touches; the weekly run, a run on the base and `--update` see them all |
 | `secrets` | Trivy | credentials written into tracked files (never repeating the value) |
 | `misconfig` | Trivy | Dockerfiles and infrastructure files that run as root or expose what they should not, at high or critical |
-| `tamper` | this tool, against the change's base | deleted, removed, skipped or focused tests, test-runner configs that newly leave tests out, and CI steps made unable to fail or test commands dropped |
+| `tamper` | this tool, against the change's base | fewer tests than on the base (a test renamed, rewritten or moved counts as kept), tests added or changed with no assertion, skipped or focused tests, test-runner configs that newly leave tests out, and CI steps made unable to fail or test commands dropped |
 | `comments` | this tool, in the lines the change adds | comments about the edit rather than the code (`edit-narration`), placeholders for missing code (`placeholder-comment`), code left in a `//` comment (`commented-out-code`) |
 | `handover` | this tool, against the change's base and the pull request event | a pull request title, or each commit that lands as is (merge, rebase), with no Conventional Commits header or saying nothing (`pr-title`, `commit-message`); a pull request with no description of its own (`pr-description`); where the repository sets a limit, more lines added than it, lockfiles and generated code left out (`change-too-large`) |
 
