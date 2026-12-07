@@ -21,10 +21,21 @@ Never make a finding disappear without removing its cause:
   number leaves the problem where it was. Moving an item to a third file that has no reason to
   exist, or wrapping a call in a function that only passes it on, fixes nothing either: `deslop`
   sees through wrappers.
-- Never edit a baseline by hand. Accepting findings into one, and turning a check or rule
-  off, are the user's calls (the shared rules, *Working*). `--update` accepts every finding the
-  checks it runs report: with the user's yes, narrow it with `--only` and make sure the run
-  reports only the findings they approved.
+- Never edit a baseline by hand, and never accept a finding into one, or turn a check or rule
+  off, on your own: ask the user (below).
+
+### Ask the user
+
+When a fix may be unwanted (it removes something kept for later, such as an unused component,
+or changes behaviour) or the finding is not the change's doing (it came with the base), ask
+the user; never expect them to know a command. Say what the finding is, and offer, with your
+recommendation:
+
+1. **Fix it:** what the fix is (an unused file is deleted; git keeps it).
+2. **Accept it as debt:** it goes into the baseline, and leaves it by itself once fixed or used.
+
+Then do what they choose. To accept, fix the check's other findings over the baseline first,
+then run `sp check <app> --only <check> --update`.
 
 Per kind of finding, the question to answer before writing code:
 
@@ -71,7 +82,7 @@ Per kind of finding, the question to answer before writing code:
 | `placeholder-comment` | Write the code the comment stands in for, or remove the comment if nothing is missing. |
 | `commented-out-code` | Delete it; git keeps the old version. |
 | `long-file`, `wide-directory` | What are the parts about? Split by topic, so each new file or directory has a name a reader would search for. |
-| `knip` (`exports`, `nsExports`, `types`, `nsTypes`, `files`, `classMembers`, `enumMembers`, `namespaceMembers`, `duplicates`) | Why is it exported? Delete it, or make it private. |
+| `knip` (`exports`, `nsExports`, `types`, `nsTypes`, `files`, `classMembers`, `enumMembers`, `namespaceMembers`, `duplicates`) | Why is it exported? Delete it, or make it private. If the user may mean to keep it for later, ask first (*Ask the user*). |
 | `knip` (`dependencies`, `devDependencies`, `optionalPeerDependencies`, `unlisted`, `binaries`, `unresolved`) | Remove the unused package; add the one the code uses but `package.json` does not list. |
 | `depcruise` `no-orphans` | Delete the module, or wire it where it was meant to be used. Before deleting an "unused" file, make sure the framework does not load it by convention; if it does, propose adding it to `not-orphans` (the user's call). |
 | Formatting (`unformatted`, `format`, Pint's fixer names) | Run the formatter: `ruff format`, `dart format`, `pint`. |
@@ -81,13 +92,12 @@ When a structural fix (cycles, cross-feature, addon dependencies, splits) is a r
 shared rules ask about first, stop and show the user the structure before and after as a small
 diagram (Mermaid or ASCII), with the files that move.
 
-## 3. Prune and re-run
+## 3. Re-run
 
 ```bash
-sp check <app-dir> --prune   # lowers the baselines to what the code needs
 sp check <app-dir>           # must pass
 ```
 
-The code and its pruned `.sloproof/*.baseline.json` belong in the same commit, made when the user
-asks for one. Report what was
+Outside CI the run also lowers each baseline to what the code still needs. The code and its
+changed `.sloproof/*.baseline.json` belong in the same commit, made when the user asks for one. Report what was
 fixed, what remains over the baseline and why, and anything you chose not to change.

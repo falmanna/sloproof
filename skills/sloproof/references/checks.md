@@ -31,7 +31,7 @@ come from [deslop-please](https://github.com/deterministic-machines/deslop-pleas
 | `actionlint` | actionlint | workflow errors, script injection |
 | `zizmor` | zizmor (offline) | workflow security: unpinned actions, credential leaks, injection |
 | `shellcheck` | shellcheck | shell script bugs, for every tracked `*.sh` |
-| `vulnerabilities` | Trivy, over every lockfile in the repository | packages with a high or critical advisory that a newer version fixes; dev dependencies left out. A change answers only for the lockfiles it touches; the weekly run, a run on the base, `--update` and `--prune` see them all |
+| `vulnerabilities` | Trivy, over every lockfile in the repository | packages with a high or critical advisory that a newer version fixes; dev dependencies left out. A change answers only for the lockfiles it touches; the weekly run, a run on the base and `--update` see them all |
 | `secrets` | Trivy | credentials written into tracked files (never repeating the value) |
 | `misconfig` | Trivy | Dockerfiles and infrastructure files that run as root or expose what they should not, at high or critical |
 | `tamper` | this tool, against the change's base | deleted, removed, skipped or focused tests, test-runner configs that newly leave tests out, and CI steps made unable to fail or test commands dropped |

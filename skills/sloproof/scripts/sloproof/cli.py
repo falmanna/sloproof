@@ -29,13 +29,7 @@ def main(argv: list[str] | None = None) -> int:
 
     check = commands.add_parser("check", help="run an app's checks")
     _target(check)
-    mode = check.add_mutually_exclusive_group()
-    mode.add_argument(
-        "--prune",
-        action="store_true",
-        help="lower the baselines to what the code needs; never raises them",
-    )
-    mode.add_argument(
+    check.add_argument(
         "--update",
         action="store_true",
         help="record every current finding as accepted debt (the user's decision)",
@@ -186,7 +180,7 @@ def _check(apps: list[App], runs: list[tuple[App, str, str]], args) -> int:
     named = set(_split(args.only))
     moves: dict[str, dict[str, str]] = {}
     for target, name, label in runs:
-        if name in NOTICES and (args.update or args.prune):
+        if name in NOTICES and args.update:
             continue
         path = target.dir / CONFIG_DIR / f"{label}.baseline.json"
         if args.update and name in CHANGES and not named & {name, label}:
@@ -194,31 +188,32 @@ def _check(apps: list[App], runs: list[tuple[App, str, str]], args) -> int:
             continue
         try:
             found = [d for d in STACKS[target.stack][name](target) if not _in_skill(target, d.path)]
-            allowed = baseline.load(path)
+            recorded = baseline.load(path)
         except ToolError as error:
             report.error(label, str(error))
             continue
         if name in NOTICES:
             report.notices(label, found)
             continue
-        if name in CHANGES and not args.update and not _in_change(target, path):
-            allowed = {}
-        elif not args.update:
-            allowed = baseline.carried(allowed, _moves(target, path, moves))
-        scope = None if args.update or args.prune or name not in SCOPES else SCOPES[name](target)
-        if scope is not None:
-            found = [d for d in found if d.path in scope]
-            allowed = {p: rules for p, rules in allowed.items() if p in scope}
-            report.scoped(label)
         if args.update:
             baseline.save(path, baseline.counts(found))
             report.written(label, len(found), path)
-        elif args.prune:
-            lowered = baseline.pruned(found, allowed)
-            baseline.save(path, lowered)
-            report.written(label, baseline.total(lowered), path)
+            continue
+        if name in CHANGES and not _in_change(target, path):
+            allowed = {}
         else:
-            report.outcome(label, baseline.compare(found, allowed))
+            allowed = baseline.carried(recorded, _moves(target, path, moves))
+        kept: baseline.Counts = {}
+        if name in SCOPES and (scope := SCOPES[name](target)) is not None:
+            found = [d for d in found if d.path in scope]
+            kept = {p: rules for p, rules in allowed.items() if p not in scope}
+            allowed = {p: rules for p, rules in allowed.items() if p in scope}
+            report.scoped(label)
+        report.outcome(label, baseline.compare(found, allowed))
+        lowered = {**kept, **baseline.pruned(found, allowed)}
+        if not report.github and lowered != recorded:
+            baseline.save(path, lowered)
+            report.lowered(label, path)
     report.finish()
     return 1 if report.failed else 0
 

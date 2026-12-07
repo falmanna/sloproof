@@ -39,16 +39,20 @@ class Report:
                 where = diagnostic.where() or "the change"
                 print(f"    {where}  {diagnostic.rule}  {diagnostic.message}")
                 self._annotate("error", check, diagnostic)
+            print(
+                f"  fix them, or, if the user accepts them as debt, rerun with "
+                f"`--only {check} --update`"
+            )
             status = f"✘ {len(outcome.new)} new"
         else:
             print(f"✔ {check}: {outcome.findings} findings, none over the baseline")
             status = "✔"
         if outcome.prunable:
-            print(f"  ↓ {outcome.prunable} baselined findings are fixed: run with --prune")
+            print(f"  ↓ {outcome.prunable} baselined findings are fixed")
             if self.github:
                 print(
                     f"::notice title={check}::{outcome.prunable} baselined findings are fixed; "
-                    "run `sloproof check ... --prune` to lower the baseline"
+                    "a local run of the check lowers the baseline, to commit with the change"
                 )
         self.rows.append(
             f"| {check} | {status} | {outcome.findings} | {outcome.baselined} | {outcome.prunable} |"
@@ -74,6 +78,12 @@ class Report:
     def written(self, check: str, count: int, path: Path) -> None:
         print(f"• {check}: baseline holds {count} findings ({path.relative_to(self.app.dir)})")
         self.rows.append(f"| {check} | baseline written | {count} | {count} | 0 |")
+
+    def lowered(self, check: str, path: Path) -> None:
+        print(
+            f"  ↓ {check}: lowered {path.relative_to(self.app.dir).as_posix()} to what the code "
+            "needs; commit it with the change"
+        )
 
     def error(self, check: str, message: str) -> None:
         self.failed = True

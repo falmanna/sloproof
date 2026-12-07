@@ -237,11 +237,22 @@ class VulnerabilityScopeTest(unittest.TestCase):
                 ]
             },
         ):
+            recorded = self.root / ".sloproof/vulnerabilities.baseline.json"
+            before = recorded.read_text()
             code, out = self.run_cli()
             self.assertEqual(code, 0, out)
-            self.assertNotIn("prune", out)
+            self.assertEqual(recorded.read_text(), before, "untouched lockfiles keep their debt")
             with mock.patch.dict(os.environ, {"GITHUB_EVENT_NAME": "schedule"}):
                 self.assertEqual(self.run_cli()[0], 1)
+        with mock.patch.dict(
+            STACKS["platform"],
+            {"vulnerabilities": lambda app: [Diagnostic("b/composer.lock", "CVE-2", "y")]},
+        ):
+            self.assertEqual(self.run_cli()[0], 0)
+        self.assertNotIn(
+            "package-lock", recorded.read_text(), "the touched lockfile's fix lowers it"
+        )
+        self.assertIn('"CVE-2": 1', recorded.read_text())
 
 
 class ChangeScopeTest(unittest.TestCase):
@@ -264,7 +275,12 @@ class ChangeScopeTest(unittest.TestCase):
         self.output = Path(self.outside.name) / "github-output"
         self.env = mock.patch.dict(
             os.environ,
-            {"SLOPROOF_BASE": "main", "GITHUB_BASE_REF": "", "GITHUB_OUTPUT": ""},
+            {
+                "SLOPROOF_BASE": "main",
+                "GITHUB_BASE_REF": "",
+                "GITHUB_OUTPUT": "",
+                "GITHUB_ACTIONS": "",
+            },
         )
         self.env.start()
 
@@ -342,12 +358,15 @@ class ChangeScopeTest(unittest.TestCase):
                 code = main(["check", str(app), "--stack", "react", "--only", "layout", *args])
             return code, out.getvalue()
 
+        recorded = app / ".sloproof/layout.baseline.json"
         self.assertEqual(run()[0], 0)
+        self.assertEqual(recorded.read_text(), '{\n  "src/moved.ts": {\n    "r": 1\n  }\n}\n')
         found.append(Diagnostic("src/moved.ts", "r", "new"))
         self.assertEqual(run()[0], 1)
+        self.assertIn('"r": 1', recorded.read_text(), "a failing run never raises the baseline")
         found.pop()
+        TamperTest.git(self, "checkout", "-q", "--", "apps/web/.sloproof")
         TamperTest.git(self, "commit", "-qm", "refactor: move a")
         TamperTest.git(self, "checkout", "-qB", "main")  # merged, the baseline as it was
         self.assertEqual(run()[0], 0)
-        self.assertEqual(run("--prune")[0], 0)
-        self.assertIn('"src/moved.ts"', (app / ".sloproof/layout.baseline.json").read_text())
+        self.assertIn('"src/moved.ts"', recorded.read_text())

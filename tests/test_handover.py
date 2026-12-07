@@ -127,7 +127,12 @@ class ChangeTest(unittest.TestCase):
         self.git("checkout", "-qb", "change")
         self.env = mock.patch.dict(
             os.environ,
-            {"SLOPROOF_BASE": "main", "GITHUB_BASE_REF": "", "GITHUB_EVENT_PATH": ""},
+            {
+                "SLOPROOF_BASE": "main",
+                "GITHUB_BASE_REF": "",
+                "GITHUB_EVENT_PATH": "",
+                "GITHUB_ACTIONS": "",
+            },
         )
         self.env.start()
 
@@ -322,6 +327,7 @@ class ChangeTest(unittest.TestCase):
         self.git("checkout", "-qb", "next")
         self.write("src/next.ts", "export const y = 1;\n" * 600)
         self.assertEqual(run(), 1)  # the earlier allowance is not inherited
+        self.assertFalse((self.root / ".sloproof/handover.baseline.json").exists())
 
 
 if __name__ == "__main__":
