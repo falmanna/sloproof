@@ -7,6 +7,9 @@ from pathlib import Path
 
 if sys.version_info < (3, 11):
     sys.exit(f"sloproof needs Python 3.11 or newer; this is {sys.version.split()[0]}")
+# The skill sits in the repository it checks: bytecode written here would be untracked files in
+# the change, and a change to the skill reaches every app.
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from sloproof.cli import main  # noqa: E402
