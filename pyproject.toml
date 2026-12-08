@@ -1,6 +1,6 @@
 [project]
 name = "sloproof"
-version = "0.16.0"
+version = "0.16.1"
 description = "Code-quality checks per stack, with a baseline ratchet"
 license = "Apache-2.0"
 requires-python = ">=3.11"
