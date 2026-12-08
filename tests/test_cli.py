@@ -1,7 +1,9 @@
 import contextlib
 import io
 import os
+import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -207,3 +209,43 @@ class TypecheckProjectTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ChangedTest(unittest.TestCase):
+    """`changed` as the scope job runs it: the repository's own copy of the skill, in a fresh
+    checkout."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        scripts = Path(__file__).resolve().parents[1] / "skills/sloproof/scripts"
+        self.run_file = self.root / ".claude/skills/sloproof/scripts/run"
+        shutil.copytree(scripts, self.run_file.parent, ignore=shutil.ignore_patterns("__pycache__"))
+        for app in ("apps/api", "apps/web"):
+            (self.root / app).mkdir(parents=True)
+            (self.root / app / "main.py").write_text("x = 1\n", encoding="utf-8")
+        self.git("init", "-q", "-b", "main")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "init")
+        self.git("checkout", "-qb", "change")
+        (self.root / "apps/api/main.py").write_text("x = 2\n", encoding="utf-8")
+        self.git("commit", "-qam", "change")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def git(self, *args):
+        identity = ["-c", "user.name=test", "-c", "user.email=test@example.com"]
+        subprocess.run(["git", *identity, *args], cwd=self.root, check=True)
+
+    def changed(self, app):
+        hidden = {"PYTHONDONTWRITEBYTECODE", "SLOPROOF_BASE", "GITHUB_BASE_REF", "GITHUB_OUTPUT"}
+        env = {k: v for k, v in os.environ.items() if k not in hidden}
+        return subprocess.run(
+            [sys.executable, str(self.run_file), "changed", app],
+            cwd=self.root, env=env, capture_output=True, text=True, check=True,
+        ).stdout  # fmt: skip
+
+    def test_an_app_the_change_misses_is_not_checked(self):
+        self.assertIn("the change reaches it", self.changed("apps/api"))
+        self.assertIn("untouched, not checked", self.changed("apps/web"))
