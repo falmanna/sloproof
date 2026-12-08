@@ -44,8 +44,9 @@ what you hand someone must cost them less to take in than it cost you to make.
 ### Changes and review
 
 - **Commits and pull requests are written for their reader:** Conventional Commits headers
-  naming the change (`fix(app): round totals half up`, never `fix: updates`), and a description
-  as `{skill}/references/handover.md` sets out. (`handover`)
+  naming the change (`fix(app): round totals half up`, never `fix: updates`), and a short
+  description of what changes and why, the decisions and what to test, without code, as
+  `{skill}/references/handover.md` sets out. (`handover`)
 - **Say what an agent wrote** in what you send a person (a pull request, a review, an issue, a
   message), having checked the parts that matter yourself.
 - **A person reviews every pull request,** after the checks, as `{skills}/sloproof-pr-review/SKILL.md`

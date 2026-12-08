@@ -22,9 +22,10 @@ has to change first: a person's judgement on what the checks cannot see.
   description does not say, that is the first and only comment: a change cannot be judged against
   an intent the reviewer has to guess.
 - **Is it reviewable?** A change too large to read in one sitting, or one its author plainly has
-  not read (code that does not run, leftovers, a description that does not match the diff), goes
-  back now with one kind comment asking for it to be split or self-reviewed. Reviewing it line by
-  line spends more of the reviewer's time than it cost to make.
+  not read (code that does not run, leftovers, a description that does not match the diff or
+  restates it instead of saying what changes and why), goes back now with one kind comment
+  asking for it to be split or self-reviewed. Reviewing it line by line spends more of the
+  reviewer's time than it cost to make.
 - **Did the checks pass?** If not, say so and stop. Their findings are annotated on the diff
   already; a review never repeats them. A notice (`doc-growth`) is yours to weigh: do the words a
   doc gained earn their place?

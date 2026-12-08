@@ -1,11 +1,16 @@
-<!-- What changes, for whom, and why. Link the issue it closes. -->
+<!-- What changes, for whom, and why, in two or three sentences. Link the issue it closes. -->
 
 
-## How to review
+## What was done
 
-<!-- Where to start reading, the skills it was held to, what deserves a close look, the decisions a reviewer might question (and the alternative left), and which parts an agent wrote that a person must check. -->
+<!-- A few bullets on what the change does, in the user's terms. No code, files or functions. -->
 
 
-## Verified
+## Decisions
 
-<!-- What you ran (the local stack, the E2E tests, `sp check`) and what you did not. -->
+<!-- Each choice a reviewer might question and the alternative you left, one line each. Delete this section if there are none. -->
+
+
+## To test
+
+<!-- The flow this change touches and what to try in it; leave this out if it touches none. Then one line: what you ran, what you did not, and which parts an agent wrote. -->
