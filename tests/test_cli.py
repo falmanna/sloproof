@@ -207,10 +207,6 @@ class TypecheckProjectTest(unittest.TestCase):
             self.assertIsNone(checked_project(App(root, "vue")))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ChangedTest(unittest.TestCase):
     """`changed` as the scope job runs it: the repository's own copy of the skill, in a fresh
     checkout."""
@@ -249,3 +245,7 @@ class ChangedTest(unittest.TestCase):
     def test_an_app_the_change_misses_is_not_checked(self):
         self.assertIn("the change reaches it", self.changed("apps/api"))
         self.assertIn("untouched, not checked", self.changed("apps/web"))
+
+
+if __name__ == "__main__":
+    unittest.main()
