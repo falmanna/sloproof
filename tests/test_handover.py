@@ -49,6 +49,12 @@ class HeaderTest(unittest.TestCase):
         written = template + "Work orders now show their asset, so technicians stop asking."
         self.assertEqual(handover.description_words(written), 10)
 
+    def test_a_code_block_outside_the_template_comments(self):
+        self.assertFalse(handover.has_code_block("Totals round half up.\n<!--\n```\nx\n```\n-->"))
+        self.assertFalse(handover.has_code_block("Run `sp check` before merging."))
+        self.assertTrue(handover.has_code_block("Totals round:\n\n```python\nround(x)\n```\n"))
+        self.assertTrue(handover.has_code_block("Totals round:\n~~~\nround(x)\n~~~\n"))
+
 
 class CommentTest(unittest.TestCase):
     def rules(self, line, suffix=".ts", follows=False):
@@ -269,6 +275,18 @@ class ChangeTest(unittest.TestCase):
         event.write_text(json.dumps({"pull_request": {"title": "Stuff", "body": "## Summary\n"}}))
         with mock.patch.dict(os.environ, {"GITHUB_EVENT_PATH": str(event)}):
             self.assertEqual(self.found(handover.check), [("", "pr-description"), ("", "pr-title")])
+
+    def test_a_description_with_code_or_over_the_repository_limit(self):
+        body = "Totals now round half up, so invoices match their lines.\n\n```py\nround(x)\n```\n"
+        event = self.root / "event.json"
+        event.write_text(json.dumps({"pull_request": {"title": "fix: round totals", "body": body}}))
+        with mock.patch.dict(os.environ, {"GITHUB_EVENT_PATH": str(event)}):
+            self.assertEqual(self.found(handover.check), [("", "pr-description-code")])
+            self.write(".sloproof/config.toml", "[handover]\nmax-description-words = 5\n")
+            self.assertEqual(
+                self.found(handover.check),
+                [("", "pr-description-code"), ("", "pr-description-long")],
+            )
 
     def test_comments_reads_only_the_lines_the_change_adds(self):
         self.write("src/app.ts", "// Updated to use the old client\nexport const a = 1;\n")

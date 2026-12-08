@@ -1,7 +1,7 @@
 # Commits and pull requests
 
-How a change is handed over, whoever commits it. The `handover` check enforces the headers and
-that a description exists; the rest is for the person writing them.
+How a change is handed over, whoever commits it. The `handover` check enforces the headers, and
+that a description exists and holds no code; the rest is for the person writing them.
 
 ## Before committing
 
@@ -26,14 +26,17 @@ Totals were truncated, so an invoice could be a cent short of its lines.
 
 Its title is the header the change would land as when squashed. Its description follows the
 repository's template (setup copies
-[`../assets/pull_request_template.md`](../assets/pull_request_template.md) where there is none)
-and says, in this order and as briefly as is true:
+[`../assets/pull_request_template.md`](../assets/pull_request_template.md) where there is none).
+It is written for someone who has not opened the diff, and says in this order:
 
-1. what changes, for whom, and why; the issue it closes;
-2. how to review it: where to start reading, the skills it was held to, what deserves a close
-   look, the decisions a reviewer might question (with the alternative left), and which parts an
-   agent wrote that a person must check;
-3. what was run (the local stack, the E2E tests, `sp check`) and what was not.
+1. what changes, for whom, and why, in two or three sentences; the issue it closes;
+2. what was done, in a few bullets about what the change does, not how the code does it;
+3. the decisions a reviewer might question, each with the alternative left, one line each;
+4. the flow to test by hand, if the change touches one, and in one line what was run, what was
+   not, and which parts an agent wrote.
 
-Never the diff restated, a list of the files, or the steps you took. A one-line fix gets a
-one-line description; a description longer than the change it describes is the wrong one.
+Read in under a minute, it gives the reviewer the change, not its code. No code blocks (the
+`handover` check reports them); a file, function or command is named only where a decision
+cannot be explained without it. Never the diff restated, a list of the files, the commands run or
+the steps you took. A section with nothing to say is deleted; a one-line fix gets a one-line
+description.

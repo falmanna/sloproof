@@ -7,6 +7,9 @@ handed over in a shape a person can read in one sitting. Against the change's ba
   Commits header naming the change, and a description with no words of its own (or fewer than
   `[handover] description-words`) once a template's headings, comments and checklists are left
   out;
+- `pr-description-code`, `pr-description-long`: a description holding a fenced code block, and,
+  only where the repository sets `[handover] max-description-words`, one longer than that. A
+  description tells a reviewer what changes and why; the code is in the diff;
 - `commit-message`: where the repository merges commits as they are (`[handover] merge` is
   `"merge"` or `"rebase"`), the same for each commit. Under `"squash"`, the default, only the
   title lands on the base, so only the title is read;
@@ -89,14 +92,33 @@ def check(app: App) -> list[Diagnostic]:
         problem = header_problem(pull.get("title") or "", section)
         if problem:
             found.append(Diagnostic("", "pr-title", f"{pull.get('title')!r}: {problem}"))
-        words = description_words(pull.get("body") or "")
-        wanted = section.get("description-words", DESCRIPTION_WORDS)
-        if words < wanted:
-            message = (
-                f"the description has {words} words of its own, under {wanted}: say what "
-                "changes and why, how to review it, and what was verified"
-            )
-            found.append(Diagnostic("", "pr-description", message))
+        found += _description(pull.get("body") or "", section)
+    return found
+
+
+def _description(body: str, section: dict) -> list[Diagnostic]:
+    found = []
+    words = description_words(body)
+    wanted = section.get("description-words", DESCRIPTION_WORDS)
+    if words < wanted:
+        message = (
+            f"the description has {words} words of its own, under {wanted}: say what "
+            "changes and why, the decisions a reviewer might question, and what to test"
+        )
+        found.append(Diagnostic("", "pr-description", message))
+    limit = section.get("max-description-words")
+    if limit is not None and words > limit:
+        message = (
+            f"the description has {words} words of its own, over the repository's limit of "
+            f"{limit}: keep what changes and why, the decisions and what to test"
+        )
+        found.append(Diagnostic("", "pr-description-long", message))
+    if has_code_block(body):
+        message = (
+            "the description holds a code block: say in words what the change does and why; "
+            "the code is in the diff"
+        )
+        found.append(Diagnostic("", "pr-description-code", message))
     return found
 
 
@@ -124,13 +146,21 @@ def header_problem(header: str, section: dict) -> str | None:
 
 def description_words(body: str) -> int:
     """Words of the description's own, without a template's comments, headings and checkboxes."""
-    body = re.sub(r"<!--.*?-->", "", body, flags=re.S)
     kept = [
         line
-        for line in body.splitlines()
+        for line in _uncommented(body).splitlines()
         if not re.match(r"^\s*(#|[-*] \[[ xX]\]|---|🤖|https://claude\.ai/)", line)
     ]
     return len(re.findall(r"\w+", "\n".join(kept)))
+
+
+def has_code_block(body: str) -> bool:
+    """Whether a description holds a fenced code block outside a template's comments."""
+    return re.search(r"^ {0,3}(```|~~~)", _uncommented(body), flags=re.M) is not None
+
+
+def _uncommented(body: str) -> str:
+    return re.sub(r"<!--.*?-->", "", body, flags=re.S)
 
 
 def _counted(app: App, base: str, section: dict) -> dict[str, int]:

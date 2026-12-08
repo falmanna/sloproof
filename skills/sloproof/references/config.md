@@ -124,6 +124,7 @@ exclude = ["db/migrations/**"]        # added to lockfiles, baselines, generated
 types = ["feat", "fix", "docs"]       # header types; default: feat fix refactor perf docs test build ci chore style revert
 max-subject = 100                     # characters in a commit subject or pull request title
 description-words = 1                 # words a pull request description has of its own (default: 1, not empty)
+max-description-words = 200           # words a description may have of its own; unset (the default), length is not checked
 
 [comments]
 exclude = ["**/fixtures/**"]          # paths whose added comments are not read
