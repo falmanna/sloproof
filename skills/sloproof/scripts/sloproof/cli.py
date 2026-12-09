@@ -247,8 +247,10 @@ def _resolve(directory: Path) -> int:
         ]
         for path in paths:
             file = app.repo_root / path
-            sides = [baseline.parsed(changes.stage(app, n, path) or "{}", file) for n in (1, 2, 3)]
-            baseline.save(file, baseline.merged(*sides))
+            base, ours, theirs = (changes.stage(app, n, path) for n in (1, 2, 3))
+            sides = [baseline.parsed(text or "{}", file) for text in (ours, theirs)]
+            was = baseline.parsed(base, file) if base else None
+            baseline.save(file, baseline.merged(was, *sides))
             changes.resolved(app, path)
             print(f"merged {path}")
     except ToolError as error:

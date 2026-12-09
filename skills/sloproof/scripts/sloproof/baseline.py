@@ -100,16 +100,18 @@ def compare(diagnostics: list[Diagnostic], baseline: Counts) -> Outcome:
     return outcome
 
 
-def merged(base: Counts, ours: Counts, theirs: Counts) -> Counts:
+def merged(base: Counts | None, ours: Counts, theirs: Counts) -> Counts:
     """Two sides' edits of one baseline joined: the count both sides kept, plus what each side
-    raised over the base (debt it accepted). Where both lowered a count it stays at the higher of
-    the two, and the next local run lowers it. Only a side that fixed and accepted findings under
-    one rule in one file can leave it below what the code needs; that check then reports them."""
+    raised over the base (debt it accepted). Where both lowered a count it takes the lower, still
+    at or above what the merged code needs, and the next local run lowers it further. With no
+    base (both sides created the file) a count is the higher side's, as both measured the same
+    code. Counts cannot show a side that fixed and accepted findings under one rule in one file,
+    nor a file the other side renamed: there the check after the merge reports the findings."""
     result: Counts = {}
     for path in sorted({*ours, *theirs}):
         for rule in sorted({*ours.get(path, {}), *theirs.get(path, {})}):
-            was = base.get(path, {}).get(rule, 0)
             a, b = ours.get(path, {}).get(rule, 0), theirs.get(path, {}).get(rule, 0)
+            was = min(a, b) if base is None else base.get(path, {}).get(rule, 0)
             n = min(a, b, was) + max(0, a - was) + max(0, b - was)
             if n:
                 result.setdefault(path, {})[rule] = n

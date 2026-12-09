@@ -59,6 +59,11 @@ class RatchetTest(unittest.TestCase):
             "own; gone.php: theirs fixed it",
         )
 
+    def test_a_merge_of_two_new_baselines_keeps_the_higher_count(self):
+        ours = {"a.ts": {"r": 2}}
+        theirs = {"a.ts": {"r": 2}, "b.ts": {"r": 1}}
+        self.assertEqual(baseline.merged(None, ours, theirs), {"a.ts": {"r": 2}, "b.ts": {"r": 1}})
+
     def test_a_trait_kept_per_class_loads_under_its_own_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "phpstan.baseline.json"
