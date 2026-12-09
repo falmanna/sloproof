@@ -13,6 +13,7 @@ import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from sloproof.checks import complexity, duplication, opengrep, security, tools
 from sloproof.context import App
@@ -159,6 +160,20 @@ class LaravelToolsTest(unittest.TestCase):
         self.assertIn(("app/Services/ReportService.php", "ExcessiveParameterList"), found)
         found = rules(opengrep.check(app))
         self.assertIn(("app/Services/ReportService.php", "env-outside-config"), found)
+
+    def test_phpmd_measures_a_rewritten_method_as_it_is_now(self):
+        # PDepend served the old method from its cache while an unchanged file extended its class.
+        branches = "\n".join(f"if ($m == {i}) {{ return {i}; }}" for i in range(16))
+        path = "app/Services/Label.php"
+        method = "<?php\nclass Label\n{\n    public function of($m)\n    {\n%s\n    }\n}\n"
+        child = "<?php\nclass ShortLabel extends Label\n{\n}\n"
+        files = {path: method % f"{branches}\nreturn 0;", "app/Services/ShortLabel.php": child}
+        app = make_app(files, "laravel")
+        cache = tempfile.mkdtemp(prefix="es-xdg-")
+        with mock.patch.dict(os.environ, {"XDG_CACHE_HOME": cache}):
+            self.assertIn((path, "CyclomaticComplexity"), rules(complexity.check(app)))
+            (app.dir / path).write_text(method % "return $m;", encoding="utf-8")
+            self.assertEqual(rules(complexity.check(app)), set())
 
 
 @unittest.skipUnless(ENABLED, "set SLOPROOF_TOOL_TESTS=1 to install and run the tools")
