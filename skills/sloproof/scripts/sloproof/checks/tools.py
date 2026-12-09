@@ -348,9 +348,15 @@ KNIP_CONFIGS = (
     "knip.json", "knip.jsonc", ".knip.json", ".knip.jsonc",
     "knip.js", "knip.ts", "knip.config.js", "knip.config.ts",
 )  # fmt: skip
-VUE_ENTRIES = ["**/pages/**/*.vue", "**/layouts/*.vue"]
-"""What a Vue app's router and layout plugins load by file name, so nothing imports them; the
-same files depcruise takes as no orphans."""
+SCRIPTS = "{js,mjs,cjs,jsx,ts,tsx,mts,cts}"
+VUE_ENTRIES = [
+    f"{{index,cli,main}}.{SCRIPTS}",
+    f"src/{{index,cli,main}}.{SCRIPTS}",
+    "**/pages/**/*.vue",
+    "**/layouts/**/*.vue",
+]
+"""knip's own entries, which a config's replace, and what a Vue app's router and layout plugins
+load by file name, so nothing imports them: the files depcruise takes as no orphans."""
 
 
 def knip(app: App) -> list[Diagnostic]:

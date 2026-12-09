@@ -138,7 +138,7 @@ class WebToolsTest(unittest.TestCase):
         self.assertIn(("src/pages/Page.vue", "complexity"), rules(complexity.check(app)))
         self.assertIn(("src/pages/Page.vue", "unsafe-html-vue"), rules(opengrep.check(app)))
 
-    def test_knip_takes_vue_pages_and_layouts_as_entries(self):
+    def test_knip_keeps_its_entries_and_adds_vue_pages_and_layouts(self):
         app = make_app(
             {
                 "package.json": '{"name": "web", "private": true, "dependencies": {"vue": "^3"}}',
@@ -148,7 +148,9 @@ class WebToolsTest(unittest.TestCase):
                 </script>
                 <template><UsedCard /></template>
                 """,
-                "src/layouts/default.vue": "<template><slot /></template>\n",
+                "src/layouts/admin/wide.vue": "<template><slot /></template>\n",
+                "src/main.ts": 'import { format } from "./format";\nconsole.log(format);\n',
+                "src/format.ts": "export const format = 1;\n",
                 "src/components/UsedCard.vue": "<template><p>used</p></template>\n",
                 "src/components/UnusedCard.vue": "<template><p>unused</p></template>\n",
             },
