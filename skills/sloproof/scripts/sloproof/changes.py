@@ -2,7 +2,7 @@
 
 The base is `SLOPROOF_BASE` when set, else the pull request's base in GitHub Actions, else
 `main` (or `master`), local or fetched. The change is everything since that point, uncommitted
-edits included.
+edits included; during a merge, since the point the merge will leave once committed.
 """
 
 from __future__ import annotations
@@ -36,8 +36,10 @@ def merge_base(app: App) -> str:
     if not named and os.environ.get("GITHUB_BASE_REF"):
         named = f"origin/{os.environ['GITHUB_BASE_REF']}"
     candidates = [named] if named else ["origin/main", "main", "origin/master", "master"]
+    merging = _git(app, "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode == 0
+    heads = ["HEAD", "MERGE_HEAD"] if merging else ["HEAD"]
     for ref in candidates:
-        found = _git(app, "merge-base", "HEAD", ref)
+        found = _git(app, "merge-base", ref, *heads)
         if found.returncode == 0:
             return found.stdout.strip()
     raise ToolError(
