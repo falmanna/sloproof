@@ -40,6 +40,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/run     # Windows: py instead of python3
 | `sp check <app>` | the app's checks, held to its baselines in `<app>/.sloproof/`; outside CI it also lowers each baseline to what the code still needs (findings fixed, files moved), to commit with the change |
 | `sp check .` | the `platform` checks (secrets, vulnerable packages, Dockerfiles, workflows, `AGENTS.md` files, docs, the debt file) and, against the change's base, `tamper`, `comments`, `doc-growth`, `handover`; plus the root app's checks if the root is an app |
 | `sp check <app> --only <check> --update` | accepts every current finding of that check into its baseline, or with `--path <file>` only that file's: **only when the user chose it** ([references/fixing.md](references/fixing.md), *Ask the user*) |
+| `sp resolve` | after a merge or rebase that conflicts in baselines: merges each from both sides, never below what either needs, and stages it; then `sp check <app>` lowers it |
 | `sp changed <app>` | whether the change reaches the app (its files, files directly in a directory above it, the skill, `[ci] watch`), and `run=true\|false` for GitHub Actions |
 | `sp hotspots <app>` | the app's files ranked by commits times findings and debt entries |
 | `sp sync` | writes the shared `AGENTS.md` sections, a `CLAUDE.md` beside each, and the `sloproof*.yml` workflows |

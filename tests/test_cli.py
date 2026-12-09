@@ -66,6 +66,38 @@ class CliTest(unittest.TestCase):
         self.assertNotIn("src/other.ts", out)
         self.assertNotIn("src/big.ts", out)
 
+    def test_resolve_merges_and_stages_a_conflicted_baseline(self):
+        def git(*args):
+            return subprocess.run(
+                ["git", "-c", "user.email=t@t", "-c", "user.name=t", *args],
+                cwd=self.app,
+                capture_output=True,
+                text=True,
+            )
+
+        recorded = self.app / ".sloproof" / "x.baseline.json"
+        recorded.parent.mkdir()
+        recorded.write_text('{"a.ts": {"r": 5}, "b.ts": {"r": 1}}\n', encoding="utf-8")
+        git("init", "-q", "-b", "main")
+        git("add", "-A")
+        git("commit", "-qm", "base")
+        git("checkout", "-qb", "change")
+        recorded.write_text('{"a.ts": {"r": 6}, "b.ts": {"r": 1}}\n', encoding="utf-8")
+        git("commit", "-qam", "accept one")
+        git("checkout", "-q", "main")
+        recorded.write_text('{"a.ts": {"r": 3}}\n', encoding="utf-8")
+        git("commit", "-qam", "fix three")
+        git("checkout", "-q", "change")
+        self.assertNotEqual(git("merge", "-q", "main").returncode, 0)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(main(["resolve", str(self.app)]), 0)
+        self.assertIn("merged .sloproof/x.baseline.json", out.getvalue())
+        self.assertEqual(
+            recorded.read_text(encoding="utf-8"), '{\n  "a.ts": {\n    "r": 4\n  }\n}\n'
+        )
+        self.assertEqual(git("diff", "--name-only", "--diff-filter=U").stdout, "")
+
     def test_a_check_that_cannot_run_fails(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, {"PATH": ""}):

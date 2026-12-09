@@ -61,6 +61,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     gate.add_argument("dir", nargs="?", default=".", help="the app directory (default: .)")
 
+    resolving = commands.add_parser(
+        "resolve", help="merge the baselines a merge or rebase left conflicted, and stage them"
+    )
+    resolving.add_argument("dir", nargs="?", default=".", help="any directory of the repository")
+
     commands.add_parser("list", help="list the stacks and their checks")
 
     syncing = commands.add_parser(
@@ -95,6 +100,8 @@ def main(argv: list[str] | None = None) -> int:
         return init.run(Path(args.dir).resolve(), _split(args.stack))
     if args.command == "changed":
         return _changed(Path(args.dir).resolve())
+    if args.command == "resolve":
+        return _resolve(Path(args.dir).resolve())
     try:
         apps = _apps(Path(args.dir).resolve(), args)
         runs = _runs(apps, args)
@@ -226,6 +233,33 @@ def _check(apps: list[App], runs: list[tuple[App, str, str]], args) -> int:
             report.lowered(label, path)
     report.finish()
     return 1 if report.failed else 0
+
+
+def _resolve(directory: Path) -> int:
+    """Merges each conflicted baseline from its three sides and stages it; the next local check
+    lowers it to what the code needs."""
+    app = App(directory, "platform")
+    try:
+        paths = [
+            p
+            for p in changes.conflicted(app)
+            if p.endswith(".baseline.json") and Path(p).parent.name == CONFIG_DIR
+        ]
+        for path in paths:
+            file = app.repo_root / path
+            sides = [baseline.parsed(changes.stage(app, n, path) or "{}", file) for n in (1, 2, 3)]
+            baseline.save(file, baseline.merged(*sides))
+            changes.resolved(app, path)
+            print(f"merged {path}")
+    except ToolError as error:
+        print(f"sloproof: {error}", file=sys.stderr)
+        return 2
+    print(
+        "now run `sloproof check` on each app to lower them to what the code needs"
+        if paths
+        else "no baseline is conflicted"
+    )
+    return 0
 
 
 def _changed(directory: Path) -> int:

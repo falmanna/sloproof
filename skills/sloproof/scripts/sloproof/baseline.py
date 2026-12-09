@@ -41,10 +41,17 @@ def accepted(diagnostics: list[Diagnostic], recorded: Counts, paths: list[str]) 
 def load(path: Path) -> Counts:
     if not path.exists():
         return {}
+    return parsed(path.read_text(encoding="utf-8"), path)
+
+
+def parsed(text: str, path: Path) -> Counts:
+    """A baseline's counts from its text; `path` names it in an error."""
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(text)
     except ValueError as error:
-        raise ToolError(f"{path.name} is not JSON ({error}): resolve its merge conflict") from error
+        raise ToolError(
+            f"{path.name} is not JSON ({error}): resolve its merge conflict with `sloproof resolve`"
+        ) from error
     # Before 0.18 the phpstan baseline kept a trait's findings once per class using it, under
     # `T.php (in context of class X)`: they are T.php's, which the next local run lowers to fit.
     contexts = {
@@ -93,6 +100,22 @@ def compare(diagnostics: list[Diagnostic], baseline: Counts) -> Outcome:
         for rule, allowed in rules.items():
             outcome.prunable += max(0, allowed - found.get(path, {}).get(rule, 0))
     return outcome
+
+
+def merged(base: Counts, ours: Counts, theirs: Counts) -> Counts:
+    """Two sides' edits of one baseline joined, never below what either side needs: the lower
+    count of the two, plus what each side raised over the base (debt it accepted). Where both
+    lowered a count the result can sit above what the code needs, and the next local run lowers
+    it; it is never below, so the merge alone fails no check."""
+    result: Counts = {}
+    for path in sorted({*ours, *theirs}):
+        for rule in sorted({*ours.get(path, {}), *theirs.get(path, {})}):
+            was = base.get(path, {}).get(rule, 0)
+            a, b = ours.get(path, {}).get(rule, 0), theirs.get(path, {}).get(rule, 0)
+            n = min(a, b) + max(0, a - was) + max(0, b - was)
+            if n:
+                result.setdefault(path, {})[rule] = n
+    return result
 
 
 def carried(baseline: Counts, moves: dict[str, str]) -> Counts:

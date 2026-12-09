@@ -252,6 +252,28 @@ def pull_request() -> dict | None:
         raise ToolError(f"cannot read the GitHub event at {path}: {error}") from error
 
 
+def conflicted(app: App) -> list[str]:
+    """The files a merge or rebase left conflicted, relative to the repository root."""
+    result = _git(app, "-C", str(app.repo_root), "diff", "--name-only", "-z", "--diff-filter=U")
+    if result.returncode:
+        raise ToolError(f"`git diff` failed: {result.stderr.strip()[:500]}")
+    return sorted(set(split_paths(result.stdout)))
+
+
+def stage(app: App, number: int, path: str) -> str:
+    """A conflicted file's text on one side (1 the base, 2 ours, 3 theirs), or "" when that side
+    has no such file."""
+    result = _git(app, "-C", str(app.repo_root), "show", f":{number}:{path}")
+    return result.stdout if result.returncode == 0 else ""
+
+
+def resolved(app: App, path: str) -> None:
+    """Stages the file as it now is, written or deleted, which marks its conflict resolved."""
+    result = _git(app, "-C", str(app.repo_root), "add", "-A", "--", path)
+    if result.returncode:
+        raise ToolError(f"`git add` failed: {result.stderr.strip()[:500]}")
+
+
 def show(app: App, base: str, path: str) -> str:
     """The file's text on the base (`path` relative to the app), or "" when it did not exist
     there."""
