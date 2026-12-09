@@ -16,7 +16,15 @@ from urllib.request import url2pathname
 
 from ..context import CONFIG_DIR, App, checked_project, run, tsconfig
 from ..diagnostics import Diagnostic, ToolError, relative
-from ..toolchain import app_tool, cache_dir, node_tool, php_tool, python_path, python_tool
+from ..toolchain import (
+    LARAVEL_DRIVERS,
+    app_tool,
+    cache_dir,
+    node_tool,
+    php_tool,
+    python_path,
+    python_tool,
+)
 
 ANY_EXIT = range(256)
 PHPSTAN_LEVEL = 5
@@ -161,7 +169,7 @@ def phpstan(app: App) -> list[Diagnostic]:
         "--configuration",
         str(config),
     ]
-    return parse_phpstan(run(cmd, app.dir, {0, 1}).stdout, app.dir)
+    return parse_phpstan(run(cmd, app.dir, {0, 1}, LARAVEL_DRIVERS).stdout, app.dir)
 
 
 def _phpstan_config(app: App) -> Path:
