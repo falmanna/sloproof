@@ -56,7 +56,7 @@ def _laravel(app: App, output: Path) -> None:
     only the extractor's collectors."""
     import hashlib
 
-    from ..toolchain import app_tool, cache_dir
+    from ..toolchain import LARAVEL_DRIVERS, app_tool, cache_dir
 
     if not (app.dir / "vendor" / "larastan" / "larastan").is_dir():
         raise ToolError(
@@ -93,6 +93,7 @@ def _laravel(app: App, output: Path) -> None:
         app.dir,
         {0, 1},
         env={
+            **LARAVEL_DRIVERS,
             "SLOPROOF_DESLOP_OUTPUT": str(output),
             "SLOPROOF_DESLOP_APP": str(app.dir.resolve()),
             "SLOPROOF_DESLOP_SRC": source,

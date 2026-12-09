@@ -5,11 +5,12 @@ next local run lowers the baseline to match."""
 from __future__ import annotations
 
 import json
+import posixpath
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .diagnostics import Diagnostic, ToolError
+from .diagnostics import PHPSTAN_CONTEXT, Diagnostic, ToolError
 
 Counts = dict[str, dict[str, int]]
 
@@ -22,14 +23,43 @@ def counts(diagnostics: list[Diagnostic]) -> Counts:
     return result
 
 
+def accepted(diagnostics: list[Diagnostic], recorded: Counts, paths: list[str]) -> Counts:
+    """The baseline that accepts every current finding; with `paths` (files or directories,
+    relative to the app), only the findings in them, the rest kept as recorded."""
+    found = counts(diagnostics)
+    if not paths:
+        return found
+    kept = {path: rules for path, rules in recorded.items() if not within(path, paths)}
+    return {**kept, **{path: rules for path, rules in found.items() if within(path, paths)}}
+
+
+def within(path: str, paths: list[str]) -> bool:
+    """Whether `path` is one of `paths` or inside one, any of them written with backslashes."""
+    for given in paths:
+        named = posixpath.normpath(given.replace("\\", "/"))
+        if named == "." or path == named or path.startswith(named + "/"):
+            return True
+    return False
+
+
 def load(path: Path) -> Counts:
     if not path.exists():
         return {}
+    return parsed(path.read_text(encoding="utf-8"), path)
+
+
+def parsed(text: str, path: Path) -> Counts:
+    """A baseline's counts from its text; `path` names it in an error."""
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(text)
     except ValueError as error:
-        raise ToolError(f"{path.name} is not JSON ({error}): resolve its merge conflict") from error
-    return {file: dict(rules) for file, rules in data.items()}
+        raise ToolError(
+            f"{path.name} is not JSON ({error}): resolve its merge conflict with `sloproof resolve`"
+        ) from error
+    # Up to 0.17 the phpstan baseline kept a trait's findings once per class using it, under
+    # `T.php (in context of class X)`: they are T.php's, which the next local run lowers to fit.
+    contexts = {file: file.split(PHPSTAN_CONTEXT)[0] for file in data if PHPSTAN_CONTEXT in file}
+    return carried({file: dict(rules) for file, rules in data.items()}, contexts)
 
 
 def save(path: Path, baseline: Counts) -> None:
@@ -72,6 +102,24 @@ def compare(diagnostics: list[Diagnostic], baseline: Counts) -> Outcome:
         for rule, allowed in rules.items():
             outcome.prunable += max(0, allowed - found.get(path, {}).get(rule, 0))
     return outcome
+
+
+def merged(base: Counts | None, ours: Counts, theirs: Counts) -> Counts:
+    """Two sides' edits of one baseline joined: the count both sides kept, plus what each side
+    raised over the base (debt it accepted). Where both lowered a count it takes the lower, still
+    at or above what the merged code needs, and the next local run lowers it further. With no
+    base (both sides created the file) a count is the higher side's, as both measured the same
+    code. Counts cannot show a side that fixed and accepted findings under one rule in one file,
+    nor a file the other side renamed: there the check after the merge reports the findings."""
+    result: Counts = {}
+    for path in sorted({*ours, *theirs}):
+        for rule in sorted({*ours.get(path, {}), *theirs.get(path, {})}):
+            a, b = ours.get(path, {}).get(rule, 0), theirs.get(path, {}).get(rule, 0)
+            was = min(a, b) if base is None else base.get(path, {}).get(rule, 0)
+            n = min(a, b, was) + max(0, a - was) + max(0, b - was)
+            if n:
+                result.setdefault(path, {})[rule] = n
+    return result
 
 
 def carried(baseline: Counts, moves: dict[str, str]) -> Counts:

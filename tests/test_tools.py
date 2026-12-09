@@ -13,9 +13,11 @@ import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from sloproof.checks import complexity, duplication, opengrep, security, tools
 from sloproof.context import App
+from sloproof.toolchain import cache_dir
 
 ENABLED = bool(os.environ.get("SLOPROOF_TOOL_TESTS"))
 
@@ -136,6 +138,27 @@ class WebToolsTest(unittest.TestCase):
         self.assertIn(("src/pages/Page.vue", "complexity"), rules(complexity.check(app)))
         self.assertIn(("src/pages/Page.vue", "unsafe-html-vue"), rules(opengrep.check(app)))
 
+    def test_knip_keeps_its_entries_and_adds_vue_pages_and_layouts(self):
+        app = make_app(
+            {
+                "package.json": '{"name": "web", "private": true, "dependencies": {"vue": "^3"}}',
+                "src/pages/index.vue": """
+                <script setup lang="ts">
+                import UsedCard from "../components/UsedCard.vue";
+                </script>
+                <template><UsedCard /></template>
+                """,
+                "src/layouts/admin/wide.vue": "<template><slot /></template>\n",
+                "src/main.ts": 'import { format } from "./format";\nconsole.log(format);\n',
+                "src/format.ts": "export const format = 1;\n",
+                "src/components/UsedCard.vue": "<template><p>used</p></template>\n",
+                "src/components/UnusedCard.vue": "<template><p>unused</p></template>\n",
+            },
+            "vue",
+        )
+        unused = {d.path for d in tools.knip(app) if d.rule == "files"}
+        self.assertEqual(unused, {"src/components/UnusedCard.vue"})
+
 
 @unittest.skipUnless(ENABLED, "set SLOPROOF_TOOL_TESTS=1 to install and run the tools")
 @unittest.skipUnless(shutil.which("composer"), "PHP and Composer are not installed")
@@ -159,6 +182,23 @@ class LaravelToolsTest(unittest.TestCase):
         self.assertIn(("app/Services/ReportService.php", "ExcessiveParameterList"), found)
         found = rules(opengrep.check(app))
         self.assertIn(("app/Services/ReportService.php", "env-outside-config"), found)
+
+    def test_phpmd_measures_a_rewritten_method_as_it_is_now(self):
+        # PDepend served the old method from its cache while an unchanged file extended its class.
+        branches = "\n".join(f"if ($m == {i}) {{ return {i}; }}" for i in range(16))
+        path = "app/Services/Label.php"
+        method = "<?php\nclass Label\n{\n    public function of($m)\n    {\n%s\n    }\n}\n"
+        child = "<?php\nclass ShortLabel extends Label\n{\n}\n"
+        files = {path: method % f"{branches}\nreturn 0;", "app/Services/ShortLabel.php": child}
+        app = make_app(files, "laravel")
+        shared = {"SLOPROOF_CACHE": str(cache_dir())}
+        with (
+            tempfile.TemporaryDirectory() as pdepend,
+            mock.patch.dict(os.environ, {**shared, "XDG_CACHE_HOME": pdepend}),
+        ):
+            self.assertIn((path, "CyclomaticComplexity"), rules(complexity.check(app)))
+            (app.dir / path).write_text(method % "return $m;", encoding="utf-8")
+            self.assertEqual(rules(complexity.check(app)), set())
 
 
 @unittest.skipUnless(ENABLED, "set SLOPROOF_TOOL_TESTS=1 to install and run the tools")

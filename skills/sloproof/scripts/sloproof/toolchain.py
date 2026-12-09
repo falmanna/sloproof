@@ -219,6 +219,19 @@ def _write(path: Path, data: bytes) -> None:
     os.replace(part, path)
 
 
+LARAVEL_DRIVERS = {
+    "CACHE_STORE": "array",
+    "CACHE_DRIVER": "array",
+    "SESSION_DRIVER": "array",
+    "QUEUE_CONNECTION": "sync",
+    "BROADCAST_CONNECTION": "null",
+    "BROADCAST_DRIVER": "null",
+}
+"""The environment Larastan boots the app's Laravel in: drivers that need no PHP extension or
+running service, where the app's `.env` may name Redis that this machine's PHP cannot reach.
+Laravel keeps a variable that is already set over its `.env`, and the analysis uses none of them."""
+
+
 def app_tool(name: str, app: App) -> list[str]:
     """argv for a tool from the app's own toolchain: its node_modules or vendor (Dart from PATH).
     Never a global copy: its version and config must be the app's."""

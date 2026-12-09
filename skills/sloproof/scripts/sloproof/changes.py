@@ -2,7 +2,7 @@
 
 The base is `SLOPROOF_BASE` when set, else the pull request's base in GitHub Actions, else
 `main` (or `master`), local or fetched. The change is everything since that point, uncommitted
-edits included.
+edits included; during a merge, since the point the merge will leave once committed.
 """
 
 from __future__ import annotations
@@ -36,8 +36,10 @@ def merge_base(app: App) -> str:
     if not named and os.environ.get("GITHUB_BASE_REF"):
         named = f"origin/{os.environ['GITHUB_BASE_REF']}"
     candidates = [named] if named else ["origin/main", "main", "origin/master", "master"]
+    merging = _git(app, "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode == 0
+    heads = ["HEAD", "MERGE_HEAD"] if merging else ["HEAD"]
     for ref in candidates:
-        found = _git(app, "merge-base", "HEAD", ref)
+        found = _git(app, "merge-base", ref, *heads)
         if found.returncode == 0:
             return found.stdout.strip()
     raise ToolError(
@@ -248,6 +250,28 @@ def pull_request() -> dict | None:
             return json.load(handle).get("pull_request")
     except (OSError, ValueError, AttributeError) as error:
         raise ToolError(f"cannot read the GitHub event at {path}: {error}") from error
+
+
+def conflicted(app: App) -> list[str]:
+    """The files a merge or rebase left conflicted, relative to the repository root."""
+    result = _git(app, "-C", str(app.repo_root), "diff", "--name-only", "-z", "--diff-filter=U")
+    if result.returncode:
+        raise ToolError(f"`git diff` failed: {result.stderr.strip()[:500]}")
+    return sorted(set(split_paths(result.stdout)))
+
+
+def stage(app: App, number: int, path: str) -> str:
+    """A conflicted file's text on one side (1 the base, 2 ours, 3 theirs), or "" when that side
+    has no such file."""
+    result = _git(app, "-C", str(app.repo_root), "show", f":{number}:{path}")
+    return result.stdout if result.returncode == 0 else ""
+
+
+def resolved(app: App, path: str) -> None:
+    """Stages the file as it now is, written or deleted, which marks its conflict resolved."""
+    result = _git(app, "-C", str(app.repo_root), "add", "-A", "--", path)
+    if result.returncode:
+        raise ToolError(f"`git add` failed: {result.stderr.strip()[:500]}")
 
 
 def show(app: App, base: str, path: str) -> str:

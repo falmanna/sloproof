@@ -55,6 +55,67 @@ class CliTest(unittest.TestCase):
         self.assertIn("lowered .sloproof/layout.baseline.json", out.getvalue())
         self.assertFalse(recorded.exists())
 
+    def test_update_with_a_path_accepts_only_that_file(self):
+        self.run_cli("--update")
+        (self.app / "src" / "other.ts").write_text("x\n" * 2001, encoding="utf-8")
+        (self.app / "src" / "third.ts").write_text("x\n" * 2001, encoding="utf-8")
+        self.assertEqual(self.run_cli("--update", "--path", "src/other.ts")[0], 0)
+        code, out = self.run_cli()
+        self.assertEqual(code, 1)
+        self.assertIn("src/third.ts", out)
+        self.assertNotIn("src/other.ts", out)
+        self.assertNotIn("src/big.ts", out)
+
+    def test_update_with_a_path_that_holds_no_finding_fails(self):
+        code, out = self.run_cli("--update", "--path", "app/src/big.ts")
+        self.assertEqual(code, 1)
+        self.assertIn("--path app/src/big.ts holds no finding", out)
+
+    def test_update_with_a_path_takes_a_moved_file_counts_with_it(self):
+        git = self.git
+        git("init", "-q", "-b", "main")
+        self.run_cli("--update")
+        git("add", "-A")
+        git("commit", "-qm", "base")
+        git("mv", "src/big.ts", "src/moved.ts")
+        self.assertEqual(self.run_cli("--update", "--path", "src/moved.ts")[0], 0)
+        recorded = (self.app / ".sloproof" / "layout.baseline.json").read_text(encoding="utf-8")
+        self.assertNotIn("src/big.ts", recorded)
+        self.assertIn("src/moved.ts", recorded)
+
+    def git(self, *args):
+        return subprocess.run(
+            ["git", "-c", "user.email=t@t", "-c", "user.name=t", *args],
+            cwd=self.app,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_resolve_merges_and_stages_a_conflicted_baseline(self):
+        git = self.git
+        recorded = self.app / ".sloproof" / "x.baseline.json"
+        recorded.parent.mkdir()
+        recorded.write_text('{"a.ts": {"r": 5}, "b.ts": {"r": 1}}\n', encoding="utf-8")
+        git("init", "-q", "-b", "main")
+        git("add", "-A")
+        git("commit", "-qm", "base")
+        git("checkout", "-qb", "change")
+        recorded.write_text('{"a.ts": {"r": 6}, "b.ts": {"r": 1}}\n', encoding="utf-8")
+        git("commit", "-qam", "accept one")
+        git("checkout", "-q", "main")
+        recorded.write_text('{"a.ts": {"r": 3}}\n', encoding="utf-8")
+        git("commit", "-qam", "fix three")
+        git("checkout", "-q", "change")
+        self.assertNotEqual(git("merge", "-q", "main").returncode, 0)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(main(["resolve", str(self.app)]), 0)
+        self.assertIn("merged .sloproof/x.baseline.json", out.getvalue())
+        self.assertEqual(
+            recorded.read_text(encoding="utf-8"), '{\n  "a.ts": {\n    "r": 4\n  }\n}\n'
+        )
+        self.assertEqual(git("diff", "--name-only", "--diff-filter=U").stdout, "")
+
     def test_a_check_that_cannot_run_fails(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, {"PATH": ""}):

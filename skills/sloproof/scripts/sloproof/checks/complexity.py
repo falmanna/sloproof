@@ -156,5 +156,8 @@ def _phpmd(app: App) -> list[Diagnostic]:
         cmd = [*php_tool("phpmd"), "analyze", *targets, "--format", "json", "--ruleset", str(path)]
         for pattern in excluded:
             cmd += ["--exclude", pattern]
-        result = run(cmd, app.dir, {0, 2})
+        # PDepend, which PHPMD measures with, caches under XDG_CACHE_HOME and serves a rewritten
+        # method's old metrics while an unchanged file extends or uses its class: each run gets
+        # an empty cache of its own.
+        result = run(cmd, app.dir, {0, 2}, {"XDG_CACHE_HOME": tmp})
     return parse_phpmd(result.stdout, app.dir)

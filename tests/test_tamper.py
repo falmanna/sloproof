@@ -173,6 +173,16 @@ class TamperTest(unittest.TestCase):
             ],
         )
 
+    def test_a_merge_in_progress_leaves_out_what_the_base_changed(self):
+        self.git("checkout", "-q", "main")
+        (self.root / "addons/report/tests/test_other.py").unlink()
+        self.git("commit", "-qam", "drop a test on main")
+        self.git("checkout", "-q", "change")
+        self.write("src/report.py", "x = 2\n")
+        self.git("commit", "-qam", "change")
+        self.git("merge", "--no-commit", "-q", "main")
+        self.assertEqual(self.found(), [])
+
     def test_a_renamed_test_file_is_not_a_deletion(self):
         self.git("mv", "addons/report/tests/test_other.py", "addons/report/tests/test_moved.py")
         self.assertEqual(self.found(), [])

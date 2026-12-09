@@ -40,6 +40,44 @@ class RatchetTest(unittest.TestCase):
             with self.assertRaisesRegex(ToolError, "merge conflict"):
                 baseline.load(path)
 
+    def test_accepting_a_directory_keeps_the_rest_as_recorded(self):
+        found = [d("src/a/x.ts", "r"), d("src/b.ts", "r")]
+        recorded = {"src/a/old.ts": {"r": 1}, "src/b.ts": {"r": 3}, "src/ab.ts": {"r": 1}}
+        self.assertEqual(
+            baseline.accepted(found, recorded, ["src\\a\\"]),
+            {"src/a/x.ts": {"r": 1}, "src/b.ts": {"r": 3}, "src/ab.ts": {"r": 1}},
+        )
+
+    def test_a_merge_keeps_what_either_side_needs(self):
+        base = {"a.php": {"x": 5}, "b.php": {"x": 1}, "gone.php": {"x": 1}}
+        ours = {"a.php": {"x": 3}, "b.php": {"x": 2}, "gone.php": {"x": 1}, "new.php": {"y": 2}}
+        theirs = {"a.php": {"x": 6}, "b.php": {"x": 3}, "new.php": {"y": 1}}
+        self.assertEqual(
+            baseline.merged(base, ours, theirs),
+            {"a.php": {"x": 4}, "b.php": {"x": 4}, "new.php": {"y": 3}},
+            "a.php: ours fixed 2, theirs accepted 1; b.php and new.php: each side accepted its "
+            "own; gone.php: theirs fixed it",
+        )
+
+    def test_a_merge_of_two_new_baselines_keeps_the_higher_count(self):
+        ours = {"a.ts": {"r": 2}}
+        theirs = {"a.ts": {"r": 2}, "b.ts": {"r": 1}}
+        self.assertEqual(baseline.merged(None, ours, theirs), {"a.ts": {"r": 2}, "b.ts": {"r": 1}})
+
+    def test_a_trait_kept_per_class_loads_under_its_own_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "phpstan.baseline.json"
+            path.write_text(
+                '{"app/T.php (in context of class A)": {"new.static": 1},'
+                ' "app/T.php (in context of class B)": {"new.static": 1},'
+                ' "app/U.php": {"argument.type": 2}}',
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                baseline.load(path),
+                {"app/T.php": {"new.static": 2}, "app/U.php": {"argument.type": 2}},
+            )
+
     def test_save_and_load_round_trip_and_empty_removes_the_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / ".sloproof" / "x.baseline.json"

@@ -34,6 +34,13 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="record every current finding as accepted debt (the user's decision)",
     )
+    check.add_argument(
+        "--path",
+        action="append",
+        default=[],
+        help="with --update, accept only the findings in this file or directory, relative to "
+        "the app (repeatable); the rest of the baseline stays as it is",
+    )
 
     spots = commands.add_parser(
         "hotspots", help="rank an app's files by commits times findings and debt entries"
@@ -54,6 +61,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     gate.add_argument("dir", nargs="?", default=".", help="the app directory (default: .)")
 
+    resolving = commands.add_parser(
+        "resolve", help="merge the baselines a merge or rebase left conflicted, and stage them"
+    )
+    resolving.add_argument("dir", nargs="?", default=".", help="any directory of the repository")
+
     commands.add_parser("list", help="list the stacks and their checks")
 
     syncing = commands.add_parser(
@@ -67,6 +79,8 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     args = parser.parse_args(argv)
+    if getattr(args, "path", None) and not args.update:
+        parser.error("--path goes with --update")
     if args.command == "list":
         for stack, checks in STACKS.items():
             print(f"{stack}: {', '.join(checks)}")
@@ -86,6 +100,8 @@ def main(argv: list[str] | None = None) -> int:
         return init.run(Path(args.dir).resolve(), _split(args.stack))
     if args.command == "changed":
         return _changed(Path(args.dir).resolve())
+    if args.command == "resolve":
+        return _resolve(Path(args.dir).resolve())
     try:
         apps = _apps(Path(args.dir).resolve(), args)
         runs = _runs(apps, args)
@@ -179,6 +195,7 @@ def _check(apps: list[App], runs: list[tuple[App, str, str]], args) -> int:
     )
     named = set(_split(args.only))
     moves: dict[str, dict[str, str]] = {}
+    matched: set[str] = set()
     for target, name, label in runs:
         if name in NOTICES and args.update:
             continue
@@ -196,8 +213,17 @@ def _check(apps: list[App], runs: list[tuple[App, str, str]], args) -> int:
             report.notices(label, found)
             continue
         if args.update:
-            baseline.save(path, baseline.counts(found))
-            report.written(label, len(found), path)
+            if args.path:
+                # Only the named files change: the rest must be what this change may keep.
+                current = name not in CHANGES or _in_change(target, path)
+                recorded = (
+                    baseline.carried(recorded, _moves(target, path, moves)) if current else {}
+                )
+                keys = {*baseline.counts(found), *recorded}
+                matched |= {p for p in args.path if any(baseline.within(k, [p]) for k in keys)}
+            written = baseline.accepted(found, recorded, args.path)
+            baseline.save(path, written)
+            report.written(label, baseline.total(written), path)
             continue
         if name in CHANGES and not _in_change(target, path):
             allowed = {}
@@ -214,8 +240,40 @@ def _check(apps: list[App], runs: list[tuple[App, str, str]], args) -> int:
         if not report.github and lowered != recorded:
             baseline.save(path, lowered)
             report.lowered(label, path)
+    for given in sorted(set(args.path) - matched) if args.update else ():
+        report.failed = True
+        print(f"\n✘ --path {given} holds no finding of these checks: paths are relative to the app")
     report.finish()
     return 1 if report.failed else 0
+
+
+def _resolve(directory: Path) -> int:
+    """Merges each conflicted baseline from its three sides and stages it; the next local check
+    lowers it to what the code needs."""
+    app = App(directory, "platform")
+    try:
+        paths = [
+            p
+            for p in changes.conflicted(app)
+            if p.endswith(".baseline.json") and Path(p).parent.name == CONFIG_DIR
+        ]
+        for path in paths:
+            file = app.repo_root / path
+            base, ours, theirs = (changes.stage(app, n, path) for n in (1, 2, 3))
+            sides = [baseline.parsed(text or "{}", file) for text in (ours, theirs)]
+            was = baseline.parsed(base, file) if base else None
+            baseline.save(file, baseline.merged(was, *sides))
+            changes.resolved(app, path)
+            print(f"merged {path}")
+    except ToolError as error:
+        print(f"sloproof: {error}", file=sys.stderr)
+        return 2
+    print(
+        "now run `sloproof check` on each app to lower them to what the code needs"
+        if paths
+        else "no baseline is conflicted"
+    )
+    return 0
 
 
 def _changed(directory: Path) -> int:
