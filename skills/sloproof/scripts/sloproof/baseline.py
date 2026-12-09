@@ -5,6 +5,7 @@ next local run lowers the baseline to match."""
 from __future__ import annotations
 
 import json
+import posixpath
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -20,6 +21,21 @@ def counts(diagnostics: list[Diagnostic]) -> Counts:
     for (path, rule), n in sorted(tally.items()):
         result.setdefault(path, {})[rule] = n
     return result
+
+
+def accepted(diagnostics: list[Diagnostic], recorded: Counts, paths: list[str]) -> Counts:
+    """The baseline that accepts every current finding; with `paths` (files or directories,
+    relative to the app), only the findings in them, the rest kept as recorded."""
+    found = counts(diagnostics)
+    if not paths:
+        return found
+    named = [posixpath.normpath(p) for p in paths]
+
+    def chosen(path: str) -> bool:
+        return any(path == p or path.startswith(p + "/") or p == "." for p in named)
+
+    kept = {path: rules for path, rules in recorded.items() if not chosen(path)}
+    return {**kept, **{path: rules for path, rules in found.items() if chosen(path)}}
 
 
 def load(path: Path) -> Counts:

@@ -41,7 +41,7 @@ class Report:
                 self._annotate("error", check, diagnostic)
             print(
                 f"  fix them, or, if the user accepts them as debt, rerun with "
-                f"`--only {check} --update`"
+                f"`--only {check} --update --path <file>`"
             )
             status = f"✘ {len(outcome.new)} new"
         else:

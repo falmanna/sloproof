@@ -34,6 +34,13 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="record every current finding as accepted debt (the user's decision)",
     )
+    check.add_argument(
+        "--path",
+        action="append",
+        default=[],
+        help="with --update, accept only the findings in this file or directory, relative to "
+        "the app (repeatable); the rest of the baseline stays as it is",
+    )
 
     spots = commands.add_parser(
         "hotspots", help="rank an app's files by commits times findings and debt entries"
@@ -67,6 +74,8 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     args = parser.parse_args(argv)
+    if getattr(args, "path", None) and not args.update:
+        parser.error("--path goes with --update")
     if args.command == "list":
         for stack, checks in STACKS.items():
             print(f"{stack}: {', '.join(checks)}")
@@ -196,8 +205,9 @@ def _check(apps: list[App], runs: list[tuple[App, str, str]], args) -> int:
             report.notices(label, found)
             continue
         if args.update:
-            baseline.save(path, baseline.counts(found))
-            report.written(label, len(found), path)
+            written = baseline.accepted(found, recorded, args.path)
+            baseline.save(path, written)
+            report.written(label, baseline.total(written), path)
             continue
         if name in CHANGES and not _in_change(target, path):
             allowed = {}

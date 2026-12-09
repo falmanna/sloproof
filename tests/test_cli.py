@@ -55,6 +55,17 @@ class CliTest(unittest.TestCase):
         self.assertIn("lowered .sloproof/layout.baseline.json", out.getvalue())
         self.assertFalse(recorded.exists())
 
+    def test_update_with_a_path_accepts_only_that_file(self):
+        self.run_cli("--update")
+        (self.app / "src" / "other.ts").write_text("x\n" * 2001, encoding="utf-8")
+        (self.app / "src" / "third.ts").write_text("x\n" * 2001, encoding="utf-8")
+        self.assertEqual(self.run_cli("--update", "--path", "src/other.ts")[0], 0)
+        code, out = self.run_cli()
+        self.assertEqual(code, 1)
+        self.assertIn("src/third.ts", out)
+        self.assertNotIn("src/other.ts", out)
+        self.assertNotIn("src/big.ts", out)
+
     def test_a_check_that_cannot_run_fails(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, {"PATH": ""}):
