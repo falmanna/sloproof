@@ -29,7 +29,7 @@ def accepted(diagnostics: list[Diagnostic], recorded: Counts, paths: list[str]) 
     found = counts(diagnostics)
     if not paths:
         return found
-    named = [posixpath.normpath(p) for p in paths]
+    named = [posixpath.normpath(p.replace("\\", "/")) for p in paths]
 
     def chosen(path: str) -> bool:
         return any(path == p or path.startswith(p + "/") or p == "." for p in named)

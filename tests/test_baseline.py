@@ -40,6 +40,14 @@ class RatchetTest(unittest.TestCase):
             with self.assertRaisesRegex(ToolError, "merge conflict"):
                 baseline.load(path)
 
+    def test_accepting_a_directory_keeps_the_rest_as_recorded(self):
+        found = [d("src/a/x.ts", "r"), d("src/b.ts", "r")]
+        recorded = {"src/a/old.ts": {"r": 1}, "src/b.ts": {"r": 3}, "src/ab.ts": {"r": 1}}
+        self.assertEqual(
+            baseline.accepted(found, recorded, ["src\\a\\"]),
+            {"src/a/x.ts": {"r": 1}, "src/b.ts": {"r": 3}, "src/ab.ts": {"r": 1}},
+        )
+
     def test_a_merge_keeps_what_either_side_needs(self):
         base = {"a.php": {"x": 5}, "b.php": {"x": 1}, "gone.php": {"x": 1}}
         ours = {"a.php": {"x": 3}, "b.php": {"x": 2}, "gone.php": {"x": 1}, "new.php": {"y": 2}}
