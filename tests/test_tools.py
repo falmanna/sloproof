@@ -137,6 +137,25 @@ class WebToolsTest(unittest.TestCase):
         self.assertIn(("src/pages/Page.vue", "complexity"), rules(complexity.check(app)))
         self.assertIn(("src/pages/Page.vue", "unsafe-html-vue"), rules(opengrep.check(app)))
 
+    def test_knip_takes_vue_pages_and_layouts_as_entries(self):
+        app = make_app(
+            {
+                "package.json": '{"name": "web", "private": true, "dependencies": {"vue": "^3"}}',
+                "src/pages/index.vue": """
+                <script setup lang="ts">
+                import UsedCard from "../components/UsedCard.vue";
+                </script>
+                <template><UsedCard /></template>
+                """,
+                "src/layouts/default.vue": "<template><slot /></template>\n",
+                "src/components/UsedCard.vue": "<template><p>used</p></template>\n",
+                "src/components/UnusedCard.vue": "<template><p>unused</p></template>\n",
+            },
+            "vue",
+        )
+        unused = {d.path for d in tools.knip(app) if d.rule == "files"}
+        self.assertEqual(unused, {"src/components/UnusedCard.vue"})
+
 
 @unittest.skipUnless(ENABLED, "set SLOPROOF_TOOL_TESTS=1 to install and run the tools")
 @unittest.skipUnless(shutil.which("composer"), "PHP and Composer are not installed")

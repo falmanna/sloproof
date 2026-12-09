@@ -9,6 +9,7 @@ import hashlib
 import json
 import re
 import subprocess
+import tempfile
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 from urllib.request import url2pathname
@@ -317,9 +318,30 @@ def parse_knip(text: str) -> list[Diagnostic]:
     return diagnostics
 
 
+KNIP_CONFIGS = (
+    "knip.json", "knip.jsonc", ".knip.json", ".knip.jsonc",
+    "knip.js", "knip.ts", "knip.config.js", "knip.config.ts",
+)  # fmt: skip
+VUE_ENTRIES = ["**/pages/**/*.vue", "**/layouts/*.vue"]
+"""What a Vue app's router and layout plugins load by file name, so nothing imports them; the
+same files depcruise takes as no orphans."""
+
+
 def knip(app: App) -> list[Diagnostic]:
     cmd = [*node_tool("knip"), "--reporter", "json", "--no-progress", "--no-exit-code"]
-    return parse_knip(run(cmd, app.dir, {0}).stdout)
+    if app.stack != "vue" or _own_knip_config(app):
+        return parse_knip(run(cmd, app.dir, {0}).stdout)
+    with tempfile.TemporaryDirectory() as tmp:
+        config = Path(tmp) / "knip.json"
+        config.write_text(json.dumps({"entry": VUE_ENTRIES}), encoding="utf-8")
+        return parse_knip(run([*cmd, "--config", str(config)], app.dir, {0}).stdout)
+
+
+def _own_knip_config(app: App) -> bool:
+    if any((app.dir / name).exists() for name in KNIP_CONFIGS):
+        return True
+    package = app.dir / "package.json"
+    return package.exists() and "knip" in json.loads(package.read_text(encoding="utf-8"))
 
 
 # Dart
