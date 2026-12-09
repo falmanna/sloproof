@@ -35,7 +35,8 @@ List the apps: each directory built and deployed on its own, the root included w
 For each, `sp init <app>` writes `<app>/.sloproof/config.toml` from its files (its stacks and
 source root). Read it against the code and add what differs from the defaults: its structure
 (`src`, `features`, `shared`, the Flutter layers, mapped from the code, not its docs), its
-feature exceptions, and the Node, PHP or Flutter version CI should use. An app on a stack the
+feature exceptions, the other apps and shared code it depends on (`[ci] watch`), and the Node,
+PHP or Flutter version CI should use. An app on a stack the
 standard does not have gets no config.
 
 Note what the repository has: `AGENTS.md` and `CLAUDE.md` files with instructions of their own,
@@ -106,8 +107,9 @@ what = "mocks the tax service it tests"
   **fix** the broken or skipped; **replace** with an E2E test of its flow; **delete** what
   restates the code, mocks what it tests or asserts what it was told.
 - **Delivery:** stage and prod defined in the repository, one `Dockerfile` per app used
-  everywhere, an `.env.example`, and a compose file running every app with the cloud's services
-  and versions.
+  everywhere, an `.env.example`, a compose file running every app with the cloud's services
+  and versions, and E2E workflows that run when review is requested, for the apps a change
+  reaches ([`../sloproof/references/checks.md`](../sloproof/references/checks.md), *In GitHub*).
 - **Review:** `main` takes changes only through pull requests a person approves, with the
   sloproof checks required (a ruleset the user sets in GitHub).
 - **Skills:** a skill from its maintainers for each app's stack and libraries (`npx skills add`);

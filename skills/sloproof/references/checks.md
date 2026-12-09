@@ -49,6 +49,13 @@ is edited, and weekly for new advisories. Findings over the baseline are annotat
 in "Files changed" (GitHub shows 10 per step; the log has all), a finding about the whole change on the
 run, and the job summary gets a table per app.
 
+An app's E2E tests stay in its own workflow, which runs once per review request and only for an
+app the change reaches: on `pull_request` of types `ready_for_review` and `review_requested`, a
+first job that runs `sp changed <app>` unless the pull request is a draft, and the tests only when
+its `run` is `true`. A push after the request leaves the new commit without the required E2E
+result, so it merges only once review is requested again. An app lists in `[ci] watch` the other
+apps and shared code it depends on, so a change to them runs its tests too.
+
 A repository that does not carry the skill can call the root [`action.yml`](../../../action.yml)
 instead, after setting up the app's toolchain:
 

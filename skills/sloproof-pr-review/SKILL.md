@@ -47,6 +47,8 @@ and stop going deeper where a higher level must change:
    new test guard an invariant that would fail silently and expensively? Does each new test
    assert what the user and the data end up with, without mocking what it tests? Does each
    changed or removed test follow a behaviour change the description states, or hide a failure?
+   Does an app it makes depend on another app or shared code list that in `[ci] watch`, so its
+   E2E tests run when that changes?
 4. **Lines:** what a reader would trip on: names, dead code, an error handled by hiding it.
 
 A problem that turns up in a second pull request deserves a rule or a check (the shared rules,

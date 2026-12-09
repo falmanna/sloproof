@@ -24,7 +24,7 @@ stack = "react"                       # odoo | laravel | react | vue | nextjs | 
 skip = ["knip"]                       # checks this app does not run
 
 [ci]
-watch = ["packages/ui/**"]            # files outside the app it builds on, from the repository root: any change there, docs too, runs its checks
+watch = ["packages/ui/**"]            # files outside the app it builds on, from the repository root: any change there, docs too, runs its checks and E2E tests
 workflows = false                     # no generated workflow for this app (root config: none), when CI runs the checks another way (`sloproof-setup`, step 3)
 
 [rules]
