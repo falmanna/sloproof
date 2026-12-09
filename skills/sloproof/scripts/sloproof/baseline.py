@@ -52,7 +52,7 @@ def parsed(text: str, path: Path) -> Counts:
         raise ToolError(
             f"{path.name} is not JSON ({error}): resolve its merge conflict with `sloproof resolve`"
         ) from error
-    # Before 0.18 the phpstan baseline kept a trait's findings once per class using it, under
+    # Up to 0.17 the phpstan baseline kept a trait's findings once per class using it, under
     # `T.php (in context of class X)`: they are T.php's, which the next local run lowers to fit.
     contexts = {file: file.split(PHPSTAN_CONTEXT)[0] for file in data if PHPSTAN_CONTEXT in file}
     return carried({file: dict(rules) for file, rules in data.items()}, contexts)

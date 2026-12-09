@@ -128,20 +128,35 @@ def pint(app: App) -> list[Diagnostic]:
 
 
 def parse_phpstan(text: str, root: Path) -> list[Diagnostic]:
-    """Findings keyed by the file they are in: a trait's finding, which phpstan repeats for each
-    class that uses the trait, counts once unless its message differs between them."""
+    """Findings keyed by the file they are in. phpstan checks a trait once in each class that uses
+    it, under `T.php (in context of class X)`, and names the class in the message: a finding
+    there counts on its line as many times as in the class that has it most."""
     data = _json(text, "phpstan")
-    found = {
-        Diagnostic(
-            relative(path.split(PHPSTAN_CONTEXT)[0], root),
-            message.get("identifier") or "phpstan",
-            message["message"],
-            message.get("line"),
-        ): None
-        for path, file in (data.get("files") or {}).items()
-        for message in file["messages"]
-    }
-    diagnostics = list(found)
+    diagnostics: list[Diagnostic] = []
+    traits: dict[tuple, list[Diagnostic]] = {}
+    for path, file in (data.get("files") or {}).items():
+        own, context, _ = path.partition(PHPSTAN_CONTEXT)
+        found = [
+            Diagnostic(
+                relative(own, root),
+                message.get("identifier") or "phpstan",
+                message["message"],
+                message.get("line"),
+            )
+            for message in file["messages"]
+        ]
+        if not context:
+            diagnostics += found
+            continue
+        lines: dict[tuple, list[Diagnostic]] = {}
+        for diagnostic in found:
+            lines.setdefault((diagnostic.path, diagnostic.rule, diagnostic.line), []).append(
+                diagnostic
+            )
+        for key, same in lines.items():
+            if len(same) > len(traits.get(key, [])):
+                traits[key] = same
+    diagnostics += [d for same in traits.values() for d in same]
     diagnostics += [Diagnostic(".", "phpstan-error", error) for error in data.get("errors", [])]
     return diagnostics
 

@@ -84,23 +84,34 @@ class ParserTest(unittest.TestCase):
         )
 
     def test_phpstan_counts_a_trait_finding_once_in_the_trait(self):
-        repeated = {
-            "message": "Unsafe usage of new static()",
-            "line": 7,
-            "identifier": "new.static",
-        }
+        def undefined(model: str, line: int) -> dict:
+            message = f"Call to an undefined static method App\\Models\\{model}::restored()."
+            return {"message": message, "line": line, "identifier": "staticMethod.notFound"}
+
+        trait = "/repo/app/app/Traits/Logs.php (in context of class App\\Models\\{})"
         text = json.dumps(
             {
                 "files": {
-                    f"/repo/app/app/Traits/Logs.php (in context of class App\\Models\\{c})": {
-                        "messages": [repeated]
-                    }
-                    for c in ("User", "Post")
+                    trait.format("User"): {"messages": [undefined("User", 7)]},
+                    trait.format("Post"): {
+                        "messages": [undefined("Post", 7), undefined("Post", 9)]
+                    },
+                    "/repo/app/app/Models/Post.php": {
+                        "messages": [undefined("Post", 3), undefined("Post", 3)]
+                    },
                 }
             }
         )
         found = tools.parse_phpstan(text, ROOT)
-        self.assertEqual([(x.path, x.line) for x in found], [("app/Traits/Logs.php", 7)])
+        self.assertEqual(
+            sorted((x.path, x.line) for x in found),
+            [
+                ("app/Models/Post.php", 3),
+                ("app/Models/Post.php", 3),
+                ("app/Traits/Logs.php", 7),
+                ("app/Traits/Logs.php", 9),
+            ],
+        )
 
     def test_eslint(self):
         text = json.dumps(
