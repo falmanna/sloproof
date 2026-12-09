@@ -40,3 +40,6 @@ Read in under a minute, it gives the reviewer the change, not its code. No code 
 cannot be explained without it. Never the diff restated, a list of the files, the commands run or
 the steps you took. A section with nothing to say is deleted; a one-line fix gets a one-line
 description.
+
+It opens as a draft, and is marked ready for review, when the user asks, once the final pass is
+clean and the checks pass: that runs the E2E tests, so the reviewer never reads a broken change.

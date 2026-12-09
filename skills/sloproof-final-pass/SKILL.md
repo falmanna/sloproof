@@ -58,7 +58,8 @@ work most often drifts, and how to look:
 - **Size:** could a reviewer read it in one sitting? If not, propose how to split it into changes
   that each work, in the order they can merge.
 - **Delivery:** whatever the change adds to one environment (a service, a version, a variable)
-  is in the others too.
+  is in the others too, and an app it makes depend on another app or shared code lists that in
+  `[ci] watch`.
 - **Checks:** run them (`sp`: [`../sloproof/SKILL.md`](../sloproof/SKILL.md)) for
   every app the change touches, and for the repository. Fix each finding as
   [`../sloproof/references/fixing.md`](../sloproof/references/fixing.md) says.
