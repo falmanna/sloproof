@@ -35,7 +35,7 @@ recommendation:
 2. **Accept it as debt:** it goes into the baseline, and leaves it by itself once fixed or used.
 
 Then do what they choose. To accept, run `sp check <app> --only <check> --update --path <file>`
-for each file they accept; without `--path` it accepts every finding the check reports, so fix
+for each file they accept, its path relative to the app; without `--path` it accepts every finding the check reports, so fix
 the others over the baseline first.
 
 Per kind of finding, the question to answer before writing code:

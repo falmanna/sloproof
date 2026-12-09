@@ -195,6 +195,7 @@ def _check(apps: list[App], runs: list[tuple[App, str, str]], args) -> int:
     )
     named = set(_split(args.only))
     moves: dict[str, dict[str, str]] = {}
+    matched: set[str] = set()
     for target, name, label in runs:
         if name in NOTICES and args.update:
             continue
@@ -212,6 +213,14 @@ def _check(apps: list[App], runs: list[tuple[App, str, str]], args) -> int:
             report.notices(label, found)
             continue
         if args.update:
+            if args.path:
+                # Only the named files change: the rest must be what this change may keep.
+                current = name not in CHANGES or _in_change(target, path)
+                recorded = (
+                    baseline.carried(recorded, _moves(target, path, moves)) if current else {}
+                )
+                keys = {*baseline.counts(found), *recorded}
+                matched |= {p for p in args.path if any(baseline.within(k, [p]) for k in keys)}
             written = baseline.accepted(found, recorded, args.path)
             baseline.save(path, written)
             report.written(label, baseline.total(written), path)
@@ -231,6 +240,9 @@ def _check(apps: list[App], runs: list[tuple[App, str, str]], args) -> int:
         if not report.github and lowered != recorded:
             baseline.save(path, lowered)
             report.lowered(label, path)
+    for given in sorted(set(args.path) - matched) if args.update else ():
+        report.failed = True
+        print(f"\n✘ --path {given} holds no finding of these checks: paths are relative to the app")
     report.finish()
     return 1 if report.failed else 0
 

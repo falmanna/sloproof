@@ -66,15 +66,33 @@ class CliTest(unittest.TestCase):
         self.assertNotIn("src/other.ts", out)
         self.assertNotIn("src/big.ts", out)
 
-    def test_resolve_merges_and_stages_a_conflicted_baseline(self):
-        def git(*args):
-            return subprocess.run(
-                ["git", "-c", "user.email=t@t", "-c", "user.name=t", *args],
-                cwd=self.app,
-                capture_output=True,
-                text=True,
-            )
+    def test_update_with_a_path_that_holds_no_finding_fails(self):
+        code, out = self.run_cli("--update", "--path", "app/src/big.ts")
+        self.assertEqual(code, 1)
+        self.assertIn("--path app/src/big.ts holds no finding", out)
 
+    def test_update_with_a_path_takes_a_moved_file_counts_with_it(self):
+        git = self.git
+        git("init", "-q", "-b", "main")
+        self.run_cli("--update")
+        git("add", "-A")
+        git("commit", "-qm", "base")
+        git("mv", "src/big.ts", "src/moved.ts")
+        self.assertEqual(self.run_cli("--update", "--path", "src/moved.ts")[0], 0)
+        recorded = (self.app / ".sloproof" / "layout.baseline.json").read_text(encoding="utf-8")
+        self.assertNotIn("src/big.ts", recorded)
+        self.assertIn("src/moved.ts", recorded)
+
+    def git(self, *args):
+        return subprocess.run(
+            ["git", "-c", "user.email=t@t", "-c", "user.name=t", *args],
+            cwd=self.app,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_resolve_merges_and_stages_a_conflicted_baseline(self):
+        git = self.git
         recorded = self.app / ".sloproof" / "x.baseline.json"
         recorded.parent.mkdir()
         recorded.write_text('{"a.ts": {"r": 5}, "b.ts": {"r": 1}}\n', encoding="utf-8")

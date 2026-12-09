@@ -29,13 +29,17 @@ def accepted(diagnostics: list[Diagnostic], recorded: Counts, paths: list[str]) 
     found = counts(diagnostics)
     if not paths:
         return found
-    named = [posixpath.normpath(p.replace("\\", "/")) for p in paths]
+    kept = {path: rules for path, rules in recorded.items() if not within(path, paths)}
+    return {**kept, **{path: rules for path, rules in found.items() if within(path, paths)}}
 
-    def chosen(path: str) -> bool:
-        return any(path == p or path.startswith(p + "/") or p == "." for p in named)
 
-    kept = {path: rules for path, rules in recorded.items() if not chosen(path)}
-    return {**kept, **{path: rules for path, rules in found.items() if chosen(path)}}
+def within(path: str, paths: list[str]) -> bool:
+    """Whether `path` is one of `paths` or inside one, any of them written with backslashes."""
+    for given in paths:
+        named = posixpath.normpath(given.replace("\\", "/"))
+        if named == "." or path == named or path.startswith(named + "/"):
+            return True
+    return False
 
 
 def load(path: Path) -> Counts:
