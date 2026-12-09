@@ -119,18 +119,25 @@ def pint(app: App) -> list[Diagnostic]:
     return parse_pint(run(cmd, app.dir, {0, 1}).stdout, app.dir)
 
 
+PHPSTAN_CONTEXT = " (in context of "
+"""What phpstan adds to a trait's path for each class that uses it: `T.php (in context of class X)`."""
+
+
 def parse_phpstan(text: str, root: Path) -> list[Diagnostic]:
+    """Findings keyed by the file they are in: a trait's finding, which phpstan repeats for each
+    class that uses the trait, counts once unless its message differs between them."""
     data = _json(text, "phpstan")
-    diagnostics = [
+    found = {
         Diagnostic(
-            relative(path, root),
+            relative(path.split(PHPSTAN_CONTEXT)[0], root),
             message.get("identifier") or "phpstan",
             message["message"],
             message.get("line"),
-        )
+        ): None
         for path, file in (data.get("files") or {}).items()
         for message in file["messages"]
-    ]
+    }
+    diagnostics = list(found)
     diagnostics += [Diagnostic(".", "phpstan-error", error) for error in data.get("errors", [])]
     return diagnostics
 

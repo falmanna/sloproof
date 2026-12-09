@@ -40,6 +40,20 @@ class RatchetTest(unittest.TestCase):
             with self.assertRaisesRegex(ToolError, "merge conflict"):
                 baseline.load(path)
 
+    def test_a_trait_kept_per_class_loads_under_its_own_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "phpstan.baseline.json"
+            path.write_text(
+                '{"app/T.php (in context of class A)": {"new.static": 1},'
+                ' "app/T.php (in context of class B)": {"new.static": 1},'
+                ' "app/U.php": {"argument.type": 2}}',
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                baseline.load(path),
+                {"app/T.php": {"new.static": 2}, "app/U.php": {"argument.type": 2}},
+            )
+
     def test_save_and_load_round_trip_and_empty_removes_the_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / ".sloproof" / "x.baseline.json"

@@ -29,7 +29,12 @@ def load(path: Path) -> Counts:
         data = json.loads(path.read_text(encoding="utf-8"))
     except ValueError as error:
         raise ToolError(f"{path.name} is not JSON ({error}): resolve its merge conflict") from error
-    return {file: dict(rules) for file, rules in data.items()}
+    # Before 0.18 the phpstan baseline kept a trait's findings once per class using it, under
+    # `T.php (in context of class X)`: they are T.php's, which the next local run lowers to fit.
+    contexts = {
+        file: file.split(" (in context of ")[0] for file in data if " (in context of " in file
+    }
+    return carried({file: dict(rules) for file, rules in data.items()}, contexts)
 
 
 def save(path: Path, baseline: Counts) -> None:

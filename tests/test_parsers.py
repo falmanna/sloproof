@@ -83,6 +83,25 @@ class ParserTest(unittest.TestCase):
             ],
         )
 
+    def test_phpstan_counts_a_trait_finding_once_in_the_trait(self):
+        repeated = {
+            "message": "Unsafe usage of new static()",
+            "line": 7,
+            "identifier": "new.static",
+        }
+        text = json.dumps(
+            {
+                "files": {
+                    f"/repo/app/app/Traits/Logs.php (in context of class App\\Models\\{c})": {
+                        "messages": [repeated]
+                    }
+                    for c in ("User", "Post")
+                }
+            }
+        )
+        found = tools.parse_phpstan(text, ROOT)
+        self.assertEqual([(x.path, x.line) for x in found], [("app/Traits/Logs.php", 7)])
+
     def test_eslint(self):
         text = json.dumps(
             [
