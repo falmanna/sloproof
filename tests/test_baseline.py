@@ -41,13 +41,14 @@ class RatchetTest(unittest.TestCase):
                 baseline.load(path)
 
     def test_a_merge_keeps_what_either_side_needs(self):
-        base = {"a.php": {"x": 5}, "gone.php": {"x": 1}}
-        ours = {"a.php": {"x": 3}, "gone.php": {"x": 1}, "new.php": {"y": 2}}
-        theirs = {"a.php": {"x": 6}}
+        base = {"a.php": {"x": 5}, "b.php": {"x": 1}, "gone.php": {"x": 1}}
+        ours = {"a.php": {"x": 3}, "b.php": {"x": 2}, "gone.php": {"x": 1}, "new.php": {"y": 2}}
+        theirs = {"a.php": {"x": 6}, "b.php": {"x": 3}, "new.php": {"y": 1}}
         self.assertEqual(
             baseline.merged(base, ours, theirs),
-            {"a.php": {"x": 4}, "new.php": {"y": 2}},
-            "a.php: ours fixed 2, theirs accepted 1; gone.php: theirs fixed it",
+            {"a.php": {"x": 4}, "b.php": {"x": 4}, "new.php": {"y": 3}},
+            "a.php: ours fixed 2, theirs accepted 1; b.php and new.php: each side accepted its "
+            "own; gone.php: theirs fixed it",
         )
 
     def test_a_trait_kept_per_class_loads_under_its_own_file(self):
