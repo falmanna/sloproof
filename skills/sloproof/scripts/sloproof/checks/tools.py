@@ -15,7 +15,7 @@ from urllib.parse import unquote, urlparse
 from urllib.request import url2pathname
 
 from ..context import CONFIG_DIR, App, checked_project, run, tsconfig
-from ..diagnostics import Diagnostic, ToolError, relative
+from ..diagnostics import PHPSTAN_CONTEXT, Diagnostic, ToolError, relative
 from ..toolchain import (
     LARAVEL_DRIVERS,
     app_tool,
@@ -125,10 +125,6 @@ def pint(app: App) -> list[Diagnostic]:
         config = own
     cmd = [*php_tool("pint"), "--test", "--format=json", "-v", "--config", str(config)]
     return parse_pint(run(cmd, app.dir, {0, 1}).stdout, app.dir)
-
-
-PHPSTAN_CONTEXT = " (in context of "
-"""What phpstan adds to a trait's path for each class that uses it: `T.php (in context of class X)`."""
 
 
 def parse_phpstan(text: str, root: Path) -> list[Diagnostic]:

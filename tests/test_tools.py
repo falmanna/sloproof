@@ -17,6 +17,7 @@ from unittest import mock
 
 from sloproof.checks import complexity, duplication, opengrep, security, tools
 from sloproof.context import App
+from sloproof.toolchain import cache_dir
 
 ENABLED = bool(os.environ.get("SLOPROOF_TOOL_TESTS"))
 
@@ -188,8 +189,11 @@ class LaravelToolsTest(unittest.TestCase):
         child = "<?php\nclass ShortLabel extends Label\n{\n}\n"
         files = {path: method % f"{branches}\nreturn 0;", "app/Services/ShortLabel.php": child}
         app = make_app(files, "laravel")
-        cache = tempfile.mkdtemp(prefix="es-xdg-")
-        with mock.patch.dict(os.environ, {"XDG_CACHE_HOME": cache}):
+        shared = {"SLOPROOF_CACHE": str(cache_dir())}
+        with (
+            tempfile.TemporaryDirectory() as pdepend,
+            mock.patch.dict(os.environ, {**shared, "XDG_CACHE_HOME": pdepend}),
+        ):
             self.assertIn((path, "CyclomaticComplexity"), rules(complexity.check(app)))
             (app.dir / path).write_text(method % "return $m;", encoding="utf-8")
             self.assertEqual(rules(complexity.check(app)), set())

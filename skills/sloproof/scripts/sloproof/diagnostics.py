@@ -38,6 +38,8 @@ class ToolError(Exception):
 
 LONG_PATH = ("//?/", "\\\\?\\")
 """Windows' long-path prefix, which some tools put before an absolute path."""
+PHPSTAN_CONTEXT = " (in context of "
+"""What phpstan adds to a trait's path for each class that uses it: `T.php (in context of class X)`."""
 
 
 def relative(path: str | os.PathLike[str], root: Path) -> str:

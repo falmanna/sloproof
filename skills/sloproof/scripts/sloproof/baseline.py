@@ -10,7 +10,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .diagnostics import Diagnostic, ToolError
+from .diagnostics import PHPSTAN_CONTEXT, Diagnostic, ToolError
 
 Counts = dict[str, dict[str, int]]
 
@@ -54,9 +54,7 @@ def parsed(text: str, path: Path) -> Counts:
         ) from error
     # Before 0.18 the phpstan baseline kept a trait's findings once per class using it, under
     # `T.php (in context of class X)`: they are T.php's, which the next local run lowers to fit.
-    contexts = {
-        file: file.split(" (in context of ")[0] for file in data if " (in context of " in file
-    }
+    contexts = {file: file.split(PHPSTAN_CONTEXT)[0] for file in data if PHPSTAN_CONTEXT in file}
     return carried({file: dict(rules) for file, rules in data.items()}, contexts)
 
 
