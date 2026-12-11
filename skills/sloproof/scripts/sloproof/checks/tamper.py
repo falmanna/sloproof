@@ -13,7 +13,9 @@ the pull request's base, else `main`) and reports, per file:
   `<exclude>`, pytest `--ignore`/`--deselect`, Playwright/Vitest/Jest ignore patterns, Dart
   `skip:`);
 - `ci-loosened`, `ci-tests-removed`: workflow steps that can no longer fail, or test commands
-  the workflows no longer run.
+  the workflows no longer run;
+- `lint-config-loosened`, `config-loosened`: a linter's config, or sloproof's, that now turns a
+  rule or a check off or leaves code out of one (`configs.py`).
 
 A deletion the user approved is accepted like any finding: `check . --only tamper --update`,
 once the check reports only that deletion, committed with the change (`CHANGES` in
@@ -28,7 +30,7 @@ from collections import Counter
 from .. import changes
 from ..context import App
 from ..diagnostics import Diagnostic
-from . import layout
+from . import configs, layout
 
 TEST_PATH = re.compile(
     r"(^|/)(tests?|e2e|integration_test|__tests__)/"
@@ -104,6 +106,7 @@ def check(app: App) -> list[Diagnostic]:
         if WORKFLOW_PATH.match(old) or (new and WORKFLOW_PATH.match(new)):
             diagnostics += compare_workflow(path, before, after)
         diagnostics += compare_test_config(path, before, after)
+        diagnostics += configs.compare(path, before, after)
     return diagnostics + removed_tests(tests)
 
 

@@ -1,0 +1,172 @@
+"""What a change does to the configs that decide what is checked, for `tamper`:
+
+- `lint-config-loosened`: a linter config the app owns now turns a rule off or leaves code out
+  (ESLint, `tsconfig`, knip, Pint, `analysis_options.yaml`, and the copies in `.sloproof/` of
+  the stack's ruff, dependency-cruiser and Opengrep configs);
+- `config-loosened`: a `.sloproof/config.toml` key that turns a check or a rule off, leaves code
+  out of one or raises a limit, which is the user's call (`references/config.md`).
+
+Each compares the file on the change's base with the file now, so what was already there is
+not reported again.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+import tomllib
+
+from ..deslop.report import RULES as DESLOP_RULES
+from ..diagnostics import Diagnostic
+from . import complexity, duplication, handover, layout, security, tools
+
+LINT_CONFIGS = [
+    (re.compile(file), re.compile(pattern, re.MULTILINE), more)
+    for file, pattern, more in (
+        (
+            r"(^|/)(eslint\.config\.[cm]?[jt]s|\.eslintrc(\.[cm]?js|\.json|\.ya?ml)?)$",
+            r"[\"']off[\"']|[\"'][\w@/-]+[\"']\s*:\s*0\b|\bignores\s*:|\bignorePatterns\b",
+            True,
+        ),
+        (
+            r"(^|/)tsconfig[\w.-]*\.json$",
+            r"\"(?:strict\w*|no[A-Z]\w*|exactOptionalPropertyTypes)\"\s*:\s*false|\"exclude\"\s*:",
+            True,
+        ),
+        (r"(^|/)\.?knip(\.config)?\.(jsonc?|[cm]?[jt]s)$", r"\bignore\w*[\"']?\s*:", True),
+        (r"(^|/)pint\.json$", r":\s*false\b|\"(?:exclude|notPath|notName)\"", True),
+        (r"(^|/)analysis_options\.yaml$", r":\s*(?:false|ignore)\b|^\s*exclude\s*:", True),
+        (
+            r"(^|/)\.sloproof/dependency-cruiser\.cjs$",
+            r"severity\s*:\s*[\"'](?:off|ignore|warn|info)[\"']",
+            True,
+        ),
+        (r"(^|/)\.sloproof/dependency-cruiser\.cjs$", r"\bname\s*:", False),
+        (r"(^|/)\.sloproof/opengrep\.ya?ml$", r"^\s*-\s*id\s*:", False),
+    )
+]
+"""A config file, what in it turns a rule off or leaves code out, and whether more of it is
+looser (True) or less of it (False)."""
+RUFF_CONFIG = re.compile(r"(^|/)\.sloproof/ruff\.toml$")
+CONFIG = re.compile(r"(^|/)\.sloproof/config\.toml$")
+
+WIDENS = {
+    "skip",
+    "skip-rules",
+    "leave-out",
+    "exclude",
+    "keep",
+    "not-orphans",
+    "composition-roots",
+    "feature-entries",
+    "types",
+}
+"""Lists where an item added leaves more unchecked."""
+NARROWS = {
+    ("deslop", "rules"): list(DESLOP_RULES),
+    ("security", "severity"): security.SEVERITIES,
+    ("layout", "roots"): None,
+    ("layout", "extensions"): None,
+}
+"""Lists where an item removed leaves more unchecked, with their defaults (None: the stack's)."""
+LIMITS = {
+    ("layout", "max-lines"): layout.MAX_LINES,
+    ("layout", "max-entries"): layout.MAX_ENTRIES,
+    **{("complexity", name): value for name, value in complexity.LIMITS.items()},
+    ("duplication", "min-tokens"): duplication.MIN_TOKENS,
+    ("handover", "max-subject"): handover.MAX_SUBJECT,
+    ("handover", "max-lines"): math.inf,
+    ("handover", "max-description-words"): math.inf,
+}
+"""Limits a higher value loosens, with their defaults (inf: unset, not checked)."""
+FLOORS = {
+    ("handover", "description-words"): handover.DESCRIPTION_WORDS,
+    ("laravel", "phpstan-level"): tools.PHPSTAN_LEVEL,
+}
+"""Limits a lower value loosens, with their defaults."""
+SWITCHES = {("laravel", "strict-types"), ("ci", "workflows")}
+"""Settings that are on unless set to false."""
+
+
+def compare(path: str, before: str, after: str) -> list[Diagnostic]:
+    if CONFIG.search(path):
+        keys = loosened_keys(_toml(before), _toml(after))
+        if keys:
+            names = ", ".join(f"`{key}`" for key in keys)
+            message = f"loosens {names}: turning a check off or leaving code out is the user's call"
+            return [Diagnostic(path, "config-loosened", message)]
+        return []
+    looser = _ruff_looser(before, after) if RUFF_CONFIG.search(path) else 0
+    for file, pattern, more in LINT_CONFIGS:
+        if file.search(path):
+            added = len(pattern.findall(after)) - len(pattern.findall(before))
+            looser += max(added if more else -added, 0)
+    if looser:
+        message = f"{looser} rules turned off or paths left out in a linter's config"
+        return [Diagnostic(path, "lint-config-loosened", message)]
+    return []
+
+
+def loosened_keys(before: dict, after: dict) -> list[str]:
+    """The dotted keys of a sloproof config that leave more unchecked in `after`."""
+    was, now = dict(_flat(before)), dict(_flat(after))
+    return sorted(
+        ".".join(key) for key in was.keys() | now.keys() if _looser(key, was.get(key), now.get(key))
+    )
+
+
+def _looser(key: tuple[str, ...], was, now) -> bool:
+    where = (key[-2] if len(key) > 1 else "", key[-1])
+    if "seams" in key[:-1]:  # a package's wrappers: one dropped, or another place allowed
+        return was is not None and (now is None or bool(set(now) - set(was)))
+    if "feature-imports" in key[:-1] or key[-1] in WIDENS:
+        return bool(set(now or []) - set(was or []))
+    if where in NARROWS:
+        default = NARROWS[where]
+        was, now = (default if value is None else value for value in (was, now))
+        return was is not None and now is not None and bool(set(was) - set(now))
+    if where in LIMITS:
+        return _number(now, LIMITS[where]) > _number(was, LIMITS[where])
+    if where in FLOORS:
+        return _number(now, FLOORS[where]) < _number(was, FLOORS[where])
+    if where in SWITCHES:
+        return was is not False and now is False
+    if where == ("handover", "merge"):  # squashed, only the title is read, not each commit
+        return (was or "squash") != "squash" and (now or "squash") == "squash"
+    return False
+
+
+def _number(value, default) -> float:
+    if value == "max":  # PHPStan's highest level
+        return math.inf
+    return default if value is None else value
+
+
+def _ruff_looser(before: str, after: str) -> int:
+    """Rules ignored or dropped from the selection, and paths excluded, in a ruff config."""
+
+    def read(text: str) -> tuple[set[str], set[str]]:
+        data = _toml(text)
+        lint = data.get("lint", {})
+        off = {*lint.get("ignore", []), *lint.get("extend-ignore", [])}
+        off |= {f"{p}:{r}" for p, rules in lint.get("per-file-ignores", {}).items() for r in rules}
+        off |= {*data.get("exclude", []), *data.get("extend-exclude", [])}
+        return off, {*lint.get("select", []), *lint.get("extend-select", [])}
+
+    (off_was, on_was), (off_now, on_now) = read(before), read(after)
+    return len(off_now - off_was) + len(on_was - on_now)
+
+
+def _toml(text: str) -> dict:
+    try:
+        return tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        return {}
+
+
+def _flat(table: dict, prefix: tuple[str, ...] = ()):
+    for name, value in table.items():
+        if isinstance(value, dict):
+            yield from _flat(value, (*prefix, name))
+        else:
+            yield (*prefix, name), value

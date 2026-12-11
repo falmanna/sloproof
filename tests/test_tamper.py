@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from sloproof import changes, hotspots
-from sloproof.checks import STACKS, tamper
+from sloproof.checks import STACKS, configs, tamper
 from sloproof.cli import main
 from sloproof.context import App
 from sloproof.diagnostics import Diagnostic, ToolError
@@ -139,6 +139,38 @@ class TamperTest(unittest.TestCase):
         )
         self.assertEqual(self.found(), [("phpunit.xml", "test-config-loosened")])
 
+    def test_configs_that_turn_rules_off_and_not_those_that_tighten(self):
+        self.write(
+            "web/eslint.config.js", 'export default [{ rules: { "no-console": "error" } }];\n'
+        )
+        self.write("web/.sloproof/config.toml", "[complexity]\nmax-params = 10\n")
+        self.write("addons/.sloproof/ruff.toml", '[lint]\nselect = ["E", "F"]\n')
+        self.write("app/analysis_options.yaml", "linter:\n  rules:\n    - avoid_print\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "configs")
+        self.git("branch", "-f", "main")
+        self.write(
+            "web/eslint.config.js",
+            'export default [{ rules: { "no-console": "off", eqeqeq: "error" } }];\n',
+        )
+        self.write(
+            "web/.sloproof/config.toml",
+            '[checks]\nskip = ["knip"]\n[complexity]\nmax-params = 12\n',
+        )
+        self.write("addons/.sloproof/ruff.toml", '[lint]\nselect = ["E"]\nignore = ["E741"]\n')
+        self.write(
+            "app/analysis_options.yaml",
+            "linter:\n  rules:\n    - avoid_print\n    - prefer_final_locals\n",
+        )
+        self.assertEqual(
+            self.found(),
+            [
+                ("addons/.sloproof/ruff.toml", "lint-config-loosened"),
+                ("web/.sloproof/config.toml", "config-loosened"),
+                ("web/eslint.config.js", "lint-config-loosened"),
+            ],
+        )
+
     def test_renamed_rewritten_and_moved_tests_are_kept(self):
         self.write(
             "addons/report/tests/test_totals.py",
@@ -223,6 +255,51 @@ class TamperTest(unittest.TestCase):
             self.assertRaises(ToolError),
         ):
             tamper.check(App(self.root, "platform"))
+
+
+class ConfigLoosenedTest(unittest.TestCase):
+    def test_keys_that_leave_more_unchecked(self):
+        before = {
+            "react": {"seams": {"bullmq": ["src/lib/queue/"], "axios": ["src/lib/http/"]}},
+            "laravel": {"phpstan-level": 6},
+            "handover": {"max-lines": 800, "merge": "rebase"},
+        }
+        after = {
+            "react": {
+                "seams": {"bullmq": ["src/lib/queue/", "src/jobs/"]},
+                "feature-imports": {"setup": ["users"]},
+            },
+            "laravel": {"phpstan-level": 5, "strict-types": False},
+            "deslop": {"rules": ["module-cycle", "tangle"]},
+            "vue": {"layout": {"max-lines": 3000}},
+        }
+        self.assertEqual(
+            configs.loosened_keys(before, after),
+            [
+                "deslop.rules",
+                "handover.max-lines",
+                "handover.merge",
+                "laravel.phpstan-level",
+                "laravel.strict-types",
+                "react.feature-imports.setup",
+                "react.seams.axios",
+                "react.seams.bullmq",
+                "vue.layout.max-lines",
+            ],
+        )
+
+    def test_keys_that_tighten_or_change_nothing_checked(self):
+        before = {"layout": {"max-lines": 3000}, "checks": {"skip": ["knip"]}}
+        after = {
+            "layout": {"max-lines": 1500},
+            "checks": {"skip": []},
+            "react": {"seams": {"bullmq": ["src/lib/queue/"]}},
+            "security": {"severity": ["MEDIUM", "HIGH", "CRITICAL"]},
+            "ci": {"watch": ["packages/ui/**"]},
+            "handover": {"max-lines": 600},
+            "laravel": {"phpstan-level": "max"},
+        }
+        self.assertEqual(configs.loosened_keys(before, after), [])
 
 
 class HotspotsTest(unittest.TestCase):
