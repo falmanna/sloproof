@@ -25,6 +25,7 @@ from ..toolchain import (
     python_path,
     python_tool,
 )
+from . import layout
 
 ANY_EXIT = range(256)
 PHPSTAN_LEVEL = 5
@@ -276,8 +277,21 @@ def parse_depcruise(text: str) -> list[Diagnostic]:
     return diagnostics
 
 
+def check_layers(layers: list[list[str]]) -> None:
+    """A directory inside another layer's would be in both, so `layers` is refused."""
+    dirs = [(level, d.rstrip("/")) for level, names in enumerate(layers) for d in names]
+    for level, inner in dirs:
+        for other, outer in dirs:
+            if level != other and any(layout.matches(inner, p) for p in (outer, f"{outer}/*")):
+                raise ToolError(
+                    f"`layers` puts {inner} in two layers, as it is in or under {outer}:"
+                    " give each directory one layer"
+                )
+
+
 def depcruise(app: App) -> list[Diagnostic]:
     section = {**app.section(app.stack), "tsconfig": tsconfig(app)}
+    check_layers(section.get("layers", []))
     env = {
         "SLOPROOF_APP": json.dumps(section),
         "SLOPROOF_STACK": app.stack,

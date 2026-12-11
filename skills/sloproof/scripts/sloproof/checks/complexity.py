@@ -1,8 +1,8 @@
 """`complexity`: functions too complex to read at once, held to the same limits in every stack.
 
 - Odoo: ruff's complexity rules (`C901`, `PLR0913`, `PLR0915`).
-- React, Vue, Next.js: our own pinned ESLint with only ESLint's size rules, never the app's config,
-  so every app is measured the same way, `.vue` files included.
+- React, Vue, Next.js, Node: our own pinned ESLint with only ESLint's size rules, never the app's
+  config, so every app is measured the same way, `.vue` files included.
 - Laravel: PHPMD's code-size rules.
 - Flutter: our own Dart program (`deslop/extractors/dart/bin/complexity.dart`), which measures
   as ESLint does and reports under ESLint's rule names.
@@ -72,9 +72,7 @@ def parse_eslint(text: str, root: Path) -> list[Diagnostic]:
 
 
 def _eslint(app: App) -> list[Diagnostic]:
-    targets = [r for r in layout.roots(app) if (app.dir / r).exists()]
-    if not targets:
-        return []
+    targets = layout.sources(app)
     config = node_home() / "complexity.config.mjs"
     shutil.copyfile(assets_dir() / "complexity" / "eslint.config.mjs", config)
     cmd = [*node_tool("eslint"), "--config", str(config), "--no-inline-config", "--format", "json"]
@@ -105,7 +103,7 @@ def parse_dart(text: str, limit: dict[str, int]) -> list[Diagnostic]:
 
 
 def _dart(app: App) -> list[Diagnostic]:
-    targets = [r for r in layout.roots(app) if (app.dir / r).exists() and r != "test"]
+    targets = [r for r in layout.sources(app) if r != "test"]
     if not targets:
         return []
     program = dart_program(app, EXTRACTORS / "dart", "complexity")
@@ -134,11 +132,7 @@ def parse_phpmd(text: str, root: Path) -> list[Diagnostic]:
 
 
 def _phpmd(app: App) -> list[Diagnostic]:
-    targets = [
-        r
-        for r in layout.roots(app)
-        if (app.dir / r).exists() and r not in ("tests", "resources/views")
-    ]
+    targets = [r for r in layout.sources(app) if r not in ("tests", "resources/views")]
     if not targets:
         return []
     limit = limits(app)

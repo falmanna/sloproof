@@ -1,10 +1,11 @@
 """`debt`: the debt file holds what the checks cannot see, as the last survey judged it.
 
-`sloproof-setup` surveys the tests, delivery, review, skills and docs, and writes the gaps to
-`.sloproof/debt.toml` at the repository root, with the day it ran (`surveyed`) and the commit it
-judged (`commit`); rerunning the survey re-judges what changed since that commit. Nothing
-re-finds these entries, so the check holds the file to what it can verify: its shape, and that
-each path it names is still there. A change that pays an entry removes it.
+`sloproof-setup` surveys the tests, delivery, review, skills, docs and the source no structure
+rule covers, and writes the gaps to `.sloproof/debt.toml` at the repository root, with the day it
+ran (`surveyed`) and the commit it judged (`commit`); rerunning the survey re-judges what changed
+since that commit. Nothing re-finds these entries, so the check holds the file to what it can
+verify: its shape, and that each path it names is still there. A change that pays an entry
+removes it.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from ..context import CONFIG_DIR, App
 from ..diagnostics import Diagnostic
 
 FILE = f"{CONFIG_DIR}/debt.toml"
-KINDS = {"test", "e2e", "delivery", "review", "skills", "docs"}
+KINDS = {"test", "e2e", "delivery", "review", "skills", "docs", "structure"}
 VERDICTS = {"fix", "replace", "delete"}
 
 

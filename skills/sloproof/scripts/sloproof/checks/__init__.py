@@ -71,6 +71,17 @@ STACKS = {
         "opengrep": opengrep.check,
         "deslop": deslop.check,
     },
+    "node": {
+        "layout": layout.check,
+        "typecheck": tools.typecheck,
+        "eslint": tools.eslint,
+        "depcruise": tools.depcruise,
+        "knip": tools.knip,
+        "complexity": complexity.check,
+        "duplication": duplication.check,
+        "opengrep": opengrep.check,
+        "deslop": deslop.check,
+    },
     "flutter": {
         "layout": layout.check,
         "dart-format": tools.dart_format,

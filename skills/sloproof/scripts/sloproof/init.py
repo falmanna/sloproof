@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .context import CONFIG_DIR, SKIP_DIRS, STACKS, detect
 
-SOURCE = {"react": "src", "vue": "src", "nextjs": "src", "flutter": "lib"}
+SOURCE = {"react": "src", "vue": "src", "nextjs": "src", "node": "src", "flutter": "lib"}
 """Where each stack keeps its source by default."""
 
 

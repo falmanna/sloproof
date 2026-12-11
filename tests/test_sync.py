@@ -51,6 +51,20 @@ class SyncTest(unittest.TestCase):
         self.assertIn("sloproof:begin vue-rules", agents)
         self.assertEqual(self.found(), [])
 
+    def test_a_node_app_gets_its_toolchain_and_its_rules(self):
+        (self.root / "apps/server/.sloproof").mkdir(parents=True)
+        (self.root / "apps/server/.sloproof/config.toml").write_text(
+            'stack = "node"\n', encoding="utf-8"
+        )
+        sync.write(self.root)
+        workflow = (self.root / ".github/workflows/sloproof-app-apps-server.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("setup-node", workflow)
+        agents = (self.root / "apps/server/AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("sloproof:begin node-rules", agents)
+        self.assertEqual(self.found(), [])
+
     def test_writes_one_workflow_per_app_and_one_for_the_platform(self):
         (self.root / "apps/backend/composer.json").write_text(
             '{"require": {"ext-gd": "*"}}', encoding="utf-8"

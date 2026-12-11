@@ -152,6 +152,7 @@ EXTRACTORS = {
     "react": _typescript,
     "vue": _typescript,
     "nextjs": _typescript,
+    "node": _typescript,
     "laravel": _laravel,
     "flutter": _flutter,
     "odoo": _odoo,

@@ -1,13 +1,13 @@
-# Rules every web stack (react, vue, nextjs) runs. Each enforces a line of the written standard;
-# its test cases are in tests/opengrep/.
+# Rules every TypeScript stack (react, vue, nextjs, node) runs. Each enforces a line of the
+# written standard; its test cases are in tests/opengrep/.
 rules:
   - id: explicit-any
     message: "`any` turns type checking off: name the type, or infer it from the library or the API layer."
     severity: ERROR
     languages: [regex]
     paths:
-      include: ["*.ts", "*.tsx", "*.vue"]
-      exclude: ["*.d.ts"]
+      include: ["*.ts", "*.tsx", "*.mts", "*.cts", "*.vue"]
+      exclude: ["*.d.ts", "*.d.mts", "*.d.cts"]
     pattern-regex: '(?::\s*|(?<![\w$.])as\s+|<)any(?![\w$])'
 
   - id: ts-ignore
@@ -15,7 +15,7 @@ rules:
     severity: ERROR
     languages: [regex]
     paths:
-      include: ["*.ts", "*.tsx", "*.vue"]
+      include: ["*.ts", "*.tsx", "*.mts", "*.cts", "*.vue"]
     pattern-regex: '@ts-(?:ignore|expect-error|nocheck)\b'
 
   - id: unsafe-html

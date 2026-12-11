@@ -208,7 +208,7 @@ def _toolchain(stack: str, app: str, config: dict, root: Path | None) -> str:
       - run: composer install --no-interaction --no-progress --prefer-dist --no-scripts
         working-directory: {app}
 """
-    if stack in ("react", "vue", "nextjs"):
+    if stack in ("react", "vue", "nextjs", "node"):
         return _node(app, section, root)
     if stack == "flutter":
         version = section.get("flutter-version")

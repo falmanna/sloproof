@@ -1,17 +1,18 @@
 """`opengrep`: the written rules no linter checks, as Opengrep patterns.
 
 Each stack runs the skill's rule files for it (`assets/opengrep/`), and an app adds its own in
-`.sloproof/opengrep.yml` or leaves one out with `[opengrep] skip-rules`. A rule file's
-`{source}` and `{env-modules}` are filled in from the app's config, so no rule assumes where an
-app keeps its code. A rule's id is the finding's rule, so it maps to its line in the written
-standard and to its row in the fixing guide.
+`.sloproof/opengrep.yml` or leaves one out with `[opengrep] skip-rules`. A stack scans only its
+source roots (`[layout] roots`), so an app holding two stacks has each file read by its own
+stack's rules, once. A rule file's `{source}` and `{env-modules}` are filled in from the app's
+config, so no rule assumes where an app keeps its code. A rule's id is the finding's rule, so it
+maps to its line in the written standard and to its row in the fixing guide.
 """
 
 from __future__ import annotations
 
 import json
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from ..context import CONFIG_DIR, SKIP_DIRS, App, assets_dir, run
 from ..diagnostics import Diagnostic, ToolError, relative
@@ -23,6 +24,7 @@ RULE_FILES = {
     "react": ["web", "react"],
     "vue": ["web"],
     "nextjs": ["web", "nextjs"],
+    "node": ["web"],
 }
 
 
@@ -64,11 +66,16 @@ def check(app: App) -> list[Diagnostic]:
     own = app.dir / CONFIG_DIR / "opengrep.yml"
     if not names and not own.exists():
         return []
+    roots = [PurePosixPath(root).as_posix() for root in layout.sources(app)]
     cmd = [*binary_tool("opengrep"), "scan", "--json", "--quiet", "--no-rewrite-rule-ids"]
     for rule in app.section("opengrep").get("skip-rules", []):
         cmd += ["--exclude-rule", rule]
     for pattern in [*sorted(SKIP_DIRS), *layout.excluded(app)]:
         cmd += ["--exclude", pattern]
+    # The scan starts at the app, where the rules' anchored paths (`/config/**`) are rooted.
+    if "." not in roots:
+        for root in roots:
+            cmd += ["--include", f"/{root}/**"]
     with tempfile.TemporaryDirectory() as tmp:
         for name in names:
             text = (assets_dir() / "opengrep" / f"{name}.yml").read_text(encoding="utf-8")

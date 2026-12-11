@@ -77,8 +77,8 @@ def stacks_dir() -> Path:
     return assets_dir() / "stacks"
 
 
-STACKS = ("odoo", "laravel", "nextjs", "react", "vue", "flutter")
-"""The app stacks, in the order detection tries them (Next.js before React)."""
+STACKS = ("odoo", "laravel", "nextjs", "react", "vue", "flutter", "node")
+"""The app stacks, in the order detection tries them (Next.js before React, Node last)."""
 
 
 def read_config(directory: Path) -> dict[str, Any]:
@@ -108,6 +108,9 @@ def detect(directory: Path) -> list[str]:
         found.append("react")
     if pubspec.is_file() and "flutter:" in pubspec.read_text(encoding="utf-8", errors="replace"):
         found.append("flutter")
+    if not found and (directory / "package.json").is_file():
+        # A package.json beside another stack's files only builds its assets.
+        found.append("node")
     return found
 
 

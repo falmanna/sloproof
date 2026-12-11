@@ -346,6 +346,30 @@ class OpengrepRulesTest(unittest.TestCase):
         self.assertIn(("src/components/index.ts", "barrel-file"), react)
         self.assertNotIn(("src/features/jobs/server/index.ts", "barrel-file"), react)
 
+    def test_each_stack_scans_only_its_own_source(self):
+        files = {
+            ".sloproof/config.toml": (
+                'stack = ["vue", "node", "laravel"]\n'
+                '[node]\nsrc = "server"\n[node.layout]\nroots = ["server"]\n'
+            ),
+            "src/a.ts": "export const a = (x: any) => x;\n",
+            "server/b.ts": "export const b = (x: any) => x;\n",
+            "scripts/c.ts": "export const c = (x: any) => x;\n",
+            "app/Report.php": "<?php\n$key = env('KEY');\n",
+            "database/seeders/Seed.php": "<?php\n$key = env('KEY');\n",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            for path, text in files.items():
+                (Path(tmp) / path).parent.mkdir(parents=True, exist_ok=True)
+                (Path(tmp) / path).write_text(text, encoding="utf-8")
+            found = {
+                stack: sorted((d.path, d.rule) for d in opengrep.check(App(Path(tmp), stack)))
+                for stack in ("vue", "node", "laravel")
+            }
+        self.assertEqual(found["vue"], [("src/a.ts", "explicit-any")])
+        self.assertEqual(found["node"], [("server/b.ts", "explicit-any")])
+        self.assertEqual(found["laravel"], [("app/Report.php", "env-outside-config")])
+
 
 if __name__ == "__main__":
     unittest.main()
