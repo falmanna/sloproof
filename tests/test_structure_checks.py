@@ -6,8 +6,18 @@ import textwrap
 import unittest
 from pathlib import Path
 
-from sloproof.checks import docs, flutter_layers, laravel_layers, layout, odoo_addons
+from sloproof.checks import (
+    complexity,
+    docs,
+    duplication,
+    flutter_layers,
+    laravel_layers,
+    layout,
+    odoo_addons,
+    opengrep,
+)
 from sloproof.context import App
+from sloproof.diagnostics import ToolError
 
 
 def write(root: Path, files: dict[str, str]) -> None:
@@ -52,6 +62,12 @@ class LayoutTest(Case):
         self.assertEqual(
             self.rules(layout.check(App(self.root, "react"))), [("src/a.ts", "long-file")]
         )
+
+    def test_a_check_with_no_source_to_read_fails(self):
+        write(self.root, {"server/a.ts": "x\n", ".sloproof/config.toml": 'stack = "node"\n'})
+        for check in (layout.check, complexity.check, duplication.check, opengrep.check):
+            with self.subTest(check.__module__), self.assertRaisesRegex(ToolError, "none of src"):
+                check(App(self.root, "node"))
 
 
 class OdooAddonsTest(Case):

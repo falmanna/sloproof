@@ -72,9 +72,7 @@ def parse_eslint(text: str, root: Path) -> list[Diagnostic]:
 
 
 def _eslint(app: App) -> list[Diagnostic]:
-    targets = [r for r in layout.roots(app) if (app.dir / r).exists()]
-    if not targets:
-        return []
+    targets = layout.sources(app)
     config = node_home() / "complexity.config.mjs"
     shutil.copyfile(assets_dir() / "complexity" / "eslint.config.mjs", config)
     cmd = [*node_tool("eslint"), "--config", str(config), "--no-inline-config", "--format", "json"]
@@ -105,7 +103,7 @@ def parse_dart(text: str, limit: dict[str, int]) -> list[Diagnostic]:
 
 
 def _dart(app: App) -> list[Diagnostic]:
-    targets = [r for r in layout.roots(app) if (app.dir / r).exists() and r != "test"]
+    targets = [r for r in layout.sources(app) if r != "test"]
     if not targets:
         return []
     program = dart_program(app, EXTRACTORS / "dart", "complexity")
@@ -134,11 +132,7 @@ def parse_phpmd(text: str, root: Path) -> list[Diagnostic]:
 
 
 def _phpmd(app: App) -> list[Diagnostic]:
-    targets = [
-        r
-        for r in layout.roots(app)
-        if (app.dir / r).exists() and r not in ("tests", "resources/views")
-    ]
+    targets = [r for r in layout.sources(app) if r not in ("tests", "resources/views")]
     if not targets:
         return []
     limit = limits(app)

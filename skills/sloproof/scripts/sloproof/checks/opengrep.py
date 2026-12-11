@@ -66,19 +66,13 @@ def check(app: App) -> list[Diagnostic]:
     own = app.dir / CONFIG_DIR / "opengrep.yml"
     if not names and not own.exists():
         return []
-    targets = [root for root in layout.roots(app) if (app.dir / root).exists()]
-    if not targets:
-        raise ToolError(
-            f"no {app.stack} source to scan: none of {', '.join(layout.roots(app))} exists;"
-            f" set `[{app.stack}.layout] roots`"
-        )
+    roots = [PurePosixPath(root).as_posix() for root in layout.sources(app)]
     cmd = [*binary_tool("opengrep"), "scan", "--json", "--quiet", "--no-rewrite-rule-ids"]
     for rule in app.section("opengrep").get("skip-rules", []):
         cmd += ["--exclude-rule", rule]
     for pattern in [*sorted(SKIP_DIRS), *layout.excluded(app)]:
         cmd += ["--exclude", pattern]
     # The scan starts at the app, where the rules' anchored paths (`/config/**`) are rooted.
-    roots = [PurePosixPath(root).as_posix() for root in targets]
     if "." not in roots:
         for root in roots:
             cmd += ["--include", f"/{root}/**"]

@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 
 from ..context import SKIP_DIRS, App
-from ..diagnostics import Diagnostic
+from ..diagnostics import Diagnostic, ToolError
 
 MAX_LINES = 2_000
 """An upper limit with no published basis: twice pylint's default of 1,000 lines a module."""
@@ -65,6 +65,17 @@ def roots(app: App) -> list[str]:
     return app.section("layout").get("roots", defaults["roots"])
 
 
+def sources(app: App) -> list[str]:
+    """The roots that exist. With none, a check would read nothing and pass, so it fails."""
+    found = [root for root in roots(app) if (app.dir / root).exists()]
+    if not found:
+        raise ToolError(
+            f"no {app.stack} source: none of {', '.join(roots(app))} exists;"
+            f" set `[{app.stack}.layout] roots`"
+        )
+    return found
+
+
 def excluded(app: App) -> list[str]:
     """Generated and migration files no check reads as source: the stack's, plus the app's
     `[layout] exclude`."""
@@ -86,7 +97,7 @@ def check(app: App) -> list[Diagnostic]:
     max_entries = own.get("max-entries", MAX_ENTRIES)
 
     files: list[str] = []
-    for root in roots(app):
+    for root in sources(app):
         files.extend(_sources(app.dir, app.dir / root, extensions, exclude))
 
     diagnostics = []

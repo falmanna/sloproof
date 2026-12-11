@@ -134,6 +134,7 @@ class RootAppTest(unittest.TestCase):
         subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
         (self.root / ".sloproof").mkdir()
         (self.root / ".sloproof" / "config.toml").write_text('stack = "react"\n', encoding="utf-8")
+        (self.root / "src").mkdir()
 
     def tearDown(self):
         self._tmp.cleanup()
@@ -199,6 +200,7 @@ class AnyLayoutTest(unittest.TestCase):
         (self.app / ".sloproof" / "config.toml").write_text(
             'stack = ["react", "vue"]\n[vue.layout]\nroots = ["web"]\n', encoding="utf-8"
         )
+        (self.app / "web").mkdir()
         code, out = self.run_cli(
             "check", str(self.app), "--only", "react.layout,vue.layout", "--update"
         )

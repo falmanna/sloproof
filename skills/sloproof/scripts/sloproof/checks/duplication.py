@@ -49,9 +49,7 @@ def parse(data: dict, root: Path) -> list[Diagnostic]:
 
 def check(app: App) -> list[Diagnostic]:
     section = app.section("duplication")
-    targets = [r for r in layout.roots(app) if (app.dir / r).exists()]
-    if not targets:
-        return []
+    targets = layout.sources(app)
     ignored = [f"**/{d}/**" for d in sorted(SKIP_DIRS)] + layout.excluded(app) + TESTS
     with tempfile.TemporaryDirectory() as out:
         cmd = [
