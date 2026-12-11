@@ -8,26 +8,28 @@ hand someone must cost them less to take in than it cost you to make.
 
 - **Writes the rules into `AGENTS.md`.** The engineering standards
   ([`rules.md`](skills/sloproof/assets/stacks/rules.md)) go in the root, each app's stack rules
-  ([`stacks/`](skills/sloproof/assets/stacks/)) beside it, and `sync` keeps them current. Each
-  rule names the check that enforces it.
+  ([`stacks/`](skills/sloproof/assets/stacks/)) beside it, and `sync` keeps them current. A rule
+  that a check enforces names it; the final pass and the review hold the rest.
 - **Checks the code the same way on a laptop and in CI.** One command runs the linters and our
   own checks; CI runs that same command. A missing tool fails the run instead of passing it.
 - **Ratchets the debt.** Today's findings go into a baseline in the app. Only new ones fail,
-  and the baseline shrinks as they are fixed. Findings are fixed, never silenced with an ignore
-  comment or a rule turned off.
+  and the baseline shrinks as they are fixed. A comment that silences a finding is a finding
+  itself, so findings get fixed.
 - **Reviews the work.** Slash commands give a finished change a final pass and review pull
   requests against the rules.
 
-| Area | What fails | Checks |
+| Area | What it catches | Checks |
 |---|---|---|
 | Structure | import cycles, modules that know each other in a circle, a class's fields used outside it, shallow modules, a layer importing one above it, a feature reaching into another, a library used outside its wrapper | `deslop`, `depcruise`, `laravel-layers`, `flutter-layers`, `odoo-addons` |
 | Size | long files, crowded directories, functions with too many branches, parameters or statements, duplicated code | `layout`, `complexity`, `duplication` |
-| Code | type errors, lint, formatting, unused code, `any` and ignore comments | each stack's linters, `knip`, `opengrep` |
+| Code | type errors, lint, formatting, unused code, comments that silence a finding, `any` (TypeScript) | each stack's linters, `knip`, `opengrep` |
 | Security | committed secrets, packages with a high or critical advisory that a newer version fixes, containers running as root, unsafe workflows | `secrets`, `vulnerabilities`, `misconfig`, `zizmor`, `actionlint`, `shellcheck` |
 | Tests | tests deleted, skipped or without assertions; CI steps made unable to fail | `tamper` |
-| Handover | comments narrating the edit, placeholders, commented-out code; commit and pull request messages; docs that repeat, drift or grow | `comments`, `handover`, `sync`, `docs`, `doc-growth` |
+| Handover | comments narrating the edit, placeholders, commented-out code; commit and pull request messages; docs outside their homes, repeated, stale or linking to nothing; how much a doc grew, shown to the reviewer and never failing | `comments`, `handover`, `sync`, `docs`, `doc-growth` |
 
-The structure rules are [drawn below](#why-the-structure-is-slop); what each check finds is in
+Layers on the TypeScript stacks, and wrappers on every stack but Odoo, are checked once the app
+names them in its config; setup maps them from the code. The structure rules are
+[drawn below](#why-the-structure-is-slop); what each check finds is in
 [`checks.md`](skills/sloproof/references/checks.md).
 
 ## Stacks
@@ -38,12 +40,12 @@ hold several apps of different stacks.
 | Stack | Linters | Own checks |
 |---|---|---|
 | Odoo (Python) | ruff | `odoo-addons` |
-| Laravel (PHP) | Pint, PHPStan with Larastan, PHPMD, Opengrep | `laravel-layers` |
-| React, Vue, Next.js, Node (TypeScript) | `tsc` or `vue-tsc`, ESLint, dependency-cruiser, knip, Opengrep | |
+| Laravel (PHP) | Pint, PHPStan with Larastan, PHPMD | `laravel-layers` |
+| React, Vue, Next.js, Node (TypeScript) | `tsc` or `vue-tsc`, ESLint, dependency-cruiser, knip | |
 | Flutter (Dart) | `dart format`, `dart analyze` | `flutter-layers` |
 
-Every stack also runs `deslop`, `layout`, `complexity` and `duplication`, and every repository runs
-the security, test, handover and docs checks.
+Every stack also runs `deslop`, `layout`, `complexity`, `duplication` and `opengrep`, and every
+repository runs the security, test, handover and docs checks.
 
 ## Install
 
@@ -113,7 +115,7 @@ both need to the shared layer, so imports point down.
 ### seam
 
 A library, SDK or facade is used across the app instead of through the one module that wraps it,
-so changing it means changing every caller. Import it only in its wrapper, named in the app's
-`[<stack>.seams]`.
+so changing it means changing every caller. Import it only in its wrapper. The check covers the
+wrappers the app names in `[<stack>.seams]`, on every stack but Odoo.
 
 ![seam: before, checkout.ts, refunds.ts and webhooks.ts each import stripe; after, only lib/payments.ts imports stripe and the three call it](docs/seam.svg)
