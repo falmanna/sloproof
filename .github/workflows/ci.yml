@@ -81,6 +81,7 @@ jobs:
           key: sloproof-tests-${{ runner.os }}-${{ hashFiles('skills/sloproof/assets/tools.toml', 'skills/sloproof/scripts/sloproof/deslop/extractors/**') }}
       - run: $PY -m unittest discover -s tests -v
       # The tool's own Python, held to the limits it sets every stack: ruff's complexity rules in
-      # the lint job, and here the language-neutral checks the Odoo stack runs on Python.
-      - run: $PY skills/sloproof/scripts/run check skills/sloproof/scripts --stack odoo --only layout,duplication
+      # the lint job, and here the Odoo stack's checks that read any Python: layout, duplication and
+      # ignore comments.
+      - run: $PY skills/sloproof/scripts/run check skills/sloproof/scripts --stack odoo --only layout,duplication,opengrep
       - run: $PY skills/sloproof/scripts/run check . --stack platform

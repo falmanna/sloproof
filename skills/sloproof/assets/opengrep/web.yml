@@ -18,6 +18,14 @@ rules:
       include: ["*.ts", "*.tsx", "*.mts", "*.cts", "*.vue"]
     pattern-regex: '@ts-(?:ignore|expect-error|nocheck)\b'
 
+  - id: ignore-comment
+    message: "An `eslint-disable` or `/* eslint */` comment, or a `jscpd:ignore` block, silences a finding instead of fixing it."
+    severity: ERROR
+    languages: [regex]
+    paths:
+      include: ["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mjs", "*.cjs", "*.vue"]
+    pattern-regex: '(?://|/\*|<!--)\s*(?:eslint-disable|jscpd:ignore-start)|/\*\s*eslint\s+["\w@/-]+\s*:'
+
   - id: unsafe-html
     message: "Raw HTML is rendered: render text, or sanitise the HTML where it enters the app."
     severity: ERROR

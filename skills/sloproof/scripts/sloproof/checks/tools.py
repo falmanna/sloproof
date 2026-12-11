@@ -359,9 +359,15 @@ def parse_knip(text: str) -> list[Diagnostic]:
 
 
 KNIP_CONFIGS = (
-    "knip.json", "knip.jsonc", ".knip.json", ".knip.jsonc",
-    "knip.js", "knip.ts", "knip.config.js", "knip.config.ts",
-)  # fmt: skip
+    "knip.json",
+    "knip.jsonc",
+    ".knip.json",
+    ".knip.jsonc",
+    "knip.js",
+    "knip.ts",
+    "knip.config.js",
+    "knip.config.ts",
+)
 SCRIPTS = "{js,mjs,cjs,jsx,ts,tsx,mts,cts}"
 VUE_ENTRIES = [
     f"{{index,cli,main}}.{SCRIPTS}",

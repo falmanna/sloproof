@@ -1,4 +1,6 @@
 <template>
+  <!-- ruleid: ignore-comment -->
+  <!-- eslint-disable-next-line vue/no-v-html -->
   <!-- ruleid: unsafe-html-vue -->
   <div v-html="body" />
   <!-- ok: unsafe-html-vue -->

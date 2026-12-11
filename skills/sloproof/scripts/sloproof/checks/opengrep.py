@@ -5,7 +5,9 @@ Each stack runs the skill's rule files for it (`assets/opengrep/`), and an app a
 source roots (`[layout] roots`), so an app holding two stacks has each file read by its own
 stack's rules, once. A rule file's `{source}` and `{env-modules}` are filled in from the app's
 config, so no rule assumes where an app keeps its code. A rule's id is the finding's rule, so it
-maps to its line in the written standard and to its row in the fixing guide.
+maps to its line in the written standard and to its row in the fixing guide. A `nosemgrep`
+comment silences nothing (`--disable-nosem`), and a `.semgrepignore` leaves nothing out: an app
+leaves code out with `[layout] exclude`.
 """
 
 from __future__ import annotations
@@ -20,11 +22,13 @@ from ..toolchain import binary_tool
 from . import layout
 
 RULE_FILES = {
+    "odoo": ["odoo"],
     "laravel": ["laravel"],
     "react": ["web", "react"],
     "vue": ["web"],
     "nextjs": ["web", "nextjs"],
     "node": ["web"],
+    "flutter": ["flutter"],
 }
 
 
@@ -67,7 +71,16 @@ def check(app: App) -> list[Diagnostic]:
     if not names and not own.exists():
         return []
     roots = [PurePosixPath(root).as_posix() for root in layout.sources(app)]
-    cmd = [*binary_tool("opengrep"), "scan", "--json", "--quiet", "--no-rewrite-rule-ids"]
+    cmd = [
+        *binary_tool("opengrep"),
+        "scan",
+        "--json",
+        "--quiet",
+        "--no-rewrite-rule-ids",
+        "--disable-nosem",
+        # Opengrep's own default ignore list leaves out `test/` and `tests/`, which stacks read.
+        "--x-ignore-semgrepignore-files",
+    ]
     for rule in app.section("opengrep").get("skip-rules", []):
         cmd += ["--exclude-rule", rule]
     for pattern in [*sorted(SKIP_DIRS), *layout.excluded(app)]:

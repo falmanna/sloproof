@@ -22,6 +22,7 @@ repository that installs them; nothing else is.
 | `skills/sloproof/assets/pull_request_template.md` | the template setup copies into a repository that has none |
 | `skills/sloproof/assets/stacks/` | each stack's linter configs and `rules.md` (its section of every app's `AGENTS.md`); `rules.md` at the top is the root `AGENTS.md` section |
 | `action.yml` | the action for repositories that do not carry the skill |
+| `docs/` | the README's diagrams, as SVG |
 | `pyproject.toml` | packages the CLI for `uvx` |
 | `tests/` | `python3 -m unittest discover -s tests` with `PYTHONPATH=skills/sloproof/scripts` |
 
@@ -213,7 +214,7 @@ what you hand someone must cost them less to take in than it cost you to make.
   a laptop (`skills/sloproof/SKILL.md`); what no check sees, the final pass and the review hold.
 - **Ratchet debt:** today's findings are a baseline that only shrinks, lowered by the next local
   run once they are fixed. Fix findings, never silence them (`skills/sloproof/references/fixing.md`): no
-  ignore comments, no rule turned off, no code moved out of a check's sight.
+  ignore comments (`opengrep`), no rule turned off (`tamper`), no code moved out of a check's sight.
 
 ### Tests
 

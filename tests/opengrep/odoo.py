@@ -1,0 +1,22 @@
+# ruleid: ignore-comment
+import os  # noqa: F401
+
+# ruleid: ignore-comment
+# flake8: noqa
+
+# ok: ignore-comment
+# the totals round half up, as the invoices do
+TOTALS = {"draft": 0, "posted": 1}
+
+# ruleid: ignore-comment
+# fmt: off
+MATRIX = [
+    1, 0,
+    0, 1,
+]
+# fmt: on
+
+# ruleid: ignore-comment
+# jscpd:ignore-start
+COPIED = [1, 2, 3]
+# jscpd:ignore-end

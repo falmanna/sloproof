@@ -147,7 +147,7 @@ Keys that turn a check or a rule off, leave code out of one or loosen it (`[chec
 `[rules] leave-out`, `[ci] workflows`, `[deslop] rules`, `[opengrep] skip-rules`, every `exclude`, `[docs] keep`, `not-orphans`,
 `feature-imports`, `seams`, a raised limit or a lowered `description-words`, `[security]
 severity`, `[handover] types` and `merge`, a tool config in `.sloproof/`) are the user's call (the shared rules, *Working*), in the file or with `--set`
-alike. `shared` and `feature-entries` replace the stack's list; `not-orphans` and `[tamper]
+alike; `tamper` reports a change that loosens them in the file (`config-loosened`). `shared` and `feature-entries` replace the stack's list; `not-orphans` and `[tamper]
 tests` add to it.
 
 Environment variables: `SLOPROOF_CACHE` moves the tool cache (default

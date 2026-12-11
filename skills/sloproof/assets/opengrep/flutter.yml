@@ -1,0 +1,9 @@
+# The Flutter stack's rules.
+rules:
+  - id: ignore-comment
+    message: "An `// ignore:` or `// ignore_for_file:` comment, `// dart format off`, or a `jscpd:ignore` block silences a finding instead of fixing it."
+    severity: ERROR
+    languages: [regex]
+    paths:
+      include: ["*.dart"]
+    pattern-regex: '//\s*(?:ignore(?:_for_file)?\s*:|dart\s+format\s+off\b)|jscpd:ignore-start'
