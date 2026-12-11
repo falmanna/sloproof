@@ -25,14 +25,43 @@ from .model import Item, Model, Node, Reference, SourceFile, Wrapper
 
 RELATION_FIELDS = {"Many2one", "One2many", "Many2many"}
 ORM_FIELDS = RELATION_FIELDS | {
-    "Char", "Text", "Html", "Integer", "Float", "Monetary", "Boolean", "Date", "Datetime",
-    "Selection", "Binary", "Image", "Reference", "Many2oneReference", "Json", "Properties",
-    "PropertiesDefinition", "Id",
-}  # fmt: skip
+    "Char",
+    "Text",
+    "Html",
+    "Integer",
+    "Float",
+    "Monetary",
+    "Boolean",
+    "Date",
+    "Datetime",
+    "Selection",
+    "Binary",
+    "Image",
+    "Reference",
+    "Many2oneReference",
+    "Json",
+    "Properties",
+    "PropertiesDefinition",
+    "Id",
+}
 RECORDSET_METHODS = {
-    "search", "browse", "create", "filtered", "filtered_domain", "sorted", "sudo", "with_context",
-    "with_user", "with_company", "with_env", "exists", "copy", "new", "search_fetch", "ensure_one",
-}  # fmt: skip
+    "search",
+    "browse",
+    "create",
+    "filtered",
+    "filtered_domain",
+    "sorted",
+    "sudo",
+    "with_context",
+    "with_user",
+    "with_company",
+    "with_env",
+    "exists",
+    "copy",
+    "new",
+    "search_fetch",
+    "ensure_one",
+}
 ENV_MODELS = {"user": "res.users", "company": "res.company", "companies": "res.company"}
 LEFT_OUT = {"tests", "migrations", "upgrades"}
 PLAIN = {"int", "float", "str", "bool", "bytes", "None"}

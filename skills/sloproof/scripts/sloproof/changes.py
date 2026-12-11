@@ -62,9 +62,18 @@ def modified(app: App, base: str) -> list[tuple[str, str | None]]:
     """(path on the base, path now or None when deleted) for every modified, renamed or deleted
     file, uncommitted changes included; submodules left out."""
     result = _git(
-        app, "diff", "--name-status", "-z", "-M", "--diff-filter=MRD", "--ignore-submodules",
-        *DIFF, base, "--", ".",
-    )  # fmt: skip
+        app,
+        "diff",
+        "--name-status",
+        "-z",
+        "-M",
+        "--diff-filter=MRD",
+        "--ignore-submodules",
+        *DIFF,
+        base,
+        "--",
+        ".",
+    )
     if result.returncode:
         raise ToolError(f"`git diff` failed: {result.stderr.strip()[:500]}")
     tokens, changed = split_paths(result.stdout), []
@@ -81,9 +90,18 @@ def modified(app: App, base: str) -> list[tuple[str, str | None]]:
 def added(app: App, base: str) -> list[str]:
     """Every file the change adds, committed or untracked, relative to the app."""
     result = _git(
-        app, "diff", "--name-only", "-z", "-M", "--diff-filter=A", "--ignore-submodules",
-        *DIFF, base, "--", ".",
-    )  # fmt: skip
+        app,
+        "diff",
+        "--name-only",
+        "-z",
+        "-M",
+        "--diff-filter=A",
+        "--ignore-submodules",
+        *DIFF,
+        base,
+        "--",
+        ".",
+    )
     if result.returncode:
         raise ToolError(f"`git diff` failed: {result.stderr.strip()[:500]}")
     return [*split_paths(result.stdout), *untracked(app)]
