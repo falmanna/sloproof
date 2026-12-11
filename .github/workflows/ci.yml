@@ -67,6 +67,10 @@ jobs:
           php-version: "8.3"
           tools: composer
           coverage: none
+      # flutter-action unpacks Flutter with unzip, which the Windows image no longer ships
+      # (subosito/flutter-action#408); remove this once a release falls back without it.
+      - if: runner.os == 'Windows'
+        run: choco install unzip --yes --no-progress
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
