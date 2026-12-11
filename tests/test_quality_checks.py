@@ -372,13 +372,13 @@ class OpengrepRulesTest(unittest.TestCase):
 
     def test_every_stack_finds_ignore_comments_and_nosemgrep_hides_nothing(self):
         cases = {
-            "odoo": ("addons/sale_x/models/a.py", "import os  # noqa: F401\n"),
-            "laravel": ("app/A.php", "<?php\n// @phpstan-ignore-next-line\n$a = 1;\n"),
+            "odoo": ("addons/sale_x/tests/test_a.py", "import os  # noqa: F401\n"),
+            "laravel": ("tests/ATest.php", "<?php\n// @phpstan-ignore-next-line\n$a = 1;\n"),
             "react": ("src/a.ts", "// eslint-disable-next-line\nexport const a = 1;\n"),
             "vue": ("src/a.vue", "<template>\n  <!-- eslint-disable -->\n</template>\n"),
             "nextjs": ("src/a.ts", "/* eslint-disable */\nexport const a = 1;\n"),
             "node": ("src/a.ts", "// jscpd:ignore-start\nexport const a = 1;\n"),
-            "flutter": ("lib/a.dart", "// ignore: avoid_print\nvoid main() {}\n"),
+            "flutter": ("test/a_test.dart", "// ignore: avoid_print\nvoid main() {}\n"),
         }
         for stack, (path, text) in cases.items():
             with self.subTest(stack), tempfile.TemporaryDirectory() as tmp:

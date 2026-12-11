@@ -1,6 +1,9 @@
 # ruleid: ignore-comment
 import os  # noqa: F401
 
+# ruleid: ignore-comment
+# flake8: noqa
+
 # ok: ignore-comment
 # the totals round half up, as the invoices do
 TOTALS = {"draft": 0, "posted": 1}

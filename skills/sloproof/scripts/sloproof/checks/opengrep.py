@@ -6,7 +6,8 @@ source roots (`[layout] roots`), so an app holding two stacks has each file read
 stack's rules, once. A rule file's `{source}` and `{env-modules}` are filled in from the app's
 config, so no rule assumes where an app keeps its code. A rule's id is the finding's rule, so it
 maps to its line in the written standard and to its row in the fixing guide. A `nosemgrep`
-comment silences nothing: the scan runs with `--disable-nosem`.
+comment silences nothing (`--disable-nosem`), and a `.semgrepignore` leaves nothing out: an app
+leaves code out with `[layout] exclude`.
 """
 
 from __future__ import annotations
@@ -77,6 +78,8 @@ def check(app: App) -> list[Diagnostic]:
         "--quiet",
         "--no-rewrite-rule-ids",
         "--disable-nosem",
+        # Opengrep's own default ignore list leaves out `test/` and `tests/`, which stacks read.
+        "--x-ignore-semgrepignore-files",
     ]
     for rule in app.section("opengrep").get("skip-rules", []):
         cmd += ["--exclude-rule", rule]
