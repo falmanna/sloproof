@@ -15,6 +15,7 @@ from sloproof.checks import (
     layout,
     odoo_addons,
     opengrep,
+    tools,
 )
 from sloproof.context import App
 from sloproof.diagnostics import ToolError
@@ -68,6 +69,18 @@ class LayoutTest(Case):
         for check in (layout.check, complexity.check, duplication.check, opengrep.check):
             with self.subTest(check.__module__), self.assertRaisesRegex(ToolError, "none of src"):
                 check(App(self.root, "node"))
+
+
+class DepcruiseLayersTest(unittest.TestCase):
+    def test_a_directory_in_two_layers_is_refused(self):
+        tools.check_layers([["src/routes", "src/jobs"], ["src/services/"], ["src/db"]])
+        for layers in (
+            [["src/app"], ["src/app/db"]],
+            [["src/features/*/ui"], ["src/features"]],
+            [["src/db"], ["src/db/"]],
+        ):
+            with self.subTest(layers), self.assertRaisesRegex(ToolError, "two layers"):
+                tools.check_layers(layers)
 
 
 class OdooAddonsTest(Case):
