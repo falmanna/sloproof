@@ -13,8 +13,8 @@ hand someone must cost them less to take in than it cost you to make.
 - **Checks the code the same way on a laptop and in CI.** One command runs the linters and our
   own checks; CI runs that same command. A missing tool fails the run instead of passing it.
 - **Ratchets the debt.** Today's findings go into a baseline in the app. Only new ones fail,
-  and the baseline shrinks as they are fixed. A comment that silences a finding is a finding
-  itself, so findings get fixed.
+  and the baseline shrinks as they are fixed. A comment that silences a finding, or a config
+  change that turns a rule off, is a finding itself, so findings get fixed.
 - **Reviews the work.** Slash commands give a finished change a final pass and review pull
   requests against the rules.
 
@@ -24,7 +24,7 @@ hand someone must cost them less to take in than it cost you to make.
 | Size | long files, crowded directories, functions with too many branches, parameters or statements, duplicated code | `layout`, `complexity`, `duplication` |
 | Code | type errors, lint, formatting, unused code, comments that silence a finding, `any` (TypeScript) | each stack's linters, `knip`, `opengrep` |
 | Security | committed secrets, packages with a high or critical advisory that a newer version fixes, containers running as root, unsafe workflows | `secrets`, `vulnerabilities`, `misconfig`, `zizmor`, `actionlint`, `shellcheck` |
-| Tests | tests deleted, skipped or without assertions; CI steps made unable to fail | `tamper` |
+| Tampering | tests deleted, skipped or without assertions; CI steps made unable to fail; linter or sloproof configs that turn a rule off, leave code out or raise a limit | `tamper` |
 | Handover | comments narrating the edit, placeholders, commented-out code; commit and pull request messages; docs outside their homes, repeated, stale or linking to nothing; how much a doc grew, shown to the reviewer and never failing | `comments`, `handover`, `sync`, `docs`, `doc-growth` |
 
 Layers on the TypeScript stacks, and wrappers on every stack but Odoo, are checked once the app
@@ -45,7 +45,7 @@ hold several apps of different stacks.
 | Flutter (Dart) | `dart format`, `dart analyze` | `flutter-layers` |
 
 Every stack also runs `deslop`, `layout`, `complexity`, `duplication` and `opengrep`, and every
-repository runs the security, test, handover and docs checks.
+repository runs the security, tampering, handover and docs checks.
 
 ## Install
 
