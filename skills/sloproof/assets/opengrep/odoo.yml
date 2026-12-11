@@ -1,0 +1,9 @@
+# The Odoo stack's rules.
+rules:
+  - id: ignore-comment
+    message: "A `# noqa` or `# fmt: off` comment, or a `jscpd:ignore` block, silences a finding instead of fixing it."
+    severity: ERROR
+    languages: [regex]
+    paths:
+      include: ["*.py"]
+    pattern-regex: '#\s*(?:ruff\s*:\s*)?(?i:noqa)\b|#\s*fmt\s*:\s*(?:off|skip)\b|jscpd:ignore-start'

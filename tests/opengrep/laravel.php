@@ -25,4 +25,15 @@ class ReportService
         Http::get('https://example.test');
         return $rows;
     }
+
+    // ruleid: ignore-comment
+    /** @SuppressWarnings(PHPMD.ExcessiveParameterList) */
+    public function wide($a, $b)
+    {
+        // ruleid: ignore-comment
+        // @phpstan-ignore-next-line
+        return $a->missing($b);
+        // ok: ignore-comment
+        // PHPStan reads the return type from the interface
+    }
 }

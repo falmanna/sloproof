@@ -214,7 +214,7 @@ what you hand someone must cost them less to take in than it cost you to make.
   a laptop (`skills/sloproof/SKILL.md`); what no check sees, the final pass and the review hold.
 - **Ratchet debt:** today's findings are a baseline that only shrinks, lowered by the next local
   run once they are fixed. Fix findings, never silence them (`skills/sloproof/references/fixing.md`): no
-  ignore comments, no rule turned off, no code moved out of a check's sight.
+  ignore comments (`opengrep`), no rule turned off, no code moved out of a check's sight.
 
 ### Tests
 

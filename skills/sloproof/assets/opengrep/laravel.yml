@@ -48,3 +48,11 @@ rules:
       - pattern: Http::withoutVerifying(...)
       - pattern: $H->withoutVerifying(...)
       - pattern: "[..., 'verify' => false, ...]"
+
+  - id: ignore-comment
+    message: "A `@phpstan-ignore` comment, a `@SuppressWarnings` annotation or a `jscpd:ignore` block silences a finding instead of fixing it."
+    severity: ERROR
+    languages: [regex]
+    paths:
+      include: ["*.php"]
+    pattern-regex: '@phpstan-ignore|@SuppressWarnings\s*\(|jscpd:ignore-start'

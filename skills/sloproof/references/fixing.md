@@ -65,6 +65,7 @@ Per kind of finding, the question to answer before writing code:
 | `skill-invalid` | Give the front matter the folder's name and a `description` of what the skill covers and when to use it: agents choose a skill by it alone. |
 | `complexity` (`C901`, `PLR0913`, `PLR0915`; `complexity`, `max-params`, `max-statements`; `CyclomaticComplexity`, `ExcessiveParameterList`, `ExcessiveMethodLength`) | What steps does the function take? Give each one a name, as a function beside it; parameters that travel together are one object (a form request, a DTO), and a flag parameter is two functions. |
 | `duplicate-code` | Which copy is the one the code means? Move it to where its responsibility lives (the layer, the feature, the shared kernel) and call it from both places; where the copies differ on purpose, the difference is a parameter. |
+| `ignore-comment` | Delete the comment and fix what it hid, as that finding's row here says. Where it cannot be fixed in this change, ask the user to accept the finding into the baseline instead: a baseline shrinks, a comment stays. |
 | `explicit-any`, `ts-ignore` | What is the real type? Take it from the library or the API layer; at an untyped boundary, take `unknown` and parse it. |
 | `unsafe-html`, `unsafe-html-vue` | Render text. Where HTML must be rendered, sanitise it in one place, where it enters the app. |
 | `barrel-file` | Delete the file and import from the files that define things. |

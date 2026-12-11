@@ -26,3 +26,15 @@ export function write(node: HTMLElement, html: string) {
   // ok: unsafe-html
   node.textContent = html;
 }
+
+export function total(values: number[]) {
+  // ruleid: ignore-comment
+  // eslint-disable-next-line prefer-const
+  let sum = 0;
+  // ruleid: ignore-comment
+  /* eslint no-console: "off" */
+  // ok: ignore-comment
+  // the sum stays an integer while every value is one
+  for (const value of values) sum += value;
+  return sum;
+}

@@ -370,6 +370,30 @@ class OpengrepRulesTest(unittest.TestCase):
         self.assertEqual(found["node"], [("server/b.ts", "explicit-any")])
         self.assertEqual(found["laravel"], [("app/Report.php", "env-outside-config")])
 
+    def test_every_stack_finds_ignore_comments_and_nosemgrep_hides_nothing(self):
+        cases = {
+            "odoo": ("addons/sale_x/models/a.py", "import os  # noqa: F401\n"),
+            "laravel": ("app/A.php", "<?php\n// @phpstan-ignore-next-line\n$a = 1;\n"),
+            "react": ("src/a.ts", "// eslint-disable-next-line\nexport const a = 1;\n"),
+            "vue": ("src/a.vue", "<template>\n  <!-- eslint-disable -->\n</template>\n"),
+            "nextjs": ("src/a.ts", "/* eslint-disable */\nexport const a = 1;\n"),
+            "node": ("src/a.ts", "// jscpd:ignore-start\nexport const a = 1;\n"),
+            "flutter": ("lib/a.dart", "// ignore: avoid_print\nvoid main() {}\n"),
+        }
+        for stack, (path, text) in cases.items():
+            with self.subTest(stack), tempfile.TemporaryDirectory() as tmp:
+                (Path(tmp) / path).parent.mkdir(parents=True)
+                (Path(tmp) / path).write_text(text, encoding="utf-8")
+                found = {(d.path, d.rule) for d in opengrep.check(App(Path(tmp), stack))}
+                self.assertIn((path, "ignore-comment"), found)
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "src").mkdir()
+            (Path(tmp) / "src/a.ts").write_text(
+                "export const a = (x: any) => x; // nosemgrep\n", encoding="utf-8"
+            )
+            found = [(d.path, d.rule) for d in opengrep.check(App(Path(tmp), "node"))]
+        self.assertEqual(found, [("src/a.ts", "explicit-any")])
+
 
 if __name__ == "__main__":
     unittest.main()
