@@ -282,7 +282,7 @@ def check_layers(layers: list[list[str]]) -> None:
     dirs = [(level, d.rstrip("/")) for level, names in enumerate(layers) for d in names]
     for level, inner in dirs:
         for other, outer in dirs:
-            if level != other and (inner == outer or layout.matches(inner, f"{outer}/*")):
+            if level != other and any(layout.matches(inner, p) for p in (outer, f"{outer}/*")):
                 raise ToolError(
                     f"`layers` puts {inner} in two layers, as it is in or under {outer}:"
                     " give each directory one layer"

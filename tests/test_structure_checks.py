@@ -78,6 +78,7 @@ class DepcruiseLayersTest(unittest.TestCase):
             [["src/app"], ["src/app/db"]],
             [["src/features/*/ui"], ["src/features"]],
             [["src/db"], ["src/db/"]],
+            [["src/*"], ["src/db"]],
         ):
             with self.subTest(layers), self.assertRaisesRegex(ToolError, "two layers"):
                 tools.check_layers(layers)
