@@ -20,22 +20,36 @@ from ..deslop.report import RULES as DESLOP_RULES
 from ..diagnostics import Diagnostic
 from . import complexity, duplication, handover, layout, security, tools
 
+LIST = r"\[[^\]]*\]"
+YAML_LIST = r"(?:[ \t]*\[[^\]]*\]|(?:\n[ \t]*-[^\n]*)+)"
 LINT_CONFIGS = [
     (re.compile(file), re.compile(pattern, re.MULTILINE), more)
     for file, pattern, more in (
         (
             r"(^|/)(eslint\.config\.[cm]?[jt]s|\.eslintrc(\.[cm]?js|\.json|\.ya?ml)?)$",
-            r"[\"']off[\"']|[\"'][\w@/-]+[\"']\s*:\s*0\b|\bignores\s*:|\bignorePatterns\b",
+            rf"[\"']off[\"']|[\"'][\w@/-]+[\"']\s*:\s*0\b|\bignore(?:s|Patterns)[\"']?\s*:\s*(?P<items>{LIST})",
             True,
         ),
         (
             r"(^|/)tsconfig[\w.-]*\.json$",
-            r"\"(?:strict\w*|no[A-Z]\w*|exactOptionalPropertyTypes)\"\s*:\s*false|\"exclude\"\s*:",
+            rf"\"(?:strict\w*|no[A-Z]\w*|exactOptionalPropertyTypes)\"\s*:\s*false|\"exclude\"\s*:\s*(?P<items>{LIST})",
             True,
         ),
-        (r"(^|/)\.?knip(\.config)?\.(jsonc?|[cm]?[jt]s)$", r"\bignore\w*[\"']?\s*:", True),
-        (r"(^|/)pint\.json$", r":\s*false\b|\"(?:exclude|notPath|notName)\"", True),
-        (r"(^|/)analysis_options\.yaml$", r":\s*(?:false|ignore)\b|^\s*exclude\s*:", True),
+        (
+            r"(^|/)\.?knip(\.config)?\.(jsonc?|[cm]?[jt]s)$",
+            rf"\bignore\w*[\"']?\s*:\s*(?P<items>{LIST}|[\"'][^\"'\n]*[\"'])",
+            True,
+        ),
+        (
+            r"(^|/)pint\.json$",
+            rf":\s*false\b|\"(?:exclude|notPath|notName)\"\s*:\s*(?P<items>{LIST})",
+            True,
+        ),
+        (
+            r"(^|/)analysis_options\.yaml$",
+            rf":\s*(?:false|ignore)\b|^\s*exclude\s*:(?P<items>{YAML_LIST})",
+            True,
+        ),
         (
             r"(^|/)\.sloproof/dependency-cruiser\.cjs$",
             r"severity\s*:\s*[\"'](?:off|ignore|warn|info)[\"']",
@@ -45,8 +59,9 @@ LINT_CONFIGS = [
         (r"(^|/)\.sloproof/opengrep\.ya?ml$", r"^\s*-\s*id\s*:", False),
     )
 ]
-"""A config file, what in it turns a rule off or leaves code out, and whether more of it is
-looser (True) or less of it (False)."""
+"""A config file, what in it turns a rule off or leaves code out (a list of paths counting each
+entry), and whether more of it is looser (True) or less of it (False)."""
+ITEM = re.compile(r"[\"'][^\"'\n]*[\"']|^[ \t]*-[ \t]*[^\s\"']", re.MULTILINE)
 RUFF_CONFIG = re.compile(r"(^|/)\.sloproof/ruff\.toml$")
 CONFIG = re.compile(r"(^|/)\.sloproof/config\.toml$")
 
@@ -99,12 +114,20 @@ def compare(path: str, before: str, after: str) -> list[Diagnostic]:
     looser = _ruff_looser(before, after) if RUFF_CONFIG.search(path) else 0
     for file, pattern, more in LINT_CONFIGS:
         if file.search(path):
-            added = len(pattern.findall(after)) - len(pattern.findall(before))
+            added = _count(pattern, after) - _count(pattern, before)
             looser += max(added if more else -added, 0)
     if looser:
         message = f"{looser} rules turned off or paths left out in a linter's config"
         return [Diagnostic(path, "lint-config-loosened", message)]
     return []
+
+
+def _count(pattern: re.Pattern, text: str) -> int:
+    """Matches of `pattern`, a list of paths counting as one per entry."""
+    return sum(
+        len(ITEM.findall(items)) if (items := match.groupdict().get("items")) else 1
+        for match in pattern.finditer(text)
+    )
 
 
 def loosened_keys(before: dict, after: dict) -> list[str]:

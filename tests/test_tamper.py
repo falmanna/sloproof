@@ -146,6 +146,7 @@ class TamperTest(unittest.TestCase):
         self.write("web/.sloproof/config.toml", "[complexity]\nmax-params = 10\n")
         self.write("addons/.sloproof/ruff.toml", '[lint]\nselect = ["E", "F"]\n')
         self.write("app/analysis_options.yaml", "linter:\n  rules:\n    - avoid_print\n")
+        self.write("web/tsconfig.json", '{ "exclude": ["dist"] }\n')
         self.git("add", "-A")
         self.git("commit", "-qm", "configs")
         self.git("branch", "-f", "main")
@@ -162,14 +163,26 @@ class TamperTest(unittest.TestCase):
             "app/analysis_options.yaml",
             "linter:\n  rules:\n    - avoid_print\n    - prefer_final_locals\n",
         )
+        self.write("web/tsconfig.json", '{ "exclude": ["dist", "src/legacy"] }\n')
         self.assertEqual(
             self.found(),
             [
                 ("addons/.sloproof/ruff.toml", "lint-config-loosened"),
                 ("web/.sloproof/config.toml", "config-loosened"),
                 ("web/eslint.config.js", "lint-config-loosened"),
+                ("web/tsconfig.json", "lint-config-loosened"),
             ],
         )
+
+    def test_a_path_added_to_a_list_counts_and_one_rewritten_does_not(self):
+        path = "app/analysis_options.yaml"
+        before = 'analyzer:\n  exclude:\n    - "lib/gen/**"\nlinter:\n  rules: [avoid_print]\n'
+        added = before.replace('"lib/gen/**"', '"lib/gen/**"\n    - lib/legacy/**')
+        rewritten = 'analyzer:\n  exclude: ["lib/gen/**"]\nlinter:\n  rules: [avoid_print]\n'
+        self.assertEqual(
+            [d.rule for d in configs.compare(path, before, added)], ["lint-config-loosened"]
+        )
+        self.assertEqual(configs.compare(path, before, rewritten), [])
 
     def test_renamed_rewritten_and_moved_tests_are_kept(self):
         self.write(
