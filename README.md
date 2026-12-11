@@ -27,9 +27,8 @@ hand someone must cost them less to take in than it cost you to make.
 | Tests | tests deleted, skipped or without assertions; CI steps made unable to fail | `tamper` |
 | Handover | comments narrating the edit, placeholders, commented-out code; commit and pull request messages; docs that repeat, drift or grow | `comments`, `handover`, `sync`, `docs`, `doc-growth` |
 
-`deslop` ports the rules of [deslop-please](https://github.com/deterministic-machines/deslop-please)
-(deep modules, narrow interfaces) to every stack, reading each through its language's own analyzer.
-What each check finds is in [`checks.md`](skills/sloproof/references/checks.md).
+The structure rules are [drawn below](#why-the-structure-is-slop); what each check finds is in
+[`checks.md`](skills/sloproof/references/checks.md).
 
 ## Stacks
 
@@ -66,3 +65,55 @@ Then run `/sloproof-setup`: a wizard asking only your decisions. To update, run
 The tool behind them, and what each stack needs installed, are in
 [`SKILL.md`](skills/sloproof/SKILL.md); the settings in
 [`config.md`](skills/sloproof/references/config.md).
+
+## Why the structure is slop
+
+The structure rules come down to one idea, taken from
+[deslop-please](https://github.com/deterministic-machines/deslop-please): **deep** modules,
+**narrow** interfaces. A module that hides its details lets a reader, or an agent, work with its
+interface alone. `deslop` ports deslop-please's four rules to every stack, reading each through
+its language's own analyzer; the layer and seam rules are each stack's own.
+
+### module-cycle
+
+Two sibling modules that use each other have no order to read them in, even when the things in
+them only form a chain. Move what the lower module borrows down into it.
+
+![module-cycle: before, orders and billing use each other, though placeOrder, createInvoice and CURRENCY only form a chain; after, CURRENCY moves into billing and only orders uses billing](docs/module-cycle.svg)
+
+### tangle
+
+Things that know each other in a circle are a tangle, even when their modules make no cycle.
+Cut the cheapest tie: pass the lower thing what it needs instead.
+
+![tangle: before, Cart in cart/ calls PriceRules in cart/pricing/, which reads cart.items; after, Cart passes its items to PriceRules, which no longer knows Cart](docs/tangle.svg)
+
+### field-leak
+
+Code outside a class works on its fields. Give the class the operations its callers perform, and
+change every caller together.
+
+![field-leak: before, checkout.ts pushes to and summary.ts reads the length of the items of Cart; after, they call add and count, and only Cart works on items](docs/field-leak.svg)
+
+### shallow-module
+
+A directory that shows as many functions as it hides adds nothing. Show a few that do the work and
+hide the rest behind them.
+
+![shallow-module: before, app calls 6 of the 12 functions of store; after, it calls load, save and summary, and the other 9 are hidden](docs/shallow-module.svg)
+
+### Layers and features
+
+A feature imports another, or shared code imports a feature (`no-cross-feature`,
+`shared-not-to-features`, `layer-direction`; for Odoo, an addon outside its `depends`). Move what
+both need to the shared layer, so imports point down.
+
+![layers: before, OrderList in features/orders imports CustomerBadge from features/customers, and Table in components imports formatMoney from features/orders; after, CustomerBadge and formatMoney move into components, and both features import from it](docs/feature-boundaries.svg)
+
+### seam
+
+A library, SDK or facade is used across the app instead of through the one module that wraps it,
+so changing it means changing every caller. Import it only in its wrapper, named in the app's
+`[<stack>.seams]`.
+
+![seam: before, checkout.ts, refunds.ts and webhooks.ts each import stripe; after, only lib/payments.ts imports stripe and the three call it](docs/seam.svg)

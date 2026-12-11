@@ -22,6 +22,7 @@ repository that installs them; nothing else is.
 | `skills/sloproof/assets/pull_request_template.md` | the template setup copies into a repository that has none |
 | `skills/sloproof/assets/stacks/` | each stack's linter configs and `rules.md` (its section of every app's `AGENTS.md`); `rules.md` at the top is the root `AGENTS.md` section |
 | `action.yml` | the action for repositories that do not carry the skill |
+| `docs/` | the README's diagrams, as SVG |
 | `pyproject.toml` | packages the CLI for `uvx` |
 | `tests/` | `python3 -m unittest discover -s tests` with `PYTHONPATH=skills/sloproof/scripts` |
 
