@@ -3,9 +3,8 @@
 Each stack runs the skill's rule files for it (`assets/opengrep/`), and an app adds its own in
 `.sloproof/opengrep.yml` or leaves one out with `[opengrep] skip-rules`. A stack scans only its
 source roots (`[layout] roots`), so an app holding two stacks has each file read by its own
-stack's rules, once. A rule file's
-`{source}` and `{env-modules}` are filled in from the app's config, so no rule assumes where an
-app keeps its code. A rule's id is the finding's rule, so it maps to its line in the written
+stack's rules, once. A rule file's `{source}` and `{env-modules}` are filled in from the app's
+config, so no rule assumes where an app keeps its code. A rule's id is the finding's rule, so it maps to its line in the written
 standard and to its row in the fixing guide.
 """
 
