@@ -115,7 +115,7 @@ class WebToolsTest(unittest.TestCase):
                     [node]
                     layers = [["src/routes"], ["src/services/"], ["src/db"]]
                 """,
-                "src/index.ts": 'import { list } from "./routes/orders";\nlist();\n',
+                "src/main.ts": 'import { list } from "./routes/orders";\nlist();\n',
                 "src/routes/orders.ts": 'import { total } from "../services/orders";\n'
                 "export const list = () => total();\n",
                 "src/routes/paths.ts": 'export const ORDERS = "/orders";\n',

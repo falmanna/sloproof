@@ -77,9 +77,9 @@ node-version = "22"                   # for the generated workflow
 lint = ["src"]                        # what ESLint lints
 typecheck = ["tsc", "--noEmit", "--pretty", "false"]   # vue: vue-tsc
 features = "src/features"             # or patterns: ["src/modules/admin/*", "src/modules/*"]
-shared = ["src/components", "src/lib", "src/hooks", "src/stores", "src/constants", "src/types", "src/utils"]   # node: lib, utils, constants, types
+shared = ["src/components", "src/lib", "src/hooks", "src/stores", "src/constants", "src/types", "src/utils"]   # node: none; setup maps it from the code
 layers = [["src/routes"], ["src/services", "src/jobs"], ["src/db"]]   # top to bottom, each imports only those below; none by default; `*` is one directory name; none nested in another
-not-orphans = ["/views/"]             # modules nothing imports by design, added to the stack's (vue: pages, layouts; nextjs: src/app; node: src/index, main, server, app, cli)
+not-orphans = ["/views/"]             # modules nothing imports by design, added to the stack's (vue: pages, layouts; nextjs: src/app; node: none, setup maps its entry files)
 feature-entries = ["index.ts"]        # a feature's files others may import (nextjs: index, server/index, shared)
 composition-roots = ["src/lib/db.ts"] # shared files that may import features (deslop exempts them too)
 [react.feature-imports]

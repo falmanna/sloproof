@@ -34,7 +34,8 @@ and `commit`. Report what was paid and what is new.
 List the apps: each directory built and deployed on its own, the root included when it is one.
 For each, `sp init <app>` writes `<app>/.sloproof/config.toml` from its files (its stacks and
 source root). Read it against the code and add what differs from the defaults: its structure
-(`src`, `features`, `shared`, `layers`, mapped from the code, not its docs), its feature
+(`src`, `features`, `shared`, `layers`, mapped from the code, not its docs; for Node also its
+entry files, from `package.json`'s `main`, `bin` and scripts, as `not-orphans`), its feature
 exceptions, the other apps and shared code it depends on (`[ci] watch`), and the Node, PHP or
 Flutter version CI should use. A server beside a front end in one package adds the `node` stack,
 with its own `src` and `[node.layout] roots`. An app on a stack the standard does not have gets

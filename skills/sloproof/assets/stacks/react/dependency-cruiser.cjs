@@ -31,7 +31,7 @@ const features = app.features || `${src}/features`;
 const sharedDirs = {
   vue: ["components", "composables", "utils", "stores", "plugins", "layouts", "constants", "types"],
   nextjs: ["components", "hooks", "store", "lib"],
-  node: ["lib", "utils", "constants", "types"],
+  node: [],
 }[stack] || ["components", "hooks", "lib", "stores", "constants", "types", "utils"];
 const shared = app.shared || sharedDirs.map((dir) => `${src}/${dir}`);
 const exceptions = app["feature-imports"] || {};
@@ -44,7 +44,6 @@ const notOrphans = [
   ...({
     vue: ["/pages/", "/layouts/"],
     nextjs: [`^${src}/app/`, `^${src}/(middleware|proxy|instrumentation)\\.[jt]s$`],
-    node: [`^${src}/(index|main|server|app|cli)\\.[cm]?[jt]s$`],
   }[stack] || []),
 ];
 
@@ -135,13 +134,17 @@ module.exports = {
     ...seamRules,
     ...layerRules,
     ...serverFences,
-    {
-      name: "shared-not-to-features",
-      comment: "Shared code sits below the features; it never imports one.",
-      severity: "error",
-      from: { path: sharedPaths, pathNot: rootPaths },
-      to: { path: featureRoot },
-    },
+    ...(sharedPaths.length
+      ? [
+          {
+            name: "shared-not-to-features",
+            comment: "Shared code sits below the features; it never imports one.",
+            severity: "error",
+            from: { path: sharedPaths, pathNot: rootPaths },
+            to: { path: featureRoot },
+          },
+        ]
+      : []),
     {
       name: "no-orphans",
       comment: "Nothing imports this module: delete it or use it.",
