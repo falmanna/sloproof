@@ -6,10 +6,11 @@ is its git root, which also gets the `platform` checks. Every convention a check
 default below, and every key is optional.
 
 - **Stacks.** An app's stacks are its `stack` (one name, or a list for an app that holds two,
-  such as a Laravel backend with its Vue front end), else what its files show: `__manifest__.py`
-  (odoo), `laravel/framework` in `composer.json`, `next`, `vue` or `react` in `package.json`,
-  `flutter` in `pubspec.yaml`. The repository root is an app only when its config names a
-`stack`. `sp init <dir>` writes the file from what it detects.
+  such as a Laravel backend with its Vue front end, or a Node server beside its React front end
+  in one package), else what its files show: `__manifest__.py` (odoo), `laravel/framework` in
+  `composer.json`, `next`, `vue` or `react` in `package.json`, `flutter` in `pubspec.yaml`, else
+  any `package.json` (node). The repository root is an app only when its config names a
+  `stack`. `sp init <dir>` writes the file from what it detects.
 - **Any time.** Edit the file, or give a setting for one run: `--set section.key=value` (the value
   is TOML: `--set complexity.max-params=5`, `--set 'react.src="client"'`, `--set
   'checks.skip=["knip"]'`).
@@ -18,7 +19,7 @@ default below, and every key is optional.
   baseline is `.sloproof/<stack>.<check>.baseline.json`, and `--only vue.layout` picks one.
 
 ```toml
-stack = "react"                       # odoo | laravel | react | vue | nextjs | flutter, or a list
+stack = "react"                       # odoo | laravel | react | vue | nextjs | node | flutter, or a list
 
 [checks]
 skip = ["knip"]                       # checks this app does not run
@@ -69,15 +70,16 @@ strict-types = true                   # every file under app/ declares strict_ty
 [laravel.seams]                       # a class or facade used only where it is wrapped
 "Illuminate\\Support\\Facades\\Storage" = ["app/Services/Storage/"]
 
-[react]                               # [vue] and [nextjs] take the same keys
+[react]                               # [vue], [nextjs] and [node] take the same keys
 src = "src"                           # where the code is; "." for an app without a src/ folder
 tsconfig = "tsconfig.app.json"        # the project depcruise and deslop read; default: the one with the source
 node-version = "22"                   # for the generated workflow
 lint = ["src"]                        # what ESLint lints
 typecheck = ["tsc", "--noEmit", "--pretty", "false"]   # vue: vue-tsc
 features = "src/features"             # or patterns: ["src/modules/admin/*", "src/modules/*"]
-shared = ["src/components", "src/lib", "src/hooks", "src/stores", "src/constants", "src/types", "src/utils"]
-not-orphans = ["/views/"]             # modules nothing imports by design, added to the stack's (vue: pages, layouts; nextjs: src/app)
+shared = ["src/components", "src/lib", "src/hooks", "src/stores", "src/constants", "src/types", "src/utils"]   # node: lib, utils, constants, types
+layers = [["src/routes"], ["src/services", "src/jobs"], ["src/db"]]   # top to bottom, each imports only those below; none by default; `*` is one directory name; none nested in another
+not-orphans = ["/views/"]             # modules nothing imports by design, added to the stack's (vue: pages, layouts; nextjs: src/app; node: src/index, main, server, app, cli)
 feature-entries = ["index.ts"]        # a feature's files others may import (nextjs: index, server/index, shared)
 composition-roots = ["src/lib/db.ts"] # shared files that may import features (deslop exempts them too)
 [react.feature-imports]

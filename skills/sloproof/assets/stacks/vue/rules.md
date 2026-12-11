@@ -3,7 +3,7 @@
 - **A feature is private.** A feature directory (the app's `features` patterns) imports no
   other feature, and shared code (`components/`, `composables/`, `utils/`, `stores/`,
   `plugins/`, `layouts/`, `constants/`, `types/`) never imports a feature. What two features need moves to shared
-  code. (`depcruise`)
+  code. Directories the app orders in `layers` import only those below them. (`depcruise`)
 - **No import cycles** (`deslop`), **no unused exports** (`knip`).
 - **Auto-import only what is truly global:** Vue's own APIs and the shared `components/`. A
   feature's components and composables are imported explicitly, so the dependency graph can

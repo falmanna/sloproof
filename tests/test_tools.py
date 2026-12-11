@@ -107,6 +107,30 @@ class WebToolsTest(unittest.TestCase):
         self.assertIn(("src/b.ts", "duplicate-code"), rules(duplication.check(app)))
         self.assertIn(("src/a.ts", "explicit-any"), rules(opengrep.check(app)))
 
+    def test_node_layers(self):
+        app = make_app(
+            {
+                ".sloproof/config.toml": """
+                    stack = "node"
+                    [node]
+                    layers = [["src/routes"], ["src/services/"], ["src/db"]]
+                """,
+                "src/index.ts": 'import { list } from "./routes/orders";\nlist();\n',
+                "src/routes/orders.ts": 'import { total } from "../services/orders";\n'
+                "export const list = () => total();\n",
+                "src/routes/paths.ts": 'export const ORDERS = "/orders";\n',
+                "src/services/orders.ts": 'import { ORDERS } from "../routes/paths";\n'
+                'import { rows } from "../db/orders";\n'
+                "export const total = () => rows(ORDERS).length;\n",
+                "src/db/orders.ts": "export const rows = (path: string) => [path];\n",
+            },
+            "node",
+        )
+        found = [(d.path, d.rule, d.message) for d in tools.depcruise(app)]
+        self.assertEqual(
+            found, [("src/services/orders.ts", "layer-direction", "imports src/routes/paths.ts")]
+        )
+
     def test_vue(self):
         page = """
         <template>

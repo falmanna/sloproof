@@ -1,8 +1,8 @@
 """`complexity`: functions too complex to read at once, held to the same limits in every stack.
 
 - Odoo: ruff's complexity rules (`C901`, `PLR0913`, `PLR0915`).
-- React, Vue, Next.js: our own pinned ESLint with only ESLint's size rules, never the app's config,
-  so every app is measured the same way, `.vue` files included.
+- React, Vue, Next.js, Node: our own pinned ESLint with only ESLint's size rules, never the app's
+  config, so every app is measured the same way, `.vue` files included.
 - Laravel: PHPMD's code-size rules.
 - Flutter: our own Dart program (`deslop/extractors/dart/bin/complexity.dart`), which measures
   as ESLint does and reports under ESLint's rule names.

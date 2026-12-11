@@ -34,6 +34,11 @@ STACKS = {
         "roots": ["src"],
         "exclude": ["**/*.d.ts"],
     },
+    "node": {
+        "extensions": [".ts", ".mts", ".cts", ".js", ".mjs", ".cjs"],
+        "roots": ["src"],
+        "exclude": ["**/*.d.ts", "**/*.d.mts", "**/*.d.cts"],
+    },
     "laravel": {
         "extensions": [".php"],
         "roots": ["app", "routes", "database", "resources/views", "tests"],

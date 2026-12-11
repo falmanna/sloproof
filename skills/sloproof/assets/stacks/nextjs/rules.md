@@ -3,7 +3,8 @@
 - **A feature is full stack and private.** `features/<feature>/` holds its client code and its
   `server/`; another feature imports only its public files (`index.ts`, `server/index.ts`,
   `shared.ts`), and the shared kernel (`components/`, `hooks/`, `store/`, `lib/`) imports no
-  feature, except the composition roots the app names. (`depcruise`)
+  feature, except the composition roots the app names. Directories the app orders in `layers`
+  import only those below them. (`depcruise`)
 - **Server code stays on the server.** Client code never imports a feature's `server/` or
   `worker/`; it reaches them through a route handler, a server action or a procedure
   (`depcruise`). Server files carry `import "server-only"` (`opengrep`).

@@ -21,6 +21,7 @@ FORMATS = {
     "react": ["typescript", "tsx", "javascript", "jsx"],
     "vue": ["vue", "typescript", "javascript"],
     "nextjs": ["typescript", "tsx", "javascript", "jsx"],
+    "node": ["typescript", "javascript"],
     "flutter": ["dart"],
 }
 TESTS = ["**/tests/**", "**/test/**", "**/*.test.*", "**/*.spec.*", "**/*_test.dart"]

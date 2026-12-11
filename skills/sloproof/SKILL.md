@@ -60,10 +60,10 @@ into the app; the app's own toolchain must be installed first.
 
 | Stack | Needs | Install the app's toolchain with |
 |---|---|---|
-| every stack | Node.js 22.6+ with npm (duplication; on the web stacks also complexity, depcruise, knip and deslop) | |
+| every stack | Node.js 22.6+ with npm (duplication; on the TypeScript stacks also complexity, depcruise, knip and deslop) | |
 | `odoo` | nothing more | |
 | `laravel` | PHP 8.2+ and Composer | `composer install`, with Larastan as a dev dependency (`phpstan` and `deslop` read the app through it) |
-| `react`, `vue`, `nextjs` | | `npm ci`, `pnpm install` or `yarn install` |
+| `react`, `vue`, `nextjs`, `node` | | `npm ci`, `pnpm install` or `yarn install`, with TypeScript and ESLint as dev dependencies |
 | `flutter` | Flutter (its `dart`) | `flutter pub get` |
 
 A check whose tool is missing fails and names what to install; it never passes silently.

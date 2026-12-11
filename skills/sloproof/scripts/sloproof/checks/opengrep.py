@@ -23,6 +23,7 @@ RULE_FILES = {
     "react": ["web", "react"],
     "vue": ["web"],
     "nextjs": ["web", "nextjs"],
+    "node": ["web"],
 }
 
 

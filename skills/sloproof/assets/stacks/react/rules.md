@@ -2,7 +2,8 @@
 
 - **A feature is private.** `features/<feature>/` imports no other feature, and shared code
   (`components/`, `lib/`, `hooks/`, `stores/`, `constants/`, `types/`, `utils/`) never imports a feature.
-  What two features need moves to the shared directory of its kind. (`depcruise`)
+  What two features need moves to the shared directory of its kind. Directories the app orders
+  in `layers` import only those below them. (`depcruise`)
 - **No import cycles** (`deslop`), **no unused exports** (`knip`), **no barrel files**
   (`opengrep`).
 - **Server state is TanStack Query**, in the feature's API hooks over the app's one HTTP client.

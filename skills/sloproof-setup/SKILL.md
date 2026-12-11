@@ -25,19 +25,32 @@ To **update** after the user pulled a new version: remove any `sloproof-*` skill
 `sp check .`. Ask only what is new: a new app (steps 1–2), a tool a new check needs, a new shared
 rule that may not fit, and the baseline for new findings (step 6). Report what changed.
 
-To **survey** again: rerun step 5 on what changed since the debt file's `commit` (`git diff
---stat`) and on entries with no `path`, then update `surveyed` and `commit`. Report what was
-paid and what is new.
+To **survey** again: rerun step 5, and step 1's seams and coverage, on what changed since the
+debt file's `commit` (`git diff --stat`) and on entries with no `path`, then update `surveyed`
+and `commit`. Report what was paid and what is new.
 
 ## 1. Detect, then confirm
 
 List the apps: each directory built and deployed on its own, the root included when it is one.
 For each, `sp init <app>` writes `<app>/.sloproof/config.toml` from its files (its stacks and
 source root). Read it against the code and add what differs from the defaults: its structure
-(`src`, `features`, `shared`, the Flutter layers, mapped from the code, not its docs), its
-feature exceptions, the other apps and shared code it depends on (`[ci] watch`), and the Node,
-PHP or Flutter version CI should use. An app on a stack the
-standard does not have gets no config.
+(`src`, `features`, `shared`, `layers`, mapped from the code, not its docs), its feature
+exceptions, the other apps and shared code it depends on (`[ci] watch`), and the Node, PHP or
+Flutter version CI should use. A server beside a front end in one package adds the `node` stack,
+with its own `src` and `[node.layout] roots`. An app on a stack the standard does not have gets
+no config.
+
+Then map what the structure leaves open, in every app but Odoo's (`odoo-addons` holds each addon
+to its `depends`):
+
+- **Seams:** the packages that reach an outside system (a database, a queue, storage, mail,
+  payments, an HTTP API, an SDK), from the app's manifest, and the files that import each. Where
+  one module holds every import, it is the wrapper: add it to `seams`. Where they are spread, ask
+  (step 2).
+- **Coverage:** the source directories no structure rule covers: those outside every feature,
+  `shared` directory and layer (React, Vue, Next.js, Node), every namespace in `layers`, its
+  defaults included (Laravel), or `features`, `below` and `wiring` (Flutter). Map each the code
+  shows a place for; ask about the rest (step 2).
 
 Note what the repository has: `AGENTS.md` and `CLAUDE.md` files with instructions of their own,
 its CI (GitHub workflows, or elsewhere), its pull request template, how it
@@ -59,6 +72,8 @@ Read the shared and stack rules (`../sloproof/assets/stacks/`) against the repos
 | CI | the repository has GitHub workflows, or CI elsewhere | **a generated workflow per app**, kept current by `sync` · steps in the existing workflows (step 3) · none | `[ci] workflows = false` for the last two, the root's or an app's |
 | Pull request template | the repository has one | **keep it**, fitted to `handover.md` · use the standard's | the template |
 | Merge method | the history does not show it | **squash** · merge · rebase | `[handover] merge` |
+| Seam | a package's imports are spread (step 1) | **name its wrapper**, the module most go through; the rest become findings (step 6) · leave it unwrapped | `[<stack>.seams]` |
+| Uncovered code | a source directory the code shows no place for (step 1) | **map it** into a layer, a feature or shared code · record it as debt | the app's config; else a `structure` entry (step 5) |
 
 Leave out only what does not apply; what applies but fails today goes in the baseline (step 6).
 
@@ -96,7 +111,7 @@ surveyed = 2026-01-31
 commit = "<the base branch's commit it judged>"
 
 [[debt]]
-kind = "test"                       # test, e2e, delivery, review, skills or docs
+kind = "test"                       # test, e2e, delivery, review, skills, docs or structure
 path = "api/tests/test_totals.py"   # from the root
 verdict = "replace"                 # a test's: fix, replace or delete
 what = "mocks the tax service it tests"
@@ -116,13 +131,15 @@ what = "mocks the tax service it tests"
   removing those that cover nothing the repository uses.
 - **Docs:** the plans, status, history and restated code in `AGENTS.md` and `README.md` files;
   ask which of the `docs` check's stray docs another party reads (`[docs] keep`).
+- **Structure:** each source directory the user chose not to map (step 2), one entry each, its
+  `what` naming the rules it escapes.
 
 ## 6. Baselines: the user decides
 
 Report the findings per app and check, and the few that matter most (cycles,
-cross-feature imports). Report `secrets` and `vulnerabilities` first and apart: a committed
-secret must be rotated regardless. Then ask whether to accept them into the baselines. Only
-with a yes:
+cross-feature imports, layers importing upward). Report `secrets` and `vulnerabilities` first
+and apart: a committed secret must be rotated regardless. Then ask whether to accept them into
+the baselines. Only with a yes:
 
 ```bash
 sp check <app> --update      # for each app

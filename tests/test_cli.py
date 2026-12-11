@@ -251,6 +251,28 @@ class AnyLayoutTest(unittest.TestCase):
         self.assertIn('[vue.layout]\nroots = ["resources/js"]', config)
         self.assertEqual(config.count("src = "), 1)
 
+    def test_a_package_json_alone_is_a_node_app_and_beside_another_stack_is_not(self):
+        server = self.root / "server"
+        (server / "src").mkdir(parents=True)
+        (server / "package.json").write_text(
+            '{"dependencies": {"fastify": "5.0.0"}}', encoding="utf-8"
+        )
+        self.assertEqual(self.run_cli("init", str(server))[0], 0)
+        config = (server / ".sloproof" / "config.toml").read_text(encoding="utf-8")
+        self.assertEqual(config, 'stack = "node"\n')
+
+        api = self.root / "api"
+        api.mkdir()
+        (api / "composer.json").write_text(
+            '{"require": {"laravel/framework": "^11"}}', encoding="utf-8"
+        )
+        (api / "package.json").write_text(
+            '{"devDependencies": {"vite": "7.0.0"}}', encoding="utf-8"
+        )
+        self.assertEqual(self.run_cli("init", str(api))[0], 0)
+        config = (api / ".sloproof" / "config.toml").read_text(encoding="utf-8")
+        self.assertIn('stack = "laravel"', config)
+
 
 class TypecheckProjectTest(unittest.TestCase):
     def test_a_solution_tsconfig_checks_its_app_project(self):
