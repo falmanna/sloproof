@@ -40,7 +40,7 @@ composition-roots = ["src/lib/db.ts"] # files that wire the app: what they use c
 [layout]
 max-lines = 2000                      # twice pylint's 1,000: an upper limit, no published basis
 max-entries = 30                      # twice deslop-please's 15, likewise; an Odoo addons directory may hold any number
-roots = ["src"]                       # where layout, complexity and duplication look (Odoo's complexity: the whole app)
+roots = ["src"]                       # where layout, complexity, duplication and opengrep look (Odoo's complexity: the whole app)
 exclude = ["src/legacy/**"]           # left out of layout, complexity, duplication and opengrep
 extensions = [".ts", ".tsx"]          # the files layout reads; default: the stack's
 
