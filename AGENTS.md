@@ -222,8 +222,11 @@ what you hand someone must cost them less to take in than it cost you to make.
   the same change as the flow. Below that, test only an invariant whose failure is costly and
   silent: money, permissions, data a migration rewrites, a contract another system reads.
 - **A test proves the outcome:** it walks the use case through the inputs that change the result
-  (edge cases, roles, failures) and asserts what the user and the data end up with; it never
-  mocks what it tests. (`tamper` for a test with no assertion)
+  (edge cases, roles, failures) and asserts what the user and the data end up with. It uses the
+  app only as its user does (what the screen shows, the public API, the stored data), never its
+  markup, internal calls or timing, and never mocks what it tests, so a change that keeps the
+  behaviour leaves it as it is. (`tamper` for a test with no assertion, a fixed wait or a
+  selector naming markup)
 - **A test exists only while CI runs it and it passes:** fix a broken, skipped or flaky test, or
   propose deleting it; never disable, delete or weaken it to get green, and change it only with
   the behaviour it proves. (`tamper`)

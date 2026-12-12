@@ -15,4 +15,5 @@
   addon; data migrations in `migrations/<version>/`. A model, field, security or data change
   needs a module upgrade, not a restart.
 - **User-visible strings** go through `_()` with named placeholders.
-- **E2E tests are `HttpCase` tours** of the important flows, in the addon's `tests/`.
+- **E2E tests are `HttpCase` tours** of the important flows, in the addon's `tests/`; after the
+  tour, the test asserts the records it left.

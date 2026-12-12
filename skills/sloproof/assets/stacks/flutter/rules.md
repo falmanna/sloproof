@@ -16,4 +16,5 @@
   time (`--dart-define-from-file`), one build per environment from one commit; a web build reads
   it at start, like any web image (shared *Delivery*).
 - Code is formatted and analyzer-clean. (`dart-format`, `dart-analyze`)
-- **E2E tests are `integration_test` flows** against the local backend.
+- **E2E tests are `integration_test` flows** against the local backend, finding widgets by
+  their text, semantics label or `Key`, never by widget type.

@@ -125,6 +125,34 @@ class TamperTest(unittest.TestCase):
             ],
         )
 
+    def test_playwright_waits_and_selectors_the_change_adds(self):
+        self.write(
+            "e2e/orders.spec.ts",
+            "test('pays an order', async ({ page }) => {\n"
+            "  await page.locator('.order-row > .pay').click();\n"
+            "  await expect(page.getByText('Paid')).toBeVisible();\n"
+            "});\n",
+        )
+        self.git("add", "-A")
+        self.git("commit", "-qm", "e2e")
+        self.git("branch", "-f", "main")
+        self.write(
+            "e2e/orders.spec.ts",
+            "test('pays an order', async ({ page }) => {\n"
+            "  await page.locator('.order-row > .pay').click();\n"
+            "  await page.waitForTimeout(500);\n"
+            "  await page.getByRole('button', { name: 'Refund' }).click();\n"
+            "  await expect(page.locator('#status')).toHaveText('Refunded');\n"
+            "});\n",
+        )
+        self.assertEqual(
+            self.found(),
+            [
+                ("e2e/orders.spec.ts", "test-fixed-wait"),
+                ("e2e/orders.spec.ts", "test-markup-selector"),
+            ],
+        )
+
     def test_a_test_config_that_leaves_tests_out(self):
         self.write(
             "phpunit.xml",
