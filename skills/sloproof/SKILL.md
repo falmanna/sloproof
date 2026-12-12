@@ -4,7 +4,7 @@ description: Runs the sloproof checks (the engineering standards) on an app or t
 allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/run *), Bash(python ${CLAUDE_SKILL_DIR}/scripts/run *), Bash(py ${CLAUDE_SKILL_DIR}/scripts/run *)
 user-invocable: false
 metadata:
-  version: "0.20.0"
+  version: "0.21.0"
 ---
 
 # Sloproof
