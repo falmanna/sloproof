@@ -4,7 +4,7 @@ description: Reviews finished work before it is handed over - runs the checks, h
 argument-hint: "[what to review: default, the branch's changes]"
 allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *), Bash(python ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *), Bash(py ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *)
 metadata:
-  version: "0.21.0"
+  version: "0.22.0"
 ---
 
 # Final pass: review finished work
