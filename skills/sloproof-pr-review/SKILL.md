@@ -40,16 +40,13 @@ and stop going deeper where a higher level must change:
 1. **Outcome:** does it do what the description says, for the people it is for? Run it on the
    local stack when the stakes call for it (money, permissions, data, a contract another system
    reads) or the description's evidence does not convince you.
-2. **Design:** does it keep the shared *Structure*, *Construction* and *Data and types* rules?
-   A second way to do something that already has one, or an abstraction with one user, is a
-   design finding, not a style one.
-3. **Tests:** does an important flow it touched have its E2E test updated, and does each other
-   new test guard an invariant that would fail silently and expensively? Does each new test
-   assert what the user and the data end up with, without mocking what it tests? Does each
-   changed or removed test follow a behaviour change the description states, or hide a failure?
-   Does an app it makes depend on another app or shared code list that in `[ci] watch`, so its
-   E2E tests run when that changes?
-4. **Lines:** what a reader would trip on: names, dead code, an error handled by hiding it.
+2. **Design and tests:** hold every file in the pull request's file list to every rule, one lens
+   at a time, as [`../sloproof/references/review.md`](../sloproof/references/review.md) sets
+   out, and keep going after the first finding: every rule ends with a verdict. A second way to
+   do something that already has one, or an abstraction with one user, is a design finding, not
+   a style one. A changed or removed test with no behaviour change that the description states
+   hides a failure.
+3. **Lines:** what a reader would trip on: names, dead code, an error handled by hiding it.
 
 A problem that turns up in a second pull request deserves a rule or a check (the shared rules,
 *Working*): propose it to the user instead of writing the comment again.
