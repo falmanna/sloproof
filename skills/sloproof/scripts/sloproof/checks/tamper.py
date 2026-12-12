@@ -9,9 +9,10 @@ the pull request's base, else `main`) and reports, per file:
 - `test-without-assertion`: tests the change adds or changes that assert nothing, neither
   themselves nor through a helper of their file;
 - `test-skipped`, `test-focused`: skip or focus markers the change added;
-- `test-fixed-wait`, `test-markup-selector`: Playwright waits for a fixed time, and selectors
-  that name a class, an id, nesting or XPath, the change added to a JavaScript or TypeScript
-  test: they tie it to how the screen is built and timed instead of what the user sees;
+- `test-fixed-wait`, `test-markup-selector`, `test-unretried-assertion`: Playwright waits for a
+  fixed time, selectors that name a class, an id, nesting or XPath, and assertions on a value
+  read once from the page, the change added to a JavaScript or TypeScript test: they tie it to
+  how the screen is built and timed instead of what the user sees;
 - `test-config-loosened`: a test runner's config that now leaves tests out (PHPUnit
   `<exclude>`, pytest `--ignore`/`--deselect`, Playwright/Vitest/Jest ignore patterns, Dart
   `skip:`);
@@ -66,6 +67,11 @@ MARKUP_SELECTOR = re.compile(  # a Playwright selector naming a class, an id, ne
     r"(?:\.locator|\.waitForSelector|\bpage\.(?:\$\$?(?:eval)?|click|dblclick|fill|check|uncheck"
     r"|hover|tap|press|type|selectOption))\(\s*['\"`]"
     r"[^'\"`]*?(?:(?<![\w\]])[.#][A-Za-z_-]|>|:nth-|\bnth=|xpath=|//)"
+)
+UNRETRIED_ASSERTION = re.compile(  # `expect` on a value read once, where a web-first one retries
+    r"expect\(\s*(?:await\s+[^;\n]*?\.(?:textContent|innerText|innerHTML|inputValue|getAttribute"
+    r"|isVisible|isHidden|isChecked|isEditable|allTextContents|allInnerTexts)\(|await\s+page\.title\("
+    r"|page\.url\(\))"
 )
 FOCUS = re.compile(r"\b(?:it|test|describe)\.only\(|\bf(?:it|describe)\(")
 LOOSE = re.compile(
@@ -158,6 +164,11 @@ def compare_tests(path: str, before: str, after: str) -> list[Diagnostic]:
                 "test-markup-selector",
                 MARKUP_SELECTOR,
                 "selectors naming markup added: find it by role, label or text",
+            ),
+            (
+                "test-unretried-assertion",
+                UNRETRIED_ASSERTION,
+                "assertions on a value read once added: assert on the locator, so it retries",
             ),
         ]
     for rule, pattern, what in markers:

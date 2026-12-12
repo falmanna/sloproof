@@ -14,5 +14,6 @@
   takes its data and translated labels from the caller.
 - **Every user-visible string is translated**, in every locale in the same change; layout uses
   logical directions (`ms-`/`me-`, `start`/`end`), never left/right.
-- **E2E tests drive the browser** with Playwright, against the local stack, finding elements
-  by role, label or text and waiting for what the user sees. (`tamper`)
+- **E2E tests drive the browser** with Playwright, against the local stack: they find elements
+  by role, label or text, and check what the user sees with assertions that retry, never
+  after a fixed wait. (`tamper`)

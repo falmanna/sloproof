@@ -143,6 +143,8 @@ class TamperTest(unittest.TestCase):
             "  await page.waitForTimeout(500);\n"
             "  await page.getByRole('button', { name: 'Refund' }).click();\n"
             "  await expect(page.locator('#status')).toHaveText('Refunded');\n"
+            "  expect(await page.getByTestId('total').textContent()).toBe('0.00');\n"
+            "  expect(await (await request.get('/api/orders/1')).json()).toMatchObject({});\n"
             "});\n",
         )
         self.assertEqual(
@@ -150,6 +152,7 @@ class TamperTest(unittest.TestCase):
             [
                 ("e2e/orders.spec.ts", "test-fixed-wait"),
                 ("e2e/orders.spec.ts", "test-markup-selector"),
+                ("e2e/orders.spec.ts", "test-unretried-assertion"),
             ],
         )
 

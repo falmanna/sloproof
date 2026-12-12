@@ -17,4 +17,4 @@
   it at start, like any web image (shared *Delivery*).
 - Code is formatted and analyzer-clean. (`dart-format`, `dart-analyze`)
 - **E2E tests are `integration_test` flows** against the local backend, finding widgets by
-  their text, semantics label or `Key`, never by widget type.
+  their text, semantics label or `Key`, never by the app's own widget types.
