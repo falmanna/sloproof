@@ -60,6 +60,11 @@ def main(argv: list[str] | None = None) -> int:
         help="whether the change touches what an app's checks read (the workflow's first job)",
     )
     gate.add_argument("dir", nargs="?", default=".", help="the app directory (default: .)")
+    gate.add_argument(
+        "--files",
+        action="store_true",
+        help="instead, list the change's base and every file it touches under the directory",
+    )
 
     resolving = commands.add_parser(
         "resolve", help="merge the baselines a merge or rebase left conflicted, and stage them"
@@ -99,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "init":
         return init.run(Path(args.dir).resolve(), _split(args.stack))
     if args.command == "changed":
-        return _changed(Path(args.dir).resolve())
+        return (_files if args.files else _changed)(Path(args.dir).resolve())
     if args.command == "resolve":
         return _resolve(Path(args.dir).resolve())
     try:
@@ -293,6 +298,22 @@ def _changed(directory: Path) -> int:
     if output := os.environ.get("GITHUB_OUTPUT"):
         with open(output, "a", encoding="utf-8") as handle:
             handle.write(f"run={'true' if run else 'false'}\n")
+    return 0
+
+
+def _files(directory: Path) -> int:
+    """Prints the change's base and every file it adds, edits, renames or deletes under the
+    directory, uncommitted and untracked ones included: what a review of the change reads."""
+    app = App(directory, "platform")
+    try:
+        base = changes.merge_base(app)
+        paths = sorted(changes.touched(app, base))
+    except ToolError as error:
+        print(f"sloproof: {error}", file=sys.stderr)
+        return 2
+    print(f"base {base}")
+    for path in paths:
+        print(path if (app.dir / path).exists() else f"{path} (deleted)")
     return 0
 
 

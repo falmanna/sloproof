@@ -11,7 +11,7 @@ repository that installs them; nothing else is.
 | Path | What it is |
 |---|---|
 | `skills/sloproof-setup/`, `sloproof-final-pass/`, `sloproof-pr-review/` | the slash commands, each doing only what its name says; they run the CLI from `sloproof/` beside them (`context.SKILLS` lists them) |
-| `skills/sloproof/SKILL.md`, `references/` | the skill, not a command, that runs and fixes the checks: the commands, the CLI and what it needs (`SKILL.md`), what each check finds, fixing a finding, config, commits and pull requests (`handover.md`) |
+| `skills/sloproof/SKILL.md`, `references/` | the skill, not a command, that runs and fixes the checks: the commands, the CLI and what it needs (`SKILL.md`), what each check finds, fixing a finding, config, reviewing a change against every rule (`review.md`), commits and pull requests (`handover.md`) |
 | `skills/sloproof/scripts/run` | the CLI entry point, runnable with plain `python3` |
 | `skills/sloproof/scripts/sloproof/` | the CLI: `cli.py`, the ratchet (`baseline.py`), the report, the toolchain, `sync` (`agents.py`, `workflows.py`), `hotspots.py`, and `changes.py` (the change's base and files) |
 | `skills/sloproof/scripts/sloproof/checks/` | one module per own check or wrapped tool (`security.py` for Trivy, `complexity.py`, `duplication.py`, `opengrep.py`), `tools.py` for the single-linter ones, `__init__.py` for which stack runs which and which checks read only the change |

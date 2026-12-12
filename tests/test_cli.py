@@ -319,17 +319,31 @@ class ChangedTest(unittest.TestCase):
         identity = ["-c", "user.name=test", "-c", "user.email=test@example.com"]
         subprocess.run(["git", *identity, *args], cwd=self.root, check=True)
 
-    def changed(self, app):
+    def changed(self, *args):
         hidden = {"PYTHONDONTWRITEBYTECODE", "SLOPROOF_BASE", "GITHUB_BASE_REF", "GITHUB_OUTPUT"}
         env = {k: v for k, v in os.environ.items() if k not in hidden}
         return subprocess.run(
-            [sys.executable, str(self.run_file), "changed", app],
+            [sys.executable, str(self.run_file), "changed", *args],
             cwd=self.root, env=env, capture_output=True, text=True, check=True,
         ).stdout  # fmt: skip
 
     def test_an_app_the_change_misses_is_not_checked(self):
         self.assertIn("the change reaches it", self.changed("apps/api"))
         self.assertIn("untouched, not checked", self.changed("apps/web"))
+
+    def test_files_lists_every_file_the_change_touches_under_the_directory(self):
+        (self.root / "apps/web/main.py").unlink()
+        (self.root / "apps/web/new.py").write_text("y = 1\n", encoding="utf-8")
+        base = subprocess.run(
+            ["git", "rev-parse", "main"], cwd=self.root, capture_output=True, text=True, check=True
+        ).stdout.strip()
+        self.assertEqual(
+            self.changed(".", "--files").splitlines(),
+            [f"base {base}", "apps/api/main.py", "apps/web/main.py (deleted)", "apps/web/new.py"],
+        )
+        self.assertEqual(
+            self.changed("apps/web", "--files").splitlines()[1:], ["main.py (deleted)", "new.py"]
+        )
 
 
 if __name__ == "__main__":
