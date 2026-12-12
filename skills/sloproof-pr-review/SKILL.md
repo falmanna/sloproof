@@ -45,7 +45,7 @@ and stop going deeper where a higher level must change:
    out, and keep going after the first finding: every rule ends with a verdict. A second way to
    do something that already has one, or an abstraction with one user, is a design finding, not
    a style one. A changed or removed test with no behaviour change that the description states
-   hides a failure.
+   hides a failure, or was tied to how the code works rather than what it does.
 3. **Lines:** what a reader would trip on: names, dead code, an error handled by hiding it.
 
 A problem that turns up in a second pull request deserves a rule or a check (the shared rules,

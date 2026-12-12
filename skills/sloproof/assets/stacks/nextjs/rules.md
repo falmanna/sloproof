@@ -18,4 +18,6 @@
   (`depcruise`)
 - **Types are strict:** no `any`, no `@ts-ignore` or `@ts-expect-error` (`opengrep`). The app's
   ESLint config is clean. (`eslint`)
-- **E2E tests drive the browser** with Playwright, against the local stack.
+- **E2E tests drive the browser** with Playwright, against the local stack: they find elements
+  by role, label or text, and check what the user sees with assertions that retry, never
+  after a fixed wait. (`tamper`)

@@ -24,7 +24,7 @@ hand someone must cost them less to take in than it cost you to make.
 | Size | long files, crowded directories, functions with too many branches, parameters or statements, duplicated code | `layout`, `complexity`, `duplication` |
 | Code | type errors, lint, formatting, unused code, comments that silence a finding, `any` (TypeScript) | each stack's linters, `knip`, `opengrep` |
 | Security | committed secrets, packages with a high or critical advisory that a newer version fixes, containers running as root, unsafe workflows | `secrets`, `vulnerabilities`, `misconfig`, `zizmor`, `actionlint`, `shellcheck` |
-| Tampering | tests deleted, skipped or without assertions; CI steps made unable to fail; linter or sloproof configs that turn a rule off, leave code out or raise a limit | `tamper` |
+| Tampering | tests deleted, skipped or without assertions; Playwright fixed waits, selectors naming markup and assertions that do not retry; CI steps made unable to fail; linter or sloproof configs that turn a rule off, leave code out or raise a limit | `tamper` |
 | Handover | comments narrating the edit, placeholders, commented-out code; commit and pull request messages; docs outside their homes, repeated, stale or linking to nothing; how much a doc grew, shown to the reviewer and never failing | `comments`, `handover`, `sync`, `docs`, `doc-growth` |
 
 Layers on the TypeScript stacks, and wrappers on every stack but Odoo, are checked once the app

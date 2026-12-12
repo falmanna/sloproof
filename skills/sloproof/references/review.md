@@ -32,7 +32,9 @@ where finished work most often drifts:
 - **Tests and enforcement** (the shared *Tests* and *Enforcement* rules): an important flow the
   change touched has its E2E test updated; each other new test guards a costly, silent
   invariant, asserts what the user and the data end up with, and mocks nothing it tests; each
-  changed or removed test follows a behaviour change made on purpose, never a failure it hides;
+  new or changed test uses the app only as its user does, never its markup, internal calls or
+  timing; each changed or removed test follows a behaviour change made on purpose, never a
+  failure it hides or a refactor it was tied to;
   no ignore comment, rule turned off, or code moved out of a check's sight.
 - **Docs and delivery** (the shared *Docs* and *Delivery* rules): no new doc file and no
   appended narrative; each fact the change altered is changed in its one home; a doc grows only
