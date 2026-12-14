@@ -325,10 +325,9 @@ def _moves(app: App, baseline_file: Path, seen: dict[str, dict[str, str]]) -> di
     commit = changes.last_commit(app, baseline_file)
     if commit and commit not in seen:
         try:
-            moved = changes.modified(app, commit)
+            seen[commit] = changes.renames(app, commit)
         except ToolError:
-            moved = []
-        seen[commit] = {old: new for old, new in moved if new and new != old}
+            seen[commit] = {}
     return seen.get(commit, {}) if commit else {}
 
 

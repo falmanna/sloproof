@@ -83,6 +83,25 @@ class CliTest(unittest.TestCase):
         self.assertNotIn("src/big.ts", recorded)
         self.assertIn("src/moved.ts", recorded)
 
+    def test_a_file_renamed_twice_keeps_its_counts_through_a_lowered_baseline(self):
+        git = self.git
+        git("init", "-q", "-b", "main")
+        self.run_cli("--update")
+        git("add", "-A")
+        git("commit", "-qm", "base")
+        for old, new in [("big", "second"), ("second", "third")]:
+            git("mv", f"src/{old}.ts", f"src/{new}.ts")
+            git("commit", "-qm", new)
+            out = io.StringIO()
+            with (
+                contextlib.redirect_stdout(out),
+                mock.patch.dict(os.environ, {"GITHUB_ACTIONS": ""}),
+            ):
+                code = main(["check", str(self.app), "--stack", "react", "--only", "layout"])
+            self.assertEqual(code, 0, out.getvalue())
+        recorded = (self.app / ".sloproof" / "layout.baseline.json").read_text(encoding="utf-8")
+        self.assertIn("src/third.ts", recorded)
+
     def git(self, *args):
         return subprocess.run(
             ["git", "-c", "user.email=t@t", "-c", "user.name=t", *args],
