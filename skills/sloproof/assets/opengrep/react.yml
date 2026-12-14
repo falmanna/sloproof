@@ -5,5 +5,7 @@ rules:
     severity: ERROR
     languages: [regex]
     paths:
-      include: ["index.ts", "index.tsx", "index.js"]
-    pattern-regex: '\A(?:\s*(?://[^\n]*|/\*[\s\S]*?\*/|export\s+(?:type\s+)?(?:\*(?:\s+as\s+\w+)?|\{[^}]*\})\s+from\s+["''][^"'']+["''];?))+\s*\z'
+      include: ["index.ts", "index.tsx", "index.mts", "index.js", "index.jsx", "index.mjs"]
+    # Only comments, a directive, re-exports, and imports exported again as they are; at least one
+    # export, so a file of comments alone is none.
+    pattern-regex: '\A(?=[\s\S]*\bexport\b)(?:\s*(?://[^\n]*|/\*[\s\S]*?\*/|["'']use (?:client|server)["''];?|export\s+(?:type\s+)?(?:\*(?:\s+as\s+\w+)?|\{[^}]*\})\s+from\s+["''][^"'']+["''];?|import\s+(?:type\s+)?(?:\w+|\*\s+as\s+\w+|\{[^}]*\})\s+from\s+["''][^"'']+["''];?|export\s+(?:default\s+\w+|\{[^}]*\});?))+\s*\z'

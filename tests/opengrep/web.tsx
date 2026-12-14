@@ -24,6 +24,8 @@ export function parse(raw: any) {
   // ruleid: ts-ignore
   // @ts-expect-error
   const m: number = company;
+  // ok: ts-ignore
+  // the type comes from the API layer, so no ts-ignore is needed here
   return n;
 }
 
@@ -37,6 +39,8 @@ export function write(node: HTMLElement, html: string) {
   node.innerHTML = html;
   // ok: unsafe-html
   node.textContent = html;
+  // ok: unsafe-html
+  node.innerHTML = "";
 }
 
 export function total(values: number[]) {
@@ -49,4 +53,21 @@ export function total(values: number[]) {
   // the sum stays an integer while every value is one
   for (const value of values) sum += value;
   return sum;
+}
+
+// ruleid: ignore-comment
+/** The client's entry point. @public */
+export const client = { base: "/api" };
+
+// ok: ignore-comment
+/** Sends the invoice to billing@public-sector.example. */
+export const send = () => client;
+
+export function agent(https: { Agent: new (options: object) => object }) {
+  // ruleid: tls-verification-off
+  const insecure = new https.Agent({ keepAlive: true, rejectUnauthorized: false });
+  // ruleid: tls-verification-off
+  process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+  // ok: tls-verification-off
+  return [insecure, new https.Agent({ rejectUnauthorized: true })];
 }
