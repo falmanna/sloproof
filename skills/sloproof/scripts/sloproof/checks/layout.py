@@ -82,6 +82,12 @@ def excluded(app: App) -> list[str]:
     return STACKS.get(app.stack, {}).get("exclude", []) + app.section("layout").get("exclude", [])
 
 
+def kept(app: App, found: list[Diagnostic]) -> list[Diagnostic]:
+    """The findings outside the excluded paths, for a tool that does not leave them all out."""
+    patterns = excluded(app)
+    return [d for d in found if not any(matches(d.path, p) for p in patterns)]
+
+
 def _addons_path(app: App, directory: str, entries: set[str]) -> bool:
     """An Odoo addons directory: Odoo's addons path needs its addons side by side."""
     base = app.dir / directory

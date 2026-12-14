@@ -108,8 +108,7 @@ def _dart(app: App) -> list[Diagnostic]:
         return []
     program = dart_program(app, EXTRACTORS / "dart", "complexity")
     found = parse_dart(run([*program, str(app.dir), *targets], app.dir, {0}).stdout, limits(app))
-    excluded = layout.excluded(app)
-    return [d for d in found if not any(layout.matches(d.path, p) for p in excluded)]
+    return layout.kept(app, found)
 
 
 def parse_phpmd(text: str, root: Path) -> list[Diagnostic]:

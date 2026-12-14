@@ -1,5 +1,8 @@
 """Each check that runs a tool, run with that tool on a small app that breaks its rule once:
-installing the tool, running it and reading its output works on this platform.
+installing the tool, running it and reading its output works on this platform. Each app also
+breaks the rule under a path it excludes and outside its roots, and each app's tests run again
+with the app in a subfolder of its repository, where a tool that roots paths at the git root
+reads the wrong files.
 
 They download and install the pinned tools, so they run only with SLOPROOF_TOOL_TESTS=1
 (CI sets it on Linux, macOS and Windows). A stack whose runtime is missing (PHP and Composer, Dart)
@@ -61,54 +64,86 @@ def discounted(rows):
 """
 
 
-def make_app(files: dict[str, str], stack: str) -> App:
-    root = Path(tempfile.mkdtemp(prefix="es-tools-"))
-    for path, text in files.items():
-        (root / path).parent.mkdir(parents=True, exist_ok=True)
-        (root / path).write_text(textwrap.dedent(text).lstrip(), encoding="utf-8")
-    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-    return App(root, stack)
-
-
 def rules(found) -> set[tuple[str, str]]:
     return {(d.path, d.rule) for d in found}
 
 
+class ToolTest(unittest.TestCase):
+    PLACE = "."
+    """Where the app sits in its git repository."""
+
+    def make_app(self, files: dict[str, str], stack: str) -> App:
+        repo = Path(tempfile.mkdtemp(prefix="es-tools-"))
+        self.addCleanup(shutil.rmtree, repo, ignore_errors=True)
+        root = repo / self.PLACE
+        for path, text in files.items():
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text(textwrap.dedent(text).lstrip(), encoding="utf-8")
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        return App(root, stack)
+
+    def assertLeftOut(self, found, *prefixes: str):
+        self.assertEqual([d.path for d in found if d.path.startswith(prefixes)], [])
+
+
+def in_subfolder(test: type[ToolTest]) -> type[ToolTest]:
+    """The same tests with the app in a subfolder of its repository, as in a monorepo."""
+    return type(test.__name__.replace("Test", "InSubfolderTest"), (test,), {"PLACE": "apps/web"})
+
+
 @unittest.skipUnless(ENABLED, "set SLOPROOF_TOOL_TESTS=1 to install and run the tools")
-class OdooToolsTest(unittest.TestCase):
+class OdooToolsTest(ToolTest):
     def test_ruff_complexity_and_duplication(self):
-        app = make_app(
+        wide = COPIED_PY + "\n\ndef wide(a, b, c, d, e, f, g, h, i, j, k):\n    return a\n"
+        app = self.make_app(
             {
-                "addons/sale_x/models/a.py": COPIED_PY
-                + "\n\ndef wide(a, b, c, d, e, f, g, h, i, j, k):\n    return a\n",
+                ".sloproof/config.toml": '[layout]\nexclude = ["addons/legacy/**"]\n',
+                "addons/sale_x/models/a.py": wide,
                 "addons/sale_x/models/b.py": COPIED_PY,
+                "addons/sale_x/migrations/1.0/pre-migrate.py": wide,
+                "addons/legacy/models/c.py": wide,
             },
             "odoo",
         )
-        self.assertIn(("addons/sale_x/models/a.py", "PLR0913"), rules(complexity.check(app)))
-        self.assertIn(
-            ("addons/sale_x/models/b.py", "duplicate-code"), rules(duplication.check(app))
-        )
+        excluded = ("addons/legacy/", "addons/sale_x/migrations/")
+        found = complexity.check(app)
+        self.assertIn(("addons/sale_x/models/a.py", "PLR0913"), rules(found))
+        self.assertLeftOut(found, *excluded)
+        found = duplication.check(app)
+        self.assertIn(("addons/sale_x/models/b.py", "duplicate-code"), rules(found))
+        self.assertLeftOut(found, *excluded)
         self.assertEqual(tools.ruff(app), [])
 
 
 @unittest.skipUnless(ENABLED, "set SLOPROOF_TOOL_TESTS=1 to install and run the tools")
-class WebToolsTest(unittest.TestCase):
+class WebToolsTest(ToolTest):
     def test_react(self):
-        app = make_app(
+        wide = (
+            COPIED_TS
+            + "\nexport const wide = (a: any, b: 1, c: 1, d: 1, e: 1, f: 1, g: 1, h: 1, i: 1, j: 1, k: 1) => a;\n"
+        )
+        app = self.make_app(
             {
-                "src/a.ts": COPIED_TS
-                + "\nexport const wide = (a: any, b: 1, c: 1, d: 1, e: 1, f: 1, g: 1, h: 1, i: 1, j: 1, k: 1) => a;\n",
+                ".sloproof/config.toml": '[layout]\nexclude = ["src/legacy/**"]\n',
+                "src/a.ts": wide,
                 "src/b.ts": COPIED_TS,
+                "src/legacy/old.ts": wide,
+                "scripts/build.ts": wide,
             },
             "react",
         )
-        self.assertIn(("src/a.ts", "max-params"), rules(complexity.check(app)))
-        self.assertIn(("src/b.ts", "duplicate-code"), rules(duplication.check(app)))
-        self.assertIn(("src/a.ts", "explicit-any"), rules(opengrep.check(app)))
+        found = complexity.check(app)
+        self.assertIn(("src/a.ts", "max-params"), rules(found))
+        self.assertLeftOut(found, "src/legacy/", "scripts/")
+        found = duplication.check(app)
+        self.assertIn(("src/b.ts", "duplicate-code"), rules(found))
+        self.assertLeftOut(found, "src/legacy/", "scripts/")
+        found = opengrep.check(app)
+        self.assertIn(("src/a.ts", "explicit-any"), rules(found))
+        self.assertLeftOut(found, "src/legacy/", "scripts/")
 
     def test_node_layers(self):
-        app = make_app(
+        app = self.make_app(
             {
                 ".sloproof/config.toml": """
                     stack = "node"
@@ -158,12 +193,23 @@ class WebToolsTest(unittest.TestCase):
         }
         </script>
         """
-        app = make_app({"src/pages/Page.vue": page}, "vue")
-        self.assertIn(("src/pages/Page.vue", "complexity"), rules(complexity.check(app)))
-        self.assertIn(("src/pages/Page.vue", "unsafe-html-vue"), rules(opengrep.check(app)))
+        app = self.make_app(
+            {
+                ".sloproof/config.toml": '[layout]\nroots = ["resources/js"]\n',
+                "resources/js/pages/Page.vue": page,
+                "src/pages/Page.vue": page,
+            },
+            "vue",
+        )
+        found = complexity.check(app)
+        self.assertIn(("resources/js/pages/Page.vue", "complexity"), rules(found))
+        self.assertLeftOut(found, "src/")
+        found = opengrep.check(app)
+        self.assertIn(("resources/js/pages/Page.vue", "unsafe-html-vue"), rules(found))
+        self.assertLeftOut(found, "src/")
 
     def test_knip_keeps_its_entries_and_adds_vue_pages_and_layouts(self):
-        app = make_app(
+        app = self.make_app(
             {
                 "package.json": '{"name": "web", "private": true, "dependencies": {"vue": "^3"}}',
                 "src/pages/index.vue": """
@@ -186,7 +232,7 @@ class WebToolsTest(unittest.TestCase):
 
 @unittest.skipUnless(ENABLED, "set SLOPROOF_TOOL_TESTS=1 to install and run the tools")
 @unittest.skipUnless(shutil.which("composer"), "PHP and Composer are not installed")
-class LaravelToolsTest(unittest.TestCase):
+class LaravelToolsTest(ToolTest):
     def test_phpmd_and_opengrep(self):
         service = """
         <?php
@@ -201,11 +247,21 @@ class LaravelToolsTest(unittest.TestCase):
             }
         }
         """
-        app = make_app({"app/Services/ReportService.php": service}, "laravel")
-        found = rules(complexity.check(app))
-        self.assertIn(("app/Services/ReportService.php", "ExcessiveParameterList"), found)
-        found = rules(opengrep.check(app))
-        self.assertIn(("app/Services/ReportService.php", "env-outside-config"), found)
+        app = self.make_app(
+            {
+                ".sloproof/config.toml": '[layout]\nexclude = ["app/Legacy/**"]\n',
+                "app/Services/ReportService.php": service,
+                "app/Legacy/ReportService.php": service,
+                "database/migrations/2024_01_01_000000_report.php": service,
+            },
+            "laravel",
+        )
+        found = complexity.check(app)
+        self.assertIn(("app/Services/ReportService.php", "ExcessiveParameterList"), rules(found))
+        self.assertLeftOut(found, "app/Legacy/", "database/migrations/")
+        found = opengrep.check(app)
+        self.assertIn(("app/Services/ReportService.php", "env-outside-config"), rules(found))
+        self.assertLeftOut(found, "app/Legacy/")
 
     def test_phpmd_measures_a_rewritten_method_as_it_is_now(self):
         # PDepend served the old method from its cache while an unchanged file extended its class.
@@ -214,7 +270,7 @@ class LaravelToolsTest(unittest.TestCase):
         method = "<?php\nclass Label\n{\n    public function of($m)\n    {\n%s\n    }\n}\n"
         child = "<?php\nclass ShortLabel extends Label\n{\n}\n"
         files = {path: method % f"{branches}\nreturn 0;", "app/Services/ShortLabel.php": child}
-        app = make_app(files, "laravel")
+        app = self.make_app(files, "laravel")
         shared = {"SLOPROOF_CACHE": str(cache_dir())}
         with (
             tempfile.TemporaryDirectory() as pdepend,
@@ -227,17 +283,18 @@ class LaravelToolsTest(unittest.TestCase):
 
 @unittest.skipUnless(ENABLED, "set SLOPROOF_TOOL_TESTS=1 to install and run the tools")
 @unittest.skipUnless(shutil.which("dart"), "Dart is not installed")
-class FlutterToolsTest(unittest.TestCase):
+class FlutterToolsTest(ToolTest):
     def test_dart_complexity(self):
         branches = "\n".join(f"  if (m == {i}) return '{i}';" for i in range(16))
-        app = make_app(
-            {"lib/label.dart": f"String label(int m) {{\n{branches}\n  return '';\n}}\n"}, "flutter"
-        )
-        self.assertIn(("lib/label.dart", "complexity"), rules(complexity.check(app)))
+        label = f"String label(int m) {{\n{branches}\n  return '';\n}}\n"
+        app = self.make_app({"lib/label.dart": label, "lib/generated/label.dart": label}, "flutter")
+        found = complexity.check(app)
+        self.assertIn(("lib/label.dart", "complexity"), rules(found))
+        self.assertLeftOut(found, "lib/generated/")
 
 
 @unittest.skipUnless(ENABLED, "set SLOPROOF_TOOL_TESTS=1 to install and run the tools")
-class PlatformToolsTest(unittest.TestCase):
+class PlatformToolsTest(ToolTest):
     def test_actionlint_runs_the_pinned_shellcheck(self):
         workflow = """
         on: push
@@ -247,7 +304,7 @@ class PlatformToolsTest(unittest.TestCase):
             steps:
               - run: BUMP=patch
         """
-        app = make_app({".github/workflows/a.yml": workflow}, "platform")
+        app = self.make_app({".github/workflows/a.yml": workflow}, "platform")
         found = tools.actionlint(app)
         self.assertIn(("shellcheck", ".github/workflows/a.yml"), {(d.rule, d.path) for d in found})
         self.assertIn("SC2209", " ".join(d.message for d in found))
@@ -263,12 +320,26 @@ class PlatformToolsTest(unittest.TestCase):
           }
         }
         """
-        app = make_app(
-            {"Dockerfile": "FROM alpine:3.20\nRUN echo hi\n", "web/package-lock.json": lock},
+        app = self.make_app(
+            {
+                ".sloproof/config.toml": '[security]\nexclude = ["docs/samples/**"]\n',
+                "Dockerfile": "FROM alpine:3.20\nRUN echo hi\n",
+                "web/package-lock.json": lock,
+                "docs/samples/package-lock.json": lock,
+            },
             "platform",
         )
         self.assertIn(("Dockerfile", "DS-0002"), rules(security.misconfig(app)))
-        self.assertIn("web/package-lock.json", {d.path for d in security.vulnerabilities(app)})
+        found = security.vulnerabilities(app)
+        self.assertIn("web/package-lock.json", {d.path for d in found})
+        self.assertLeftOut(found, "docs/samples/")
+
+
+# The platform checks read the repository itself, so they have no subfolder case.
+OdooToolsInSubfolderTest = in_subfolder(OdooToolsTest)
+WebToolsInSubfolderTest = in_subfolder(WebToolsTest)
+LaravelToolsInSubfolderTest = in_subfolder(LaravelToolsTest)
+FlutterToolsInSubfolderTest = in_subfolder(FlutterToolsTest)
 
 
 if __name__ == "__main__":
