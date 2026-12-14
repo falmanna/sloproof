@@ -84,7 +84,9 @@ def _workflow(
     scope = ""
     if not platform:
         # A failed scope job leaves `run` empty: the check runs, as a skipped one would pass.
-        condition = "    needs: scope\n    if: ${{ !cancelled() && needs.scope.outputs.run != 'false' }}\n"
+        condition = (
+            "    needs: scope\n    if: ${{ !cancelled() && needs.scope.outputs.run != 'false' }}\n"
+        )
         scope = f"""  scope:
     name: what the change reaches
     runs-on: ubuntu-latest

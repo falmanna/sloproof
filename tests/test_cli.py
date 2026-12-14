@@ -195,6 +195,13 @@ class AnyLayoutTest(unittest.TestCase):
         )
         self.assertEqual(code, 0)
 
+    def test_a_stack_for_one_run_and_a_directory_that_is_not_there(self):
+        code, out = self.run_cli("check", str(self.app), "--only", "layout", "--set", 'stack="vue"')
+        self.assertIn("vue checks", out)
+        code, out = self.run_cli("check", str(self.app / "missing"), "--only", "layout")
+        self.assertEqual(code, 2)
+        self.assertIn("missing is not a directory", out)
+
     def test_two_stacks_in_one_app_keep_their_baselines_apart(self):
         (self.app / ".sloproof").mkdir()
         (self.app / ".sloproof" / "config.toml").write_text(
