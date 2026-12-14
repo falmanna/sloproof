@@ -96,7 +96,10 @@ class SyncTest(unittest.TestCase):
             "run: python3 .claude/skills/sloproof/scripts/run changed apps/web",
             web,
         )
-        self.assertIn("    needs: scope\n    if: needs.scope.outputs.run == 'true'\n", web)
+        self.assertIn(
+            "    needs: scope\n    if: ${{ !cancelled() && needs.scope.outputs.run != 'false' }}\n",
+            web,
+        )
         self.assertIn('node-version: "24"', web)
         self.assertIn("working-directory: apps/web", web)
         self.assertIn(

@@ -12,7 +12,8 @@ concurrency:
 
 jobs:
   scope:
-    # Docs alone change nothing the tests read: `changed .` says whether the code did.
+    # Docs alone change nothing the tests read: `changed .` says whether the code did. If it
+    # fails, `run` is empty and the jobs run: a skipped required job would count as passed.
     name: what the change reaches
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -29,7 +30,7 @@ jobs:
   lint:
     name: ruff
     needs: scope
-    if: needs.scope.outputs.run == 'true'
+    if: ${{ !cancelled() && needs.scope.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -43,7 +44,7 @@ jobs:
     # Every tool is installed and run for real here, on each platform the standard supports.
     name: Tests on ${{ matrix.os }}
     needs: scope
-    if: needs.scope.outputs.run == 'true'
+    if: ${{ !cancelled() && needs.scope.outputs.run != 'false' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
