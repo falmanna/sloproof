@@ -249,6 +249,38 @@ class TamperTest(unittest.TestCase):
             ],
         )
 
+    def test_php_test_forms_queries_and_coverage_are_read_for_what_they_are(self):
+        marked = (
+            "<?php\nclass RefundTest extends TestCase\n{\n    #[Test]\n"
+            "    public function it_refunds(): void\n    {\n        $this->assertTrue(true);\n    }\n\n"
+            "    /** @test */\n    public function it_voids(): void\n    {\n        $this->assertTrue(true);\n    }\n}\n"
+        )
+        self.assertEqual(tamper._cases(marked), ["it_refunds", "it_voids"])
+        pest = (
+            "it('rejects a negative amount', function () {\n    Money::of(-1);\n})"
+            "->throws(InvalidArgumentException::class);\n"
+            "it('pages', function () {\n    expect(User::query()->skip(10)->take(10)->get())->toBeEmpty();\n});\n"
+        )
+        self.assertEqual(tamper.compare_tests("tests/Unit/MoneyTest.php", "", pest), [])
+        skipped = "it('pages', function () {\n    expect(1)->toBe(1);\n})->skip('flaky');\n"
+        self.assertEqual(
+            [d.rule for d in tamper.compare_tests("tests/Unit/PageTest.php", "", skipped)],
+            ["test-skipped"],
+        )
+        config = (
+            "export default defineConfig({ test: { coverage: { exclude: ['src/gen/**'] } } });\n"
+        )
+        self.assertEqual(tamper.compare_test_config("vitest.config.ts", "", config), [])
+
+    def test_test_commands_in_a_run_block_count_as_run(self):
+        one = "jobs:\n  t:\n    steps:\n      - run: npm ci\n      - run: npm test\n"
+        block = "jobs:\n  t:\n    steps:\n      - run: |\n          npm ci\n          npm test\n"
+        lint = "jobs:\n  t:\n    steps:\n      - run: |\n          npm ci\n          npm run lint\n"
+        self.assertEqual(tamper.compare_workflow("ci.yml", one, block), [])
+        self.assertEqual(
+            [d.rule for d in tamper.compare_workflow("ci.yml", block, lint)], ["ci-tests-removed"]
+        )
+
     def test_a_merge_in_progress_leaves_out_what_the_base_changed(self):
         self.git("checkout", "-q", "main")
         (self.root / "addons/report/tests/test_other.py").unlink()
