@@ -391,6 +391,11 @@ class ConfigLoosenedTest(unittest.TestCase):
         self.assertEqual(rules(".sloproof/phpstan.neon", "", "parameters:\n    level: 5\n"), [])
         neon = "parameters:\n    level: 0\n    ignoreErrors:\n        - '#.*#'\n"
         self.assertEqual(rules(".sloproof/phpstan.neon", "", neon), ["lint-config-loosened"])
+        paths = "parameters:\n    level: 5\n    paths:\n        - %currentWorkingDirectory%/app/Models\n"
+        self.assertEqual(rules(".sloproof/phpstan.neon", "", paths), ["lint-config-loosened"])
+        wider = "parameters:\n    level: 5\n    paths:\n        - app\n        - routes\n"
+        self.assertEqual(rules(".sloproof/phpstan.neon", "", wider), [])
+        self.assertEqual(rules(".sloproof/phpstan.neon", wider, paths), ["lint-config-loosened"])
         strict = '{"compilerOptions": {"strict": true}}'
         self.assertEqual(
             rules("tsconfig.json", strict, '{"compilerOptions": {}}'), ["lint-config-loosened"]

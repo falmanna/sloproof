@@ -73,6 +73,7 @@ ITEM = re.compile(r"[\"'][^\"'\n]*[\"']|^[ \t]*-[ \t]*[^\s\"']", re.MULTILINE)
 RUFF_CONFIG = re.compile(r"(^|/)\.sloproof/ruff\.toml$")
 PHPSTAN_CONFIG = re.compile(r"(^|/)\.sloproof/phpstan\.neon$")
 PHPSTAN_LEVEL = re.compile(r"^\s*level\s*:\s*(\d+|max)\b", re.MULTILINE)
+PHPSTAN_PATHS = re.compile(r"^([ \t]*)paths\s*:[ \t]*\n((?:\1[ \t]+-[^\n]*\n?)+)", re.MULTILINE)
 STOCK = re.compile(r"(?:^|/)\.sloproof/((?:ruff\.toml|pint\.json|dependency-cruiser\.cjs))$")
 CONFIG = re.compile(r"(^|/)\.sloproof/config\.toml$")
 
@@ -137,6 +138,8 @@ def _looser_file(path: str, before: str, after: str) -> int:
     looser = _ruff_looser(before, after) if RUFF_CONFIG.search(path) else 0
     if PHPSTAN_CONFIG.search(path):
         looser += _phpstan_level(after) < _phpstan_level(before)
+        was, now = _phpstan_paths(before), _phpstan_paths(after)
+        looser += len(was - now) if was is not None and now is not None else 0
     for file, pattern, more in LINT_CONFIGS:
         if file.search(path):
             added = _count(pattern, after) - _count(pattern, before)
@@ -160,6 +163,19 @@ def _phpstan_level(text: str) -> float:
     match = PHPSTAN_LEVEL.search(text)
     level = match.group(1) if match else (tools.PHPSTAN_LEVEL if not text else 0)
     return math.inf if level == "max" else int(level)
+
+
+def _phpstan_paths(text: str) -> set[str] | None:
+    """The paths a PHPStan config analyses, relative to the app; a new one is held to those
+    sloproof analyses. None for a config that names none, which PHPStan refuses to run."""
+    if not text:
+        return set(NARROWS[("laravel", "phpstan-paths")])
+    match = PHPSTAN_PATHS.search(text)
+    if not match:
+        return None
+    items = match.group(2).splitlines()
+    paths = {item.strip().lstrip("-").strip().strip("'\"") for item in items}
+    return {re.sub(r"^%\w+%/|^\./", "", item).rstrip("/") for item in paths if item}
 
 
 def _count(pattern: re.Pattern, text: str) -> int:
