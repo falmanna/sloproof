@@ -100,4 +100,6 @@ def check(app: App) -> list[Diagnostic]:
             cmd += ["--config", str(rendered)]
         if own.exists():
             cmd += ["--config", str(own)]
-        return parse(run([*cmd, "."], app.dir, {0, 1}).stdout, app.dir)
+        found = parse(run([*cmd, "."], app.dir, {0, 1}).stdout, app.dir)
+    # On Windows, Opengrep still reports files under an `--exclude` path such as `src/legacy/**`.
+    return layout.kept(app, found)
