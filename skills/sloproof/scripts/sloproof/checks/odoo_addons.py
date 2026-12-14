@@ -11,6 +11,9 @@ Rules:
 - `addon-dependency`: uses a model, XML id or module of an addon it does not depend on.
 - `addon-undeclared-import`: imports `odoo.addons.X` with X only reached through other addons.
 - `addon-cycle`: the manifests' `depends` form a cycle.
+- `addon-upward-name`: names, in a Python string, an addon that depends on it: a hand-kept list
+  of the addons built on it, which each new one must edit to join (a whole name, a path segment
+  or a dotted part; docstrings left out).
 """
 
 from __future__ import annotations
@@ -26,6 +29,8 @@ from ..deslop.odoo import class_attr, strings
 from ..diagnostics import Diagnostic, ToolError
 
 RELATION_FIELDS = {"Many2one", "One2many", "Many2many"}
+WORD = re.compile(r"\W+")
+"""What separates the names in a string: an addon is named whole, or as a path or dotted part."""
 XML_PATTERNS = [
     ("model", re.compile(r'\bmodel="([a-z_][\w.]*)"')),
     ("model", re.compile(r'<field\s+name="(?:model|res_model)"[^>]*>\s*([a-z_][\w.]*)\s*<')),
@@ -68,7 +73,52 @@ def check(app: App) -> list[Diagnostic]:
             diagnostic = _judge(app, addon, use, addons, owners)
             if diagnostic:
                 diagnostics.append(diagnostic)
-    return diagnostics
+    # A line `addon-dependency` already reports is one finding, not two.
+    reported = {(d.path, d.line) for d in diagnostics}
+    names = _upward_names(app, addons)
+    return diagnostics + [d for d in names if (d.path, d.line) not in reported]
+
+
+def _upward_names(app: App, addons: dict[str, Addon]):
+    """Each string in an addon's Python that names an addon above it: one that depends on it,
+    directly or not, and that it does not depend on."""
+    for addon in addons.values():
+        above = {
+            other.name
+            for other in addons.values()
+            if addon.name in other.closure and other.name not in addon.closure
+        }
+        for path in _python_files(addon) if above else ():
+            tree = _parse(path)
+            for node in _strings(tree) if tree else ():
+                for higher in sorted(above & set(WORD.split(node.value))):
+                    yield Diagnostic(
+                        path_of(app, path),
+                        "addon-upward-name",
+                        f"`{addon.name}` names `{higher}`, which depends on it: a lower addon "
+                        "never lists the addons built on it",
+                        node.lineno,
+                    )
+
+
+def _strings(tree: ast.Module):
+    """The string literals of a module, its docstrings left out."""
+    documented = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+    docstrings = {
+        id(node.body[0].value)
+        for node in ast.walk(tree)
+        if isinstance(node, documented)
+        and node.body
+        and isinstance(node.body[0], ast.Expr)
+        and isinstance(node.body[0].value, ast.Constant)
+    }
+    return [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and id(node) not in docstrings
+    ]
 
 
 def discover(app: App) -> dict[str, Addon]:

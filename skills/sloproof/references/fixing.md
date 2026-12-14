@@ -48,6 +48,7 @@ Per kind of finding, the question to answer before writing code:
 | `no-cross-feature`, `core-not-to-features`, `shared-not-to-features`, `layer-direction` | Is the imported thing really owned by the other feature, or is it shared? Move it to the layer that owns it; do not make the import longer. |
 | `addon-dependency` | Should this addon depend on the other, or should the other call it (hook, event, `_inherit` from the higher addon)? A shared addon never learns a product addon's model: invert the dependency. |
 | `addon-undeclared-import` | Add the addon to `depends`; it is used directly. |
+| `addon-upward-name` | Why does the lower addon know this one? Let each higher addon register itself (a registry model or a hook it fills, a test in its own `tests/`), so a new addon never edits the lower one to join. |
 | `ui-not-to-repository`, `cubit-not-to-flutter`, `seam` | Put the call behind the layer the rule names (the state layer, the top layer, the package's wrapper). |
 | `strict-types` | Add `declare(strict_types=1);` and fix what it surfaces. |
 | `controller-validates`, `controller-queries` | Move the validation into a FormRequest, and the query behind a service. |

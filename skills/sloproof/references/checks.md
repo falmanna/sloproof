@@ -9,7 +9,7 @@ come from [deslop-please](https://github.com/deterministic-machines/deslop-pleas
 | `layout` | this tool | files over 2,000 lines (`long-file`), directories over 30 entries (`wide-directory`) |
 | `ruff` | ruff, [`stacks/odoo/ruff.toml`](../assets/stacks/odoo/ruff.toml) | likely bugs, unused code, commented-out code, SQL built from strings |
 | `ruff-format` | ruff | unformatted files |
-| `odoo-addons` | this tool | an addon using a model, XML id or module of an addon outside its `depends` (`addon-dependency`), importing an addon it reaches only transitively (`addon-undeclared-import`), `depends` cycles (`addon-cycle`) |
+| `odoo-addons` | this tool | an addon using a model, XML id or module of an addon outside its `depends` (`addon-dependency`), importing an addon it reaches only transitively (`addon-undeclared-import`), `depends` cycles (`addon-cycle`), a string naming an addon that depends on it, such as a hand-kept list of the addons built on it (`addon-upward-name`) |
 | `pint` | Pint, pinned, with [`stacks/laravel/pint.json`](../assets/stacks/laravel/pint.json) or the app's `pint.json` | unformatted code, per fixer |
 | `phpstan` | the app's PHPStan with Larastan | type errors, dead code, relations and properties that do not exist, at the app's level (5 by default) |
 | `laravel-layers` | this tool | a layer using one above it (`layer-direction`), a wrapped facade used outside its wrapper (`seam`), controllers validating inline or querying `DB::` (`controller-validates`, `controller-queries`), files without `strict_types` |
