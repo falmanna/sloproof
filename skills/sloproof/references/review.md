@@ -19,7 +19,8 @@ description covers what the change touches. Each rule belongs to one lens, and e
 where finished work most often drifts:
 
 - **Structure** (the shared *Structure* rules): where each new unit sits and what it imports;
-  side effects at its edges.
+  side effects at its edges. A lower module edited to list a new higher one is a hand-kept
+  registry: ask whether the new module could register itself.
 - **Construction** (the shared *Construction* rules): for each new helper, type, wrapper or
   option, check, do not assume, whether the framework or a library already does it, in the
   skills and the library's docs. Two ways to do one thing, a wrapper beside what it wraps, or one
