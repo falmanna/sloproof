@@ -8,11 +8,14 @@ rules:
     paths:
       include: ["*.ts", "*.tsx", "*.mts", "*.cts", "*.vue"]
       exclude: ["*.d.ts", "*.d.mts", "*.d.cts"]
-    patterns:
-      # A type annotation, a generic argument, a union or an intersection, or an `as` cast.
-      - pattern-regex: '(?:[:<]\s*|(?<![|&])[|&]\s*|,\s*(?=any\s*>)|(?<![\w$.])as\s+)any(?![\w$])'
-      # Comments and strings, matched whole, so the `any` of prose and text is no finding.
-      - pattern-not-regex: '//[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*''|`(?:[^`\\]|\\.)*`'
+    pattern-either:
+      - patterns:
+          # A type annotation, a generic argument, a union or an intersection, or an `as` cast.
+          - pattern-regex: '(?:[:<]\s*|(?<![|&])[|&]\s*|,\s*(?=any\s*>)|(?<![\w$.])as\s+)any(?![\w$])'
+          # Comments and strings, matched whole, so the `any` of prose and text is no finding.
+          - pattern-not-regex: '//[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*''|`(?:[^`\\]|\\.)*`'
+      # The same in a Vue template's bound attribute (`:item`, `@click`, `v-if`), code in a string.
+      - pattern-regex: '\s(?:[:@#]|v-[\w-]+)[\w.:\[\]-]*\s*=\s*"[^"]*?(?:(?<![\w$.])as\s+any|<any>|:\s*any)(?![\w$])'
 
   - id: ts-ignore
     message: "`@ts-ignore`, `@ts-expect-error` and `@ts-nocheck` hide a type error instead of fixing it."
@@ -46,12 +49,15 @@ rules:
       - pattern-not: $NODE.innerHTML = ""
 
   - id: unsafe-html-vue
-    message: "`v-html` and a bound `innerHTML` render raw HTML: render text, or sanitise the HTML where it enters the app."
+    message: "`v-html`, a bound `innerHTML`, or HTML written into a node renders raw HTML: render text, or sanitise the HTML where it enters the app."
     severity: ERROR
     languages: [regex]
     paths:
       include: ["*.vue"]
-    pattern-regex: '\s(?:v-html|(?:v-bind)?:(?i:inner-?html))\s*='
+    # The template's bindings, and in a `<script>` block (code before a `</script>`), which
+    # `unsafe-html` cannot parse in a .vue file, what it finds elsewhere; clearing a node with
+    # `= ""` renders nothing.
+    pattern-regex: '\s(?:v-html|(?:v-bind)?:(?i:inner-?html))\s*=|(?:\.(?:inner|outer)HTML\s*=(?!=)(?!\s*(?:""|''''|``)\s*(?:;|\n|$))|\.insertAdjacentHTML\()(?=[\s\S]*</script>)'
 
   - id: tls-verification-off
     message: "TLS verification is off, so any server can pose as this one: keep it on, and give the client the CA it needs."

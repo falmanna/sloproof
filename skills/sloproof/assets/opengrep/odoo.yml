@@ -6,4 +6,8 @@ rules:
     languages: [regex]
     paths:
       include: ["*.py"]
-    pattern-regex: '#\s*(?:(?:ruff|flake8)\s*:\s*)?(?i:noqa)\b|#\s*fmt\s*:\s*(?:off|skip)\b|#\s*(?:ruff\s*:\s*)?isort\s*:\s*(?:skip_file|skip|off)\b|jscpd:ignore-start'
+    patterns:
+      - pattern-regex: '#\s*(?:(?:ruff|flake8)\s*:\s*)?(?i:noqa)\b|#\s*fmt\s*:\s*(?:off|skip)\b|#\s*(?:ruff\s*:\s*)?isort\s*:\s*(?:skip_file|skip|off)\b|jscpd:ignore-start'
+      # Strings, matched whole: a `# noqa` in one is text. A comment is stepped over, so a quote
+      # in it opens no string.
+      - pattern-not-regex: '#[^\n]*(*SKIP)(*FAIL)|"""[\s\S]*?"""|''''''[\s\S]*?''''''|"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*'''

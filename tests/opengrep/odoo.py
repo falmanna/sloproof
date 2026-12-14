@@ -11,6 +11,9 @@ import os  # noqa: F401
 # the totals round half up, as the invoices do
 TOTALS = {"draft": 0, "posted": 1}
 
+# ok: ignore-comment
+HINT = "write the fix, not a # noqa"
+
 # ruleid: ignore-comment
 # fmt: off
 MATRIX = [
