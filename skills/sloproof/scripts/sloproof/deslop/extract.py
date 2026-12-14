@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import shutil
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from ..context import App, run, tsconfig
 from ..diagnostics import ToolError
@@ -23,12 +23,26 @@ def model(app: App) -> Model:
         extractor(app, output)
         if not output.exists():
             raise ToolError("the deslop extractor wrote no model")
-        return read(output)
+        built = read(output)
+    if not built.files:
+        raise ToolError("deslop found no source files: set `src` under [deslop]")
+    return built
+
+
+def _source(app: App, default: str) -> str:
+    return _directory(app, app.section("deslop").get("src", default))
+
+
+def _directory(app: App, given: str) -> str:
+    """A source directory written as the extractors compare paths: `src`, never `./src/`."""
+    directory = PurePosixPath(given.replace("\\", "/")).as_posix()
+    if not (app.dir / directory).is_dir():
+        raise ToolError(f"{given} is not a directory of the app: set `src` under [deslop]")
+    return directory
 
 
 def _typescript(app: App, output: Path) -> None:
-    config = app.section("deslop")
-    source = config.get("src", app.section(app.stack).get("src", "src"))
+    source = _source(app, app.section(app.stack).get("src", "src"))
     project = tsconfig(app)
     if not (app.dir / project).exists():
         raise ToolError(f"{project} not found: set `tsconfig` under [{app.stack}]")
@@ -62,7 +76,7 @@ def _laravel(app: App, output: Path) -> None:
         raise ToolError(
             "Larastan is not installed: `composer require --dev larastan/larastan` in the app"
         )
-    source = app.section("deslop").get("src", "app")
+    source = _source(app, "app")
     tmp = cache_dir() / "deslop-php" / hashlib.sha256(str(app.dir).encode()).hexdigest()[:12]
     tmp.mkdir(parents=True, exist_ok=True)
     config = tmp / "phpstan.neon"
@@ -111,7 +125,7 @@ def _flutter(app: App, output: Path) -> None:
     program = dart_program(app, HERE / "dart", "extract")
     if not (app.dir / ".dart_tool" / "package_config.json").exists():
         raise ToolError("the app has no .dart_tool/package_config.json: run `flutter pub get`")
-    source = app.section("deslop").get("src", "lib")
+    source = _source(app, "lib")
     run([*program, str(app.dir), source, str(output)], app.dir, {0})
 
 
@@ -121,7 +135,8 @@ def _odoo(app: App, output: Path) -> None:
     from . import odoo
 
     roots = app.section("deslop").get("src") or app.section("odoo").get("addons", ["."])
-    built = odoo.build(app.dir, [roots] if isinstance(roots, str) else roots)
+    roots = [roots] if isinstance(roots, str) else roots
+    built = odoo.build(app.dir, [_directory(app, root) for root in roots])
     output.write_text(json.dumps(_as_json(built)), encoding="utf-8")
 
 

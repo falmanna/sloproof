@@ -8,6 +8,7 @@ from pathlib import Path
 
 from sloproof.context import App
 from sloproof.deslop import check, findings, odoo
+from sloproof.diagnostics import ToolError
 
 
 class Case(unittest.TestCase):
@@ -236,6 +237,23 @@ class CheckTest(Case):
             'stack = "odoo"\n[deslop]\nsrc = "src"\nrules = ["tangle"]\n', encoding="utf-8"
         )
         self.assertEqual(check(App(self.root)), [])
+
+    def test_src_is_read_however_it_is_written_and_a_wrong_one_fails(self):
+        self.project(
+            {
+                "src/socket.py": "from .kinds import Stream\nLIMIT = 4\ndef open_(s: Stream):\n    return s\n",
+                "src/kinds.py": "from .socket import LIMIT\nclass Stream:\n    pass\ndef fits(n):\n    return n < LIMIT\n",
+                "docs/.keep": "",
+            }
+        )
+        config = self.root / ".sloproof/config.toml"
+        config.parent.mkdir()
+        config.write_text('stack = "odoo"\n[deslop]\nsrc = "./src/"\n', encoding="utf-8")
+        self.assertEqual([f.rule for f in check(App(self.root))], ["module-cycle"])
+        for src, error in [("srcs", "srcs is not a directory"), ("docs", "no source files")]:
+            config.write_text(f'stack = "odoo"\n[deslop]\nsrc = "{src}"\n', encoding="utf-8")
+            with self.assertRaisesRegex(ToolError, error):
+                check(App(self.root))
 
 
 if __name__ == "__main__":
