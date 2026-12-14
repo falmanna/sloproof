@@ -227,17 +227,39 @@ class LaravelLayersTest(Case):
                 "app/Services/Mail/Mailer.php": (
                     "<?php\ndeclare(strict_types=1);\nnamespace App\\Services\\Mail;\nuse App\\Jobs\\SendMail;\n"
                 ),
+                "app/Services/Billing.php": (
+                    "<?php\ndeclare(strict_types=1);\nnamespace App\\Services;\n"
+                    "use App\\Models\\{Invoice, Line as InvoiceLine};\n"
+                    "use App\\Http\\Requests\\{StoreRequest as Store};\n"
+                ),
+                "app/Services/Orders.php": (
+                    "<?php\ndeclare(strict_types=1);\nnamespace App\\Services;\n"
+                    "use App\\Models\\Order, App\\Http\\Kernel;\n"
+                ),
+                "app/Http/Controllers/ExportController.php": (
+                    "<?php\ndeclare(strict_types=1);\nnamespace App\\Http\\Controllers;\n"
+                    "class ExportController {\n"
+                    "  private array $headers = ['Accept' => 'text/csv, */*', 'X' => '#1 // not a comment'];\n"
+                    "  public function store() { $this->validate(request(), []); }\n"
+                    "  /** the export */\n"
+                    "  public function show() { return DB::table('e')->get(); }\n"
+                    "}\n"
+                ),
             },
         )
         found = laravel_layers.check(App(self.root, "laravel"))
         self.assertEqual(
             self.rules(found),
             [
+                ("app/Http/Controllers/ExportController.php", "controller-queries"),
+                ("app/Http/Controllers/ExportController.php", "controller-validates"),
                 ("app/Http/Controllers/UserController.php", "controller-queries"),
                 ("app/Http/Controllers/UserController.php", "controller-validates"),
                 ("app/Http/Controllers/UserController.php", "seam"),
                 ("app/Jobs/SendMail.php", "strict-types"),
                 ("app/Models/User.php", "layer-direction"),
+                ("app/Services/Billing.php", "layer-direction"),
+                ("app/Services/Orders.php", "layer-direction"),
             ],
         )
 

@@ -27,11 +27,19 @@ from pathlib import Path
 from ..context import SKIP_DIRS, App
 from ..diagnostics import Diagnostic
 
-USE = re.compile(r"^\s*use\s+\\?([A-Z][\w\\]*)(?:\s+as\s+\w+)?\s*;", re.MULTILINE)
+USE = re.compile(r"^\s*use\s+(?:function\s+|const\s+)?([\w\\\s,{}]+?)\s*;", re.MULTILINE)
+"""A `use` statement: one name, a list (`use A, B;`) or a group (`use App\\Http\\{A, B};`)."""
+NAME = re.compile(r"\\?([A-Z][\w\\]*)(?:\s+as\s+\w+)?")
 FQCN = re.compile(r"\\(App(?:\\[A-Z]\w*)+)\b")
 NAMESPACE = re.compile(r"^\s*namespace\s+([\w\\]+)\s*;", re.MULTILINE)
 STRICT = re.compile(r"declare\s*\(\s*strict_types\s*=\s*1\s*\)")
-INLINE_VALIDATION = re.compile(r"\$request->validate\(|\bValidator::make\(|\bvalidator\(")
+INLINE_VALIDATION = re.compile(
+    r"(?:\$\w+|\brequest\(\))->validate(?:WithBag)?\(|\bValidator::make\(|\bvalidator\("
+)
+CODE = re.compile(
+    r"""('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|/\*.*?\*/|(?://|#(?!\[))[^\n]*""", re.DOTALL
+)
+"""A string, kept, or a comment: a `#[Attribute]` is code."""
 RAW_QUERY = re.compile(r"\bDB::")
 LAYERS = {
     "App\\Models": ["App\\Http", "App\\Services", "App\\Repositories"],
@@ -104,17 +112,32 @@ def _php_files(root: Path, app_dir: Path):
 
 
 def _strip_comments(text: str) -> str:
-    """Comments blanked line for line, so line numbers still hold."""
-    text = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.DOTALL)
-    return re.sub(r"(?m)^\s*(//|#(?!\[)).*$", "", text)
+    """Comments blanked line for line, so line numbers still hold; strings kept whole, so a
+    `/*` or `//` inside one starts no comment."""
+    return CODE.sub(lambda m: m.group(1) or "\n" * m.group(0).count("\n"), text)
 
 
 def _uses(code: str) -> list[tuple[str, int]]:
     found = {}
-    for pattern in (USE, FQCN):
-        for match in pattern.finditer(code):
-            found.setdefault(match.group(1), code.count("\n", 0, match.start()) + 1)
+    for match in USE.finditer(code):
+        line = code.count("\n", 0, match.start()) + 1
+        for name in _imported(match.group(1)):
+            found.setdefault(name, line)
+    for match in FQCN.finditer(code):
+        found.setdefault(match.group(1), code.count("\n", 0, match.start()) + 1)
     return sorted(found.items(), key=lambda item: item[1])
+
+
+def _imported(clause: str) -> list[str]:
+    """The names a `use` clause imports, a group's each with its prefix."""
+    prefix, _, group = clause.partition("{")
+    parts = (
+        [prefix + part.strip() for part in group.rstrip("}").split(",")]
+        if group
+        else clause.split(",")
+    )
+    names = [NAME.fullmatch(part.strip()) for part in parts]
+    return [name.group(1) for name in names if name]
 
 
 def _under(name: str, namespace: str) -> bool:
