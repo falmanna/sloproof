@@ -68,6 +68,12 @@ export function buildModel(project: Project): Model {
 		}
 	}
 
+	/** An overload's signature: the function is its implementation, which holds the body. */
+	function overload(node: ts.FunctionDeclaration | ts.MethodDeclaration): boolean {
+		const declarations = (node.name && checker.getSymbolAtLocation(node.name)?.declarations) || [];
+		return !node.body && declarations.some((d) => (ts.isFunctionDeclaration(d) || ts.isMethodDeclaration(d)) && !!d.body);
+	}
+
 	/** The items `statement` defines, as top-level items or as members of a component. */
 	function declare(statement: ts.Statement, owner: NodeId, component?: { item: ItemId; name: string }): void {
 		const member = (node: ts.Node, name: string, body?: FunctionLike): void => {
@@ -79,6 +85,7 @@ export function buildModel(project: Project): Model {
 			add(node, { name: `${component.name}.${name}`, owner, kind, parent: component.item, takesSelf: !!body }, body);
 		};
 		if (ts.isFunctionDeclaration(statement) && statement.name) {
+			if (overload(statement)) return;
 			member(statement, statement.name.text, statement);
 		} else if (ts.isVariableStatement(statement)) {
 			for (const variable of statement.declarationList.declarations) {
@@ -130,6 +137,7 @@ export function buildModel(project: Project): Model {
 				const body = callable(m.initializer);
 				member(m, m.name.getText(), body ? "function" : own ? "field" : "constant", own && !!body, body);
 			} else if (ts.isMethodDeclaration(m) || ts.isGetAccessor(m) || ts.isSetAccessor(m)) {
+				if (ts.isMethodDeclaration(m) && overload(m)) continue;
 				member(m, m.name.getText(), "function", own, m.body ? m : undefined);
 			} else if (ts.isConstructorDeclaration(m)) {
 				constructors.set(type, member(m, "constructor", "function", false));

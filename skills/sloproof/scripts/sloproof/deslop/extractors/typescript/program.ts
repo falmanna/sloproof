@@ -60,7 +60,7 @@ export function loadProject(root: string, source: string, tsconfig: string): Pro
 	});
 	const files = program
 		.getSourceFiles()
-		.filter((sf) => !sf.isDeclarationFile && sourcePath(sf.fileName).startsWith(`${src}/`))
+		.filter((sf) => !sf.isDeclarationFile && sourcePath(sf.fileName).startsWith(`${src}/`) && !test(sf.fileName))
 		.sort((a, b) => a.fileName.localeCompare(b.fileName));
 	return { root, src: source, checker: program.getTypeChecker(), files, scripts };
 }
@@ -84,6 +84,11 @@ export function lineOf(project: Project, node: ts.Node): number {
 export function linesOf(fileName: string): number {
 	const text = fs.readFileSync(sourcePath(fileName), "utf8");
 	return text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
+}
+
+/** A test, which every stack's extractor leaves out: under a `test`, `tests` or `__tests__` directory, or `*.test.*` or `*.spec.*`. */
+function test(file: string): boolean {
+	return /\/(?:tests?|__tests__)\//.test(file) || /\.(?:test|spec)\.[^/]+$/.test(file);
 }
 
 function slash(file: string): string {

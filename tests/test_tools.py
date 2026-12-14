@@ -18,8 +18,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from sloproof import deslop
 from sloproof.checks import complexity, duplication, opengrep, security, tools
 from sloproof.context import App
+from sloproof.deslop import extract
 from sloproof.toolchain import cache_dir
 
 ENABLED = bool(os.environ.get("SLOPROOF_TOOL_TESTS"))
@@ -141,6 +143,44 @@ class WebToolsTest(ToolTest):
         found = opengrep.check(app)
         self.assertIn(("src/a.ts", "explicit-any"), rules(found))
         self.assertLeftOut(found, "src/legacy/", "scripts/")
+
+    def test_deslop_reads_an_overloaded_function_as_one_and_leaves_out_tests(self):
+        app = self.make_app(
+            {
+                "tsconfig.json": '{"compilerOptions": {"strict": true}, "include": ["src"]}',
+                "src/a/f.ts": """
+                    import { g } from "../b/g";
+                    export function f(x: string): string;
+                    export function f(x: number): string;
+                    export function f(x: string | number): string {
+                      return g(String(x));
+                    }
+                """,
+                "src/b/g.ts": """
+                    import { f } from "../a/f";
+                    export const g = (x: string): string => (x.length > 3 ? x : f(x.length + 1));
+                """,
+                "src/cart/cart.ts": """
+                    export class Cart {
+                      items: string[] = [];
+                      add(item: string) {
+                        this.items.push(item);
+                        return this.items.length;
+                      }
+                    }
+                """,
+                "src/cart/cart.test.ts": """
+                    import { Cart } from "./cart";
+                    const cart = new Cart();
+                    cart.items.push("x");
+                """,
+            },
+            "node",
+        )
+        found = [(d.rule, d.path) for d in deslop.check(app)]
+        self.assertEqual(found, [("module-cycle", "src/a"), ("tangle", "src/a/f.ts")])
+        read = [f.path for f in extract.model(app).files]
+        self.assertEqual(read, ["src/a/f.ts", "src/b/g.ts", "src/cart/cart.ts"])
 
     def test_node_layers(self):
         app = self.make_app(
