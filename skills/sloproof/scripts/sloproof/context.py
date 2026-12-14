@@ -207,18 +207,25 @@ def checked_project(app: App) -> str | None:
     path = app.dir / "tsconfig.json"
     if not path.exists():
         return None
-    text = re.sub(
-        r"(?m)^\s*//[^\n]*$|/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.DOTALL
-    )
-    try:
-        config = json.loads(re.sub(r",(\s*[}\]])", r"\1", text))
-    except json.JSONDecodeError:
-        return None
+    config = read_jsonc(path)
     if config.get("files") != [] or not config.get("references"):
         return None
     refs = [ref["path"] for ref in config["references"]]
     chosen = next((r for r in refs if "app" in r), refs[0])
     return chosen if chosen.endswith(".json") else f"{chosen}/tsconfig.json"
+
+
+JSONC = re.compile(r'("(?:[^"\\\n]|\\.)*")|//[^\n]*|/\*.*?\*/|,(?=\s*[}\]])', re.DOTALL)
+"""A string, kept whole, or what JSON with comments adds to JSON: a comment or a trailing comma."""
+
+
+def read_jsonc(path: Path) -> Any:
+    """A JSON file that may hold comments and trailing commas, as `tsconfig.json` does."""
+    text = JSONC.sub(lambda m: m.group(1) or "", path.read_text(encoding="utf-8-sig"))
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as error:
+        raise ToolError(f"{path.name} cannot be read: {error}") from error
 
 
 def run(

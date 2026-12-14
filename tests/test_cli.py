@@ -279,6 +279,7 @@ class AnyLayoutTest(unittest.TestCase):
 class TypecheckProjectTest(unittest.TestCase):
     def test_a_solution_tsconfig_checks_its_app_project(self):
         from sloproof.context import App, checked_project
+        from sloproof.diagnostics import ToolError
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -288,8 +289,18 @@ class TypecheckProjectTest(unittest.TestCase):
                 encoding="utf-8",
             )
             self.assertEqual(checked_project(App(root, "vue")), "./tsconfig.app.json")
+            (root / "tsconfig.json").write_text(
+                '\ufeff{"files": [], /* "files": ["x"] */ "references": [\n'
+                '  {"path": "./tsconfig.app.json"}, // the app\n'
+                '  {"path": "./tsconfig.node.json"}\n], "description": "a // b, /* c */"}',
+                encoding="utf-8",
+            )
+            self.assertEqual(checked_project(App(root, "vue")), "./tsconfig.app.json")
             (root / "tsconfig.json").write_text('{"include": ["src"]}', encoding="utf-8")
             self.assertIsNone(checked_project(App(root, "vue")))
+            (root / "tsconfig.json").write_text('{"files": [] "references": []}', encoding="utf-8")
+            with self.assertRaisesRegex(ToolError, "tsconfig.json cannot be read"):
+                checked_project(App(root, "vue"))
 
 
 class ChangedTest(unittest.TestCase):
