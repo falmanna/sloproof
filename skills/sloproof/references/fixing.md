@@ -42,7 +42,7 @@ Per kind of finding, the question to answer before writing code:
 
 | Finding | Ask |
 |---|---|
-| `module-cycle`, `tangle`, `addon-cycle` | What is the intended layer of each module or thing? Which one belongs lower? The lower one must not know the higher: move what it borrows down to where it belongs, or pass it in from above. The cheapest tie, listed first, is usually the one to cut. |
+| `module-cycle`, `tangle`, `addon-cycle`, `knip` (`cycles`) | What is the intended layer of each module or thing? Which one belongs lower? The lower one must not know the higher: move what it borrows down to where it belongs, or pass it in from above. The cheapest tie, listed first, is usually the one to cut. |
 | `field-leak` | Why does the field exist, and what do all its outside users do with it? Give the class the operation they perform, and change every caller together, not one leak at a time. |
 | `shallow-module` | What do callers outside the directory actually need? Hide the rest behind a few operations that do the work; an interface as wide as its implementation adds nothing. |
 | `no-cross-feature`, `core-not-to-features`, `shared-not-to-features`, `layer-direction` | Is the imported thing really owned by the other feature, or is it shared? Move it to the layer that owns it; do not make the import longer. |
@@ -89,8 +89,8 @@ Per kind of finding, the question to answer before writing code:
 | `placeholder-comment` | Write the code the comment stands in for, or remove the comment if nothing is missing. |
 | `commented-out-code` | Delete it; git keeps the old version. |
 | `long-file`, `wide-directory` | What are the parts about? Split by topic, so each new file or directory has a name a reader would search for. |
-| `knip` (`exports`, `nsExports`, `types`, `nsTypes`, `files`, `classMembers`, `enumMembers`, `namespaceMembers`, `duplicates`) | Why is it exported? Delete it, or make it private. If the user may mean to keep it for later, ask first (*Ask the user*). |
-| `knip` (`dependencies`, `devDependencies`, `optionalPeerDependencies`, `unlisted`, `binaries`, `unresolved`) | Remove the unused package; add the one the code uses but `package.json` does not list. |
+| `knip` (`exports`, `nsExports`, `types`, `nsTypes`, `files`, `enumMembers`, `namespaceMembers`, `subpaths`, `duplicates`) | Why is it exported? Delete it, or make it private. If the user may mean to keep it for later, ask first (*Ask the user*). |
+| `knip` (`dependencies`, `devDependencies`, `optionalPeerDependencies`, `unlisted`, `binaries`, `unresolved`, `catalog`, `catalogReferences`) | Remove the unused package or catalog entry; add the one the code uses but `package.json` or the workspace's catalog does not list. |
 | `depcruise` `no-orphans` | Delete the module, or wire it where it was meant to be used. Before deleting an "unused" file, make sure the framework does not load it by convention; if it does, propose adding it to `not-orphans` (the user's call). |
 | Formatting (`unformatted`, `format`, Pint's fixer names) | Run the formatter: `ruff format`, `dart format`, `pint`. |
 | Linter rules (`ruff`, `eslint`, `dart-analyze`, `typecheck`, `phpstan`, `actionlint`, `shellcheck`, `zizmor`; their fallbacks `syntax-error`, `parse-error`, `phpstan-error`) | Fix the code the rule points at; read the rule's docs when the fix is not obvious. |
