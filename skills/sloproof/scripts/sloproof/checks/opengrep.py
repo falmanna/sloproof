@@ -80,6 +80,9 @@ def check(app: App) -> list[Diagnostic]:
         "--disable-nosem",
         # Opengrep's own default ignore list leaves out `test/` and `tests/`, which stacks read.
         "--x-ignore-semgrepignore-files",
+        # Opengrep roots `--include` and `--exclude` at the git root; an app may be a subfolder.
+        "--project-root",
+        ".",
     ]
     for rule in app.section("opengrep").get("skip-rules", []):
         cmd += ["--exclude-rule", rule]
