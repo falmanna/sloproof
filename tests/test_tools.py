@@ -116,6 +116,11 @@ class OdooToolsTest(ToolTest):
         self.assertLeftOut(found, *excluded)
         self.assertEqual(tools.ruff(app), [])
 
+    def test_a_file_ruff_cannot_parse_is_one_finding(self):
+        app = self.make_app({"addons/old/a.py": 'print "x"\n', "addons/b.py": "x=1\n"}, "odoo")
+        self.assertEqual([d.path for d in tools.ruff_format(app)], ["addons/b.py"])
+        self.assertIn(("addons/old/a.py", "invalid-syntax"), rules(tools.ruff(app)))
+
 
 @unittest.skipUnless(ENABLED, "set SLOPROOF_TOOL_TESTS=1 to install and run the tools")
 class WebToolsTest(ToolTest):

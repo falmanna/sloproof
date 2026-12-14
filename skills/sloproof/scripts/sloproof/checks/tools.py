@@ -82,9 +82,14 @@ def ruff(app: App) -> list[Diagnostic]:
 
 
 def parse_ruff_format(text: str, root: Path) -> list[Diagnostic]:
-    """One finding per unformatted file, however many places in it would change."""
+    """One finding per unformatted file, however many places in it would change. A file ruff
+    cannot parse is left to `ruff`, which reports it as `invalid-syntax`."""
     files = sorted(
-        {relative(item["filename"], root) for item in _json(text or "[]", "ruff format")}
+        {
+            relative(item["filename"], root)
+            for item in _json(text or "[]", "ruff format")
+            if item.get("code") == "unformatted"
+        }
     )
     return [Diagnostic(path, "unformatted", "not formatted: run `ruff format`") for path in files]
 
@@ -100,7 +105,8 @@ def ruff_format(app: App) -> list[Diagnostic]:
         "--config",
         str(app.config_file("ruff.toml")),
     ]
-    return parse_ruff_format(run(cmd, app.dir, {0, 1}).stdout, app.dir)
+    # 2: a file it cannot parse, still listed in the JSON.
+    return parse_ruff_format(run(cmd, app.dir, {0, 1, 2}).stdout, app.dir)
 
 
 # PHP

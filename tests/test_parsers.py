@@ -33,9 +33,16 @@ class ParserTest(unittest.TestCase):
             [("a/b.py", "F401", 3), ("c.py", "syntax-error", 1)],
         )
 
-    def test_ruff_format_counts_a_file_once(self):
-        text = json.dumps([{"filename": "/repo/app/a.py"}, {"filename": "/repo/app/a.py"}])
-        self.assertEqual(len(tools.parse_ruff_format(text, ROOT)), 1)
+    def test_ruff_format_counts_a_file_once_and_leaves_syntax_errors_to_ruff(self):
+        text = json.dumps(
+            [
+                {"code": "invalid-syntax", "filename": "/repo/app/py2.py"},
+                {"code": "unformatted", "filename": "/repo/app/a.py"},
+                {"code": "unformatted", "filename": "/repo/app/a.py"},
+            ]
+        )
+        found = tools.parse_ruff_format(text, ROOT)
+        self.assertEqual([(d.path, d.rule) for d in found], [("a.py", "unformatted")])
         self.assertEqual(tools.parse_ruff_format("", ROOT), [])
 
     def test_pint_reports_each_fixer(self):
