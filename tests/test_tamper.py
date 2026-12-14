@@ -13,7 +13,7 @@ from unittest import mock
 from sloproof import changes, hotspots
 from sloproof.checks import STACKS, configs, tamper
 from sloproof.cli import main
-from sloproof.context import App
+from sloproof.context import App, stacks_dir
 from sloproof.diagnostics import Diagnostic, ToolError
 
 PEST = """<?php
@@ -362,6 +362,37 @@ class ConfigLoosenedTest(unittest.TestCase):
                 "react.seams.bullmq",
                 "vue.layout.max-lines",
             ],
+        )
+
+    def test_a_first_setting_is_held_against_the_default(self):
+        after = {
+            "stack": "react",
+            "layout": {"roots": ["src/tiny"]},
+            "vue": {"layout": {"extensions": [".vue"]}},
+            "laravel": {"phpstan-paths": ["app/Models"]},
+        }
+        self.assertEqual(
+            configs.loosened_keys({}, after),
+            ["laravel.phpstan-paths", "layout.roots", "vue.layout.extensions"],
+        )
+        wider = {"stack": "react", "layout": {"roots": ["src", "scripts"]}}
+        self.assertEqual(configs.loosened_keys({}, wider), [])
+
+    def test_a_tool_config_copied_into_sloproof_is_held_against_the_stacks(self):
+        def rules(path, before, after):
+            return [d.rule for d in configs.compare(path, before, after)]
+
+        stock = (stacks_dir() / "odoo/ruff.toml").read_text(encoding="utf-8")
+        self.assertEqual(rules(".sloproof/ruff.toml", "", stock), [])
+        self.assertEqual(rules(".sloproof/ruff.toml", stock, ""), [])
+        loose = '[lint]\nselect = ["E9"]\n'
+        self.assertEqual(rules(".sloproof/ruff.toml", "", loose), ["lint-config-loosened"])
+        self.assertEqual(rules(".sloproof/phpstan.neon", "", "parameters:\n    level: 5\n"), [])
+        neon = "parameters:\n    level: 0\n    ignoreErrors:\n        - '#.*#'\n"
+        self.assertEqual(rules(".sloproof/phpstan.neon", "", neon), ["lint-config-loosened"])
+        strict = '{"compilerOptions": {"strict": true}}'
+        self.assertEqual(
+            rules("tsconfig.json", strict, '{"compilerOptions": {}}'), ["lint-config-loosened"]
         )
 
     def test_keys_that_tighten_or_change_nothing_checked(self):
