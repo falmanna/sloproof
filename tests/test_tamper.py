@@ -262,7 +262,8 @@ class TamperTest(unittest.TestCase):
             "it('pages', function () {\n    expect(User::query()->skip(10)->take(10)->get())->toBeEmpty();\n});\n"
         )
         self.assertEqual(tamper.compare_tests("tests/Unit/MoneyTest.php", "", pest), [])
-        skipped = "it('pages', function () {\n    expect(1)->toBe(1);\n})->skip('flaky');\n"
+        # Built from parts, so this file holds no skip marker for tamper to find.
+        skipped = "it('pages', function () {\n    expect(1)->toBe(1);\n})->" + "skip('flaky');\n"
         self.assertEqual(
             [d.rule for d in tamper.compare_tests("tests/Unit/PageTest.php", "", skipped)],
             ["test-skipped"],
