@@ -29,8 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
 
-from . import workflows
-from .context import CONFIG_DIR, SKIP_DIRS, App, read_config, stacks_dir
+from .context import CONFIG_DIR, SKIP_DIRS, App, read_config, stacks_dir, vendored_skill
 from .diagnostics import Diagnostic
 
 INSTRUCTIONS = ("AGENTS.md", "CLAUDE.md", "README.md")
@@ -67,7 +66,7 @@ CLAUDE_MD = "@AGENTS.md\n"
 
 def shared_part(root: Path) -> Part:
     text = (stacks_dir() / "rules.md").read_text(encoding="utf-8", errors="replace")
-    skill = workflows.vendored_skill(root) or SKILL_HOME
+    skill = vendored_skill(root) or SKILL_HOME
     text = text.replace("{skills}", skill.rsplit("/", 1)[0]).replace("{skill}", skill)
     return _part("rules", text, read_config(root).get("rules", {}).get("leave-out", []))
 

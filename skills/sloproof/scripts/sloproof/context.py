@@ -36,13 +36,23 @@ def skill_dir() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
+def vendored_skill(root: Path) -> str | None:
+    """Where this skill sits inside `root`, relative to it; None when the code runs from outside
+    it, or as a package (`uvx`, a virtual environment) rather than from the skill's folder."""
+    if not (skill_dir() / "SKILL.md").is_file():
+        return None
+    try:
+        return skill_dir().resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return None
+
+
 def installed_skill(repo_root: Path) -> str | None:
     """Where this skill sits in the repository, relative to its root, when it is an installed
     copy (under a hidden directory such as `.claude/`, or pinned in `skills-lock.json`) rather
     than the skill's own source; None otherwise."""
-    try:
-        path = skill_dir().resolve().relative_to(repo_root.resolve()).as_posix()
-    except ValueError:
+    path = vendored_skill(repo_root)
+    if path is None:
         return None
     hidden = any(part.startswith(".") for part in path.split("/"))
     return path if hidden or (repo_root / "skills-lock.json").exists() else None

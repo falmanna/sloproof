@@ -15,7 +15,15 @@ from pathlib import Path
 
 from . import baseline, changes, hotspots, init, sync, workflows
 from .checks import CHANGES, NOTICES, SCOPES, STACKS
-from .context import CONFIG_DIR, App, detect, installed_skills, merged, parse_override
+from .context import (
+    CONFIG_DIR,
+    App,
+    detect,
+    installed_skills,
+    merged,
+    parse_override,
+    vendored_skill,
+)
 from .diagnostics import ToolError
 from .report import Report
 
@@ -289,7 +297,7 @@ def _changed(directory: Path) -> int:
     app = App(directory, "platform")
     own = workflows.workflow_path(app.prefix.rstrip("/") or ".")
     also = [own]
-    if skill := workflows.vendored_skill(app.repo_root):
+    if skill := vendored_skill(app.repo_root):
         also.append(f"{skill}/**")
     try:
         run = changes.reaches(app, also, app.config.get("ci", {}).get("watch", []))

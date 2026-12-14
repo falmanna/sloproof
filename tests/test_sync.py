@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from sloproof import sync, workflows
+from sloproof import context, sync
 from sloproof.context import App
 
 
@@ -21,9 +21,15 @@ class SyncTest(unittest.TestCase):
             (self.root / app / ".sloproof/config.toml").write_text(config, encoding="utf-8")
         skill = self.root / ".claude/skills/sloproof"
         skill.mkdir(parents=True)
-        patcher = mock.patch.object(workflows, "skill_dir", return_value=skill)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        (skill / "SKILL.md").write_text("---\nname: sloproof\n---\n", encoding="utf-8")
+        self.skill_at(skill)
+
+    def skill_at(self, skill: Path):
+        """The skill run from `skill`, its assets still read from this repository."""
+        for name, value in [("assets_dir", context.assets_dir()), ("skill_dir", skill)]:
+            patcher = mock.patch.object(context, name, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def tearDown(self):
         self._tmp.cleanup()
@@ -190,8 +196,14 @@ class SyncTest(unittest.TestCase):
         self.assertIn("`No such rule`", unknown[0])
 
     def test_a_skill_outside_the_repository_manages_no_workflow(self):
-        with mock.patch.object(workflows, "skill_dir", return_value=Path("/elsewhere")):
-            self.assertFalse(any(p.startswith(".github") for p in sync.write(self.root)))
+        self.skill_at(Path("/elsewhere"))
+        self.assertFalse(any(p.startswith(".github") for p in sync.write(self.root)))
+
+    def test_a_package_installed_in_the_repository_is_no_skill_of_it(self):
+        packaged = self.root / ".venv/lib/python3.12"
+        (packaged / "site-packages/sloproof").mkdir(parents=True)
+        self.skill_at(packaged)
+        self.assertFalse(any(p.startswith(".github") for p in sync.write(self.root)))
 
     def test_rules_and_workflows_a_repository_leaves_out(self):
         (self.root / ".sloproof").mkdir()
