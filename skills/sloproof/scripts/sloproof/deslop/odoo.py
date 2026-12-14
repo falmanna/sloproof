@@ -156,7 +156,7 @@ class _Builder:
                 text = path.read_text(encoding="utf-8")
                 tree = ast.parse(text, filename=rel)
             except (SyntaxError, UnicodeDecodeError):
-                continue
+                continue  # `ruff` reports the file (`invalid-syntax`, `E902`) in the same run
             directory = os.path.dirname(rel) or "."
             if self.package != "." and not (rel + "/").startswith(self.package + "/"):
                 continue
@@ -424,12 +424,8 @@ class _Builder:
         params = _params(node)
         if not isinstance(expression, ast.Call) or params is None:
             return None
-        passed = [a.id if isinstance(a, ast.Name) else None for a in expression.args]
-        passed += [
-            k.value.id if isinstance(k.value, ast.Name) and k.arg == k.value.id else None
-            for k in expression.keywords
-        ]
-        if passed != params:
+        passed = [_unstarred(a) for a in expression.args] + [k.value for k in expression.keywords]
+        if not all(isinstance(a, ast.Name) and a.id in {*params, "self"} for a in passed):
             return None
         target = self.resolved.get(id(expression.func))
         if target is None or self.items[target].kind != "function":
@@ -839,10 +835,14 @@ def _body(node) -> list[ast.stmt]:
 
 def _params(node) -> list[str] | None:
     args = node.args
-    if args.vararg or args.kwarg:
-        return None
     names = [a.arg for a in [*args.posonlyargs, *args.args, *args.kwonlyargs]]
-    return names[1:] if names and names[0] in ("self", "cls") else names
+    names = names[1:] if names and names[0] in ("self", "cls") else names
+    return [*names, *(a.arg for a in (args.vararg, args.kwarg) if a)]
+
+
+def _unstarred(node: ast.AST) -> ast.AST:
+    """`args` for `*args`: a parameter passed on whole."""
+    return node.value if isinstance(node, ast.Starred) else node
 
 
 def _only_expression(node):

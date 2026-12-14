@@ -149,6 +149,25 @@ class ShallowModuleTest(Case):
         [shallow] = [f for f in found if f.rule == "shallow-module"]
         self.assertEqual(shallow.message, "`src/store` is shallow: it shows 8 of its 8 functions")
 
+    def test_a_call_on_some_of_the_parameters_in_any_order_is_a_forwarder(self):
+        core = "".join(f"def m{i}(a, b):\n    return a - b + {i}\n" for i in range(8))
+        names = ", ".join(f"m{i}" for i in range(8))
+        api = "".join(
+            f"def f{i}(a, b, *rest, c=0):\n    return m{i}(b, a, *rest)\n" for i in range(8)
+        )
+        calls = "".join(f"    f{i}(1, 2)\n" for i in range(8))
+        found = self.project(
+            {
+                "src/store/__init__.py": "",
+                "src/store/core.py": core,
+                "src/store/api.py": f"from .core import {names}\n{api}",
+                "src/app.py": f"from .store.api import {', '.join(f'f{i}' for i in range(8))}\n"
+                f"def run():\n{calls}",
+            }
+        )
+        [shallow] = [f for f in found if f.rule == "shallow-module"]
+        self.assertEqual(shallow.message, "`src/store` is shallow: it shows 8 of its 8 functions")
+
     def test_excluded_code_is_not_counted_as_hidden(self):
         methods = "".join(f"    def m{i}(self):\n        return {i}\n" for i in range(8))
         calls = "".join(f"    s.m{i}()\n" for i in range(8))

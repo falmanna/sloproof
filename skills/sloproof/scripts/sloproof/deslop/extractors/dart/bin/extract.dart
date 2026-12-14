@@ -168,18 +168,17 @@ class Model {
     return itemOf[base];
   }
 
-  /// A body that only calls one function of the app, passing on each of its parameters.
+  /// A body that only calls one function of the app, each argument one of its parameters or
+  /// `this`, in any order, as in deslop-please.
   Map<String, Object?>? forwarder(int item, FunctionBody body, List<Element?> parameters) {
     final call = _onlyExpression(body);
-    if (call is! MethodInvocation || parameters.any((e) => e == null)) return null;
-    final passed = <Element?>[];
+    if (call is! MethodInvocation) return null;
+    final own = parameters.whereType<Element>().map((e) => e.baseElement).toSet();
     for (final argument in call.argumentList.arguments) {
       final Object value = argument is NamedArgument ? argument.argumentExpression : argument;
-      if (value is! SimpleIdentifier) return null;
-      passed.add(value.element?.baseElement);
+      if (value is ThisExpression) continue;
+      if (value is! SimpleIdentifier || !own.contains(value.element?.baseElement)) return null;
     }
-    if (passed.length != parameters.length || passed.toSet().length != passed.length) return null;
-    if (!passed.every((e) => parameters.any((own) => own?.baseElement == e))) return null;
     final target = this.item(call.methodName.element);
     if (target == null || items[target]['kind'] != 'function') return null;
     final fields = <int>[];

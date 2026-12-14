@@ -13,8 +13,8 @@ point knows the language:
 - `references`: every place code names an item: the module it is written in (`from`), the
   innermost item whose definition holds it (`holder`), and for a field whether the code only reads
   its value (`copies`): reads a primitive, or tests a reference without reaching into it.
-- `wrappers`: functions that add nothing of their own. A `forwarder` only calls `target`, passing
-  its parameters on, through the `fields` of `this` it calls on; an `accessor` only hands out or
+- `wrappers`: functions that add nothing of their own. A `forwarder` only calls `target`, with no
+  argument but its parameters or `this`, in any order, through the `fields` of `this` it calls on; an `accessor` only hands out or
   overwrites fields of `this`: `lent` by reference or overwritten, `copied` only by value.
 """
 

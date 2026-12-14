@@ -234,15 +234,18 @@ export function buildModel(project: Project): Model {
 		if (wrapper) model.wrappers.set(item, wrapper);
 	}
 
-	/** A body that only calls one function of the workspace, passing on each of its parameters. */
+	/** A body that only calls one function of the workspace, each argument one of its parameters or `this`, in any order, as in deslop-please. */
 	function forwarder(fn: FunctionLike): Extract<Wrapper, { kind: "forwarder" }> | undefined {
-		const parameters = fn.parameters.filter((p) => !(ts.isIdentifier(p.name) && p.name.text === "this"));
-		if (parameters.some((p) => !ts.isIdentifier(p.name))) return undefined;
 		const call = onlyExpression(fn);
-		if (!call || !ts.isCallExpression(call) || call.arguments.length !== parameters.length) return undefined;
-		const own = parameters.map((p) => checker.getSymbolAtLocation(p.name));
-		const passed = call.arguments.map((a) => (ts.isIdentifier(a) ? checker.getSymbolAtLocation(a) : undefined));
-		if (passed.some((s) => !s || !own.includes(s)) || new Set(passed).size !== passed.length) return undefined;
+		if (!call || !ts.isCallExpression(call)) return undefined;
+		const own = fn.parameters.filter((p) => ts.isIdentifier(p.name)).map((p) => checker.getSymbolAtLocation(p.name));
+		const passes = (argument: ts.Expression): boolean => {
+			const value = ts.isSpreadElement(argument) ? argument.expression : argument;
+			if (value.kind === ts.SyntaxKind.ThisKeyword) return true;
+			const symbol = ts.isIdentifier(value) ? checker.getSymbolAtLocation(value) : undefined;
+			return !!symbol && own.includes(symbol);
+		};
+		if (!call.arguments.every(passes)) return undefined;
 		const callee = call.expression;
 		const target = itemAt(ts.isPropertyAccessExpression(callee) ? callee.name : callee);
 		if (target === undefined || model.items[target]?.kind !== "function") return undefined;
