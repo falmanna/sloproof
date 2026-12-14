@@ -8,7 +8,11 @@ rules:
     paths:
       include: ["*.ts", "*.tsx", "*.mts", "*.cts", "*.vue"]
       exclude: ["*.d.ts", "*.d.mts", "*.d.cts"]
-    pattern-regex: '(?::\s*|(?<![\w$.])as\s+|<)any(?![\w$])'
+    patterns:
+      # A type annotation, a generic argument, a union or an intersection, or an `as` cast.
+      - pattern-regex: '(?:[:<]\s*|(?<![|&])[|&]\s*|,\s*(?=any\s*>)|(?<![\w$.])as\s+)any(?![\w$])'
+      # Comments and strings, matched whole, so the `any` of prose and text is no finding.
+      - pattern-not-regex: '//[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*''|`(?:[^`\\]|\\.)*`'
 
   - id: ts-ignore
     message: "`@ts-ignore`, `@ts-expect-error` and `@ts-nocheck` hide a type error instead of fixing it."

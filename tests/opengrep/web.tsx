@@ -6,6 +6,18 @@ export function parse(raw: any) {
   const company = rows.anyone;
   // ok: explicit-any
   const many: string = company;
+  // ruleid: explicit-any
+  const byId: Record<string, any> = {};
+  // ruleid: explicit-any
+  const either: string | any = many;
+  // ok: explicit-any
+  const label = "Format: any";
+  // ok: explicit-any
+  const hint = `kept as any other row`;
+  // ok: explicit-any
+  /* Accepts: any file the user picks */
+  // ok: explicit-any
+  const found = byId.all || any(either);
   // ruleid: ts-ignore
   // @ts-ignore
   const n: number = company;
