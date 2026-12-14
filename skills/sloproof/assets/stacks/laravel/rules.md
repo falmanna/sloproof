@@ -13,7 +13,7 @@
 - **Configuration is read with `config()`;** `env()` only in `config/`. (`opengrep`)
 - **Long work is queued:** exports, mail, notifications and imports are `ShouldQueue` jobs,
   dispatched `afterCommit`.
-- **Types are strict:** `declare(strict_types=1)` in every file (`laravel-layers`); typed
+- **Types are strict:** `declare(strict_types=1)` in every file under `app/` (`laravel-layers`); typed
   parameters, returns and properties; Larastan clean at the app's level (`phpstan`).
 - **Schema changes are migrations.**
 - Code is formatted by Pint. (`pint`)
