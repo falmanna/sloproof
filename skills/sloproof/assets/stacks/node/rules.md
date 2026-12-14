@@ -5,7 +5,7 @@
   feature. (`depcruise`)
 - **One seam per dependency:** a queue, database driver, HTTP client or SDK is imported only in
   the module that wraps it (the app's `[node.seams]`). (`depcruise`)
-- **No import cycles** (`deslop`), **no unused exports** (`knip`).
+- **No unused exports** (`knip`).
 - **Runtime imports are dependencies, not devDependencies**, so a production install has them.
   (`depcruise`)
 - **Types are strict:** no `any`, no `@ts-ignore` or `@ts-expect-error` (`opengrep`). The app's

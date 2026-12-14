@@ -42,12 +42,13 @@ Per kind of finding, the question to answer before writing code:
 
 | Finding | Ask |
 |---|---|
-| `module-cycle`, `tangle`, `addon-cycle` | What is the intended layer of each module or thing? Which one belongs lower? The lower one must not know the higher: move what it borrows down to where it belongs, or pass it in from above. The cheapest tie, listed first, is usually the one to cut. |
+| `module-cycle`, `tangle`, `addon-cycle`, `knip` (`cycles`) | What is the intended layer of each module or thing? Which one belongs lower? The lower one must not know the higher: move what it borrows down to where it belongs, or pass it in from above. The cheapest tie, listed first, is usually the one to cut. |
 | `field-leak` | Why does the field exist, and what do all its outside users do with it? Give the class the operation they perform, and change every caller together, not one leak at a time. |
 | `shallow-module` | What do callers outside the directory actually need? Hide the rest behind a few operations that do the work; an interface as wide as its implementation adds nothing. |
 | `no-cross-feature`, `core-not-to-features`, `shared-not-to-features`, `layer-direction` | Is the imported thing really owned by the other feature, or is it shared? Move it to the layer that owns it; do not make the import longer. |
 | `addon-dependency` | Should this addon depend on the other, or should the other call it (hook, event, `_inherit` from the higher addon)? A shared addon never learns a product addon's model: invert the dependency. |
 | `addon-undeclared-import` | Add the addon to `depends`; it is used directly. |
+| `addon-upward-name` | Why does the lower addon know this one? Let each higher addon register itself (a registry model or a hook it fills, a test in its own `tests/`), so a new addon never edits the lower one to join. |
 | `ui-not-to-repository`, `cubit-not-to-flutter`, `seam` | Put the call behind the layer the rule names (the state layer, the top layer, the package's wrapper). |
 | `strict-types` | Add `declare(strict_types=1);` and fix what it surfaces. |
 | `controller-validates`, `controller-queries` | Move the validation into a FormRequest, and the query behind a service. |
@@ -65,7 +66,7 @@ Per kind of finding, the question to answer before writing code:
 | `skill-invalid` | Give the front matter the folder's name and a `description` of what the skill covers and when to use it: agents choose a skill by it alone. |
 | `complexity` (`C901`, `PLR0913`, `PLR0915`; `complexity`, `max-params`, `max-statements`; `CyclomaticComplexity`, `ExcessiveParameterList`, `ExcessiveMethodLength`) | What steps does the function take? Give each one a name, as a function beside it; parameters that travel together are one object (a form request, a DTO), and a flag parameter is two functions. |
 | `duplicate-code` | Which copy is the one the code means? Move it to where its responsibility lives (the layer, the feature, the shared kernel) and call it from both places; where the copies differ on purpose, the difference is a parameter. |
-| `ignore-comment` | Delete the comment and fix what it hid, as that finding's row here says. Where it cannot be fixed in this change, ask the user to accept the finding into the baseline instead: a baseline shrinks, a comment stays. |
+| `ignore-comment` | Delete the comment (or the `@public` or `@beta` tag knip honours) and fix what it hid, as that finding's row here says. Where it cannot be fixed in this change, ask the user to accept the finding into the baseline instead: a baseline shrinks, a comment stays. |
 | `explicit-any`, `ts-ignore` | What is the real type? Take it from the library or the API layer; at an untyped boundary, take `unknown` and parse it. |
 | `unsafe-html`, `unsafe-html-vue` | Render text. Where HTML must be rendered, sanitise it in one place, where it enters the app. |
 | `barrel-file` | Delete the file and import from the files that define things. |
@@ -89,11 +90,11 @@ Per kind of finding, the question to answer before writing code:
 | `placeholder-comment` | Write the code the comment stands in for, or remove the comment if nothing is missing. |
 | `commented-out-code` | Delete it; git keeps the old version. |
 | `long-file`, `wide-directory` | What are the parts about? Split by topic, so each new file or directory has a name a reader would search for. |
-| `knip` (`exports`, `nsExports`, `types`, `nsTypes`, `files`, `classMembers`, `enumMembers`, `namespaceMembers`, `duplicates`) | Why is it exported? Delete it, or make it private. If the user may mean to keep it for later, ask first (*Ask the user*). |
-| `knip` (`dependencies`, `devDependencies`, `optionalPeerDependencies`, `unlisted`, `binaries`, `unresolved`) | Remove the unused package; add the one the code uses but `package.json` does not list. |
+| `knip` (`exports`, `nsExports`, `types`, `nsTypes`, `files`, `enumMembers`, `namespaceMembers`, `subpaths`, `duplicates`) | Why is it exported? Delete it, or make it private. If the user may mean to keep it for later, ask first (*Ask the user*). |
+| `knip` (`dependencies`, `devDependencies`, `optionalPeerDependencies`, `unlisted`, `binaries`, `unresolved`, `catalog`, `catalogReferences`) | Remove the unused package or catalog entry; add the one the code uses but `package.json` or the workspace's catalog does not list. |
 | `depcruise` `no-orphans` | Delete the module, or wire it where it was meant to be used. Before deleting an "unused" file, make sure the framework does not load it by convention; if it does, propose adding it to `not-orphans` (the user's call). |
 | Formatting (`unformatted`, `format`, Pint's fixer names) | Run the formatter: `ruff format`, `dart format`, `pint`. |
-| Linter rules (`ruff`, `eslint`, `dart-analyze`, `typecheck`, `phpstan`, `actionlint`, `shellcheck`, `zizmor`; their fallbacks `syntax-error`, `parse-error`, `phpstan-error`) | Fix the code the rule points at; read the rule's docs when the fix is not obvious. |
+| Linter rules (`ruff`, `eslint`, `dart-analyze`, `typecheck`, `phpstan`, `actionlint`, `shellcheck`, `zizmor`; ruff's `invalid-syntax`; their fallbacks `syntax-error`, `parse-error`, `phpstan-error`) | Fix the code the rule points at; read the rule's docs when the fix is not obvious. |
 
 When a structural fix (cycles, cross-feature, addon dependencies, splits) is a redesign the
 shared rules ask about first, stop and show the user the structure before and after as a small

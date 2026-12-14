@@ -82,9 +82,14 @@ def ruff(app: App) -> list[Diagnostic]:
 
 
 def parse_ruff_format(text: str, root: Path) -> list[Diagnostic]:
-    """One finding per unformatted file, however many places in it would change."""
+    """One finding per unformatted file, however many places in it would change. A file ruff
+    cannot parse is left to `ruff`, which reports it as `invalid-syntax`."""
     files = sorted(
-        {relative(item["filename"], root) for item in _json(text or "[]", "ruff format")}
+        {
+            relative(item["filename"], root)
+            for item in _json(text or "[]", "ruff format")
+            if item.get("code") == "unformatted"
+        }
     )
     return [Diagnostic(path, "unformatted", "not formatted: run `ruff format`") for path in files]
 
@@ -100,7 +105,8 @@ def ruff_format(app: App) -> list[Diagnostic]:
         "--config",
         str(app.config_file("ruff.toml")),
     ]
-    return parse_ruff_format(run(cmd, app.dir, {0, 1}).stdout, app.dir)
+    # 2: a file it cannot parse, still listed in the JSON.
+    return parse_ruff_format(run(cmd, app.dir, {0, 1, 2}).stdout, app.dir)
 
 
 # PHP
@@ -313,49 +319,53 @@ KNIP_LABELS = {
     "nsExports": "unused export",
     "nsTypes": "unused exported type",
     "enumMembers": "unused enum member",
-    "classMembers": "unused class member",
     "namespaceMembers": "unused namespace member",
+    "subpaths": "unused subpath export",
     "dependencies": "unused dependency",
     "devDependencies": "unused devDependency",
     "optionalPeerDependencies": "unused peer dependency",
     "unlisted": "dependency not in package.json",
     "binaries": "binary not in package.json",
     "unresolved": "unresolved import",
+    "catalog": "unused catalog entry",
+    "catalogReferences": "catalog entry not in the workspace",
     "duplicates": "exported twice",
+    "cycles": "import cycle",
 }
 
 
 def parse_knip(text: str) -> list[Diagnostic]:
+    """knip's JSON reporter: per file, a list per issue type of `{name, namespace, line, col}`,
+    or, for `duplicates` and `cycles`, of lists of them."""
     data = _json(text, "knip")
     diagnostics = [Diagnostic(path, "files", "unused file") for path in data.get("files", [])]
     for issue in data.get("issues", []):
         path = issue["file"]
-        for kind, value in issue.items():
-            if kind in ("file", "owners"):
+        for kind, items in issue.items():
+            if kind in ("file", "owners") or not isinstance(items, list):
                 continue
-            if kind == "files" and value:
-                diagnostics.append(Diagnostic(path, "files", "unused file"))
+            if kind == "files":
+                diagnostics += [Diagnostic(path, "files", "unused file")] if items else []
                 continue
-            items = value
-            if isinstance(value, dict):
-                items = [
-                    dict(i, name=f"{parent}.{i['name']}")
-                    for parent, members in value.items()
-                    for i in (members.values() if isinstance(members, dict) else members)
-                ]
-            for item in items if isinstance(items, list) else []:
-                if isinstance(item, dict) and "name" in item:
-                    label = KNIP_LABELS.get(kind, kind)
-                    diagnostics.append(
-                        Diagnostic(
-                            path,
-                            kind,
-                            f"{label}: {item['name']}",
-                            item.get("line"),
-                            item.get("col"),
-                        )
-                    )
+            for item in items:
+                diagnostics += _knip_issue(path, kind, item if isinstance(item, list) else [item])
     return diagnostics
+
+
+def _knip_issue(path: str, kind: str, symbols: list) -> list[Diagnostic]:
+    """One finding naming its symbols; an enum or namespace member with what holds it."""
+    names = [
+        f"{s['namespace']}.{s['name']}" if s.get("namespace") else s["name"]
+        for s in symbols
+        if isinstance(s, dict) and s.get("name")
+    ]
+    if not names:
+        return []
+    label = KNIP_LABELS.get(kind, kind)
+    first = symbols[0]
+    return [
+        Diagnostic(path, kind, f"{label}: {', '.join(names)}", first.get("line"), first.get("col"))
+    ]
 
 
 KNIP_CONFIGS = (

@@ -9,7 +9,7 @@ come from [deslop-please](https://github.com/deterministic-machines/deslop-pleas
 | `layout` | this tool | files over 2,000 lines (`long-file`), directories over 30 entries (`wide-directory`) |
 | `ruff` | ruff, [`stacks/odoo/ruff.toml`](../assets/stacks/odoo/ruff.toml) | likely bugs, unused code, commented-out code, SQL built from strings |
 | `ruff-format` | ruff | unformatted files |
-| `odoo-addons` | this tool | an addon using a model, XML id or module of an addon outside its `depends` (`addon-dependency`), importing an addon it reaches only transitively (`addon-undeclared-import`), `depends` cycles (`addon-cycle`) |
+| `odoo-addons` | this tool | an addon using a model, XML id or module of an addon outside its `depends` (`addon-dependency`), importing an addon it reaches only transitively (`addon-undeclared-import`), `depends` cycles (`addon-cycle`), a string naming an addon that depends on it, such as a hand-kept list of the addons built on it (`addon-upward-name`) |
 | `pint` | Pint, pinned, with [`stacks/laravel/pint.json`](../assets/stacks/laravel/pint.json) or the app's `pint.json` | unformatted code, per fixer |
 | `phpstan` | the app's PHPStan with Larastan | type errors, dead code, relations and properties that do not exist, at the app's level (5 by default) |
 | `laravel-layers` | this tool | a layer using one above it (`layer-direction`), a wrapped facade used outside its wrapper (`seam`), controllers validating inline or querying `DB::` (`controller-validates`, `controller-queries`), files without `strict_types` |
@@ -19,7 +19,7 @@ come from [deslop-please](https://github.com/deterministic-machines/deslop-pleas
 | `knip` | knip; a Vue app with no knip config gets `pages/` and `layouts/` as entries | unused files, exports, types and dependencies: an interface wider than its users need |
 | `complexity` | ruff (Odoo), our pinned ESLint with only its size rules (React, Vue, Next.js and Node, `.vue` included), PHPMD (Laravel), our Dart program on the Dart analyzer's parser (Flutter) | functions over the same limits in every stack: 15 branches, 10 parameters, 100 statements (Laravel: 200 lines); set in `[complexity]`. Dart counts positional parameters only and does not count `??` as a branch, its idioms |
 | `duplication` | jscpd | code repeated across the app's source (`duplicate-code`), a finding on each copy; tests and generated files left out |
-| `opengrep` | Opengrep with [`assets/opengrep/`](../assets/opengrep/) and the app's `.sloproof/opengrep.yml`, over each stack's source roots; a `nosemgrep` comment silences nothing | the written rules no linter checks: a comment that silences a finding (`ignore-comment`: `# noqa`, `# fmt: off`, `eslint-disable`, `@phpstan-ignore`, `@SuppressWarnings`, `// ignore:`, `jscpd:ignore`), in every stack; `any` and `@ts-ignore`, raw HTML, barrel files (React), `process.env` outside the env modules and server files without `server-only` (Next.js), `env()` outside `config/`, SQL with interpolated variables, TLS verification off (Laravel) |
+| `opengrep` | Opengrep with [`assets/opengrep/`](../assets/opengrep/) and the app's `.sloproof/opengrep.yml`, over each stack's source roots; a `nosemgrep` comment silences nothing | the written rules no linter checks: a comment that silences a finding (`ignore-comment`: `# noqa`, `# fmt: off`, `# isort: skip`, `eslint-disable`, knip's `@public` and `@beta` tags, `@phpstan-ignore`, `@SuppressWarnings`, `// ignore:`, `jscpd:ignore`), in every stack; `any`, `@ts-ignore` and `@ts-nocheck`, raw HTML, TLS verification off (TypeScript), barrel files (React), `process.env` outside the env modules and server files without `server-only` (Next.js), `env()` outside `config/`, SQL built from variables, TLS verification off (Laravel) |
 | `dart-format` | the app's `dart format` | unformatted files |
 | `dart-analyze` | the app's `dart analyze` and `analysis_options.yaml` | analyzer errors, warnings and lints |
 | `flutter-layers` | this tool | `core/`/`shared/` importing features, one feature importing another, `ui → cubit → data` broken, widgets importing repositories, cubits importing Flutter, a package outside its one wrapper |
@@ -41,9 +41,9 @@ come from [deslop-please](https://github.com/deterministic-machines/deslop-pleas
 ## In GitHub
 
 `sync` writes one workflow per app. Its first job runs `sp changed <app>`; when the change
-reaches the app (its files, files directly in a directory above it, the skill, `[ci] watch`), the second job sets up the
-app's toolchain, caches the pinned linters and runs `sp check <app>`; otherwise it is skipped, which
-counts as passing, so it can be required. The platform
+reaches the app (its files, files directly in a directory above it, its workflow, the skill, `[ci] watch`), or the first job
+fails, the second job sets up the app's toolchain, caches the pinned linters and runs
+`sp check <app>`; otherwise it is skipped, which counts as passing, so it can be required. The platform
 workflow runs on every pull request with the full history, again when its title or description
 is edited, and weekly for new advisories. Findings over the baseline are annotated on their lines
 in "Files changed" (GitHub shows 10 per step; the log has all), a finding about the whole change on the

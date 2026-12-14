@@ -110,6 +110,14 @@ class OdooAddonsTest(Case):
             """,
                 "addons/mid/__manifest__.py": "{'name': 'mid', 'depends': ['base_lib']}",
                 "addons/app/views/note.xml": '<record id="x" model="lib.thing"><field name="a" ref="mid.y"/></record>',
+                "addons/base_lib/tests/test_every_addon.py": """
+                \"\"\"Runs against every addon built on base_lib, such as app.\"\"\"
+                ADDONS = ['mid', 'app']
+                TOURS = 'addons/app/static/tests/tours'
+                REPORT = 'base_lib.report_thing'
+                NOT_A_NAME = 'mid_report'
+            """,
+                "addons/mid/models/hook.py": "LOWER = 'base_lib'\n",
                 "addons/loop_a/__manifest__.py": "{'depends': ['loop_b']}",
                 "addons/loop_b/__manifest__.py": "{'depends': ['loop_a']}",
             },
@@ -122,9 +130,14 @@ class OdooAddonsTest(Case):
             [
                 ("addons/app/models/note.py", "addon-undeclared-import"),
                 ("addons/base_lib/models/thing.py", "addon-dependency"),
+                ("addons/base_lib/tests/test_every_addon.py", "addon-upward-name"),
+                ("addons/base_lib/tests/test_every_addon.py", "addon-upward-name"),
+                ("addons/base_lib/tests/test_every_addon.py", "addon-upward-name"),
                 ("addons/loop_b/__manifest__.py", "addon-cycle"),
             ],
         )
+        named = [d.message.split("`")[3] for d in found if d.rule == "addon-upward-name"]
+        self.assertEqual(sorted(named), ["app", "app", "mid"])
         upward = next(d for d in found if d.rule == "addon-dependency")
         self.assertIn("`base_lib` uses model `app.note` from `app`", upward.message)
         self.assertEqual(upward.line, 6)
@@ -227,17 +240,39 @@ class LaravelLayersTest(Case):
                 "app/Services/Mail/Mailer.php": (
                     "<?php\ndeclare(strict_types=1);\nnamespace App\\Services\\Mail;\nuse App\\Jobs\\SendMail;\n"
                 ),
+                "app/Services/Billing.php": (
+                    "<?php\ndeclare(strict_types=1);\nnamespace App\\Services;\n"
+                    "use App\\Models\\{Invoice, Line as InvoiceLine};\n"
+                    "use App\\Http\\Requests\\{StoreRequest as Store};\n"
+                ),
+                "app/Services/Orders.php": (
+                    "<?php\ndeclare(strict_types=1);\nnamespace App\\Services;\n"
+                    "use App\\Models\\Order, App\\Http\\Kernel;\n"
+                ),
+                "app/Http/Controllers/ExportController.php": (
+                    "<?php\ndeclare(strict_types=1);\nnamespace App\\Http\\Controllers;\n"
+                    "class ExportController {\n"
+                    "  private array $headers = ['Accept' => 'text/csv, */*', 'X' => '#1 // not a comment'];\n"
+                    "  public function store() { $this->validate(request(), []); }\n"
+                    "  /** the export */\n"
+                    "  public function show() { return DB::table('e')->get(); }\n"
+                    "}\n"
+                ),
             },
         )
         found = laravel_layers.check(App(self.root, "laravel"))
         self.assertEqual(
             self.rules(found),
             [
+                ("app/Http/Controllers/ExportController.php", "controller-queries"),
+                ("app/Http/Controllers/ExportController.php", "controller-validates"),
                 ("app/Http/Controllers/UserController.php", "controller-queries"),
                 ("app/Http/Controllers/UserController.php", "controller-validates"),
                 ("app/Http/Controllers/UserController.php", "seam"),
                 ("app/Jobs/SendMail.php", "strict-types"),
                 ("app/Models/User.php", "layer-direction"),
+                ("app/Services/Billing.php", "layer-direction"),
+                ("app/Services/Orders.php", "layer-direction"),
             ],
         )
 

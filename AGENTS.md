@@ -49,7 +49,8 @@ repository that installs them; nothing else is.
   record it there.
 - **Every Opengrep rule enforces a written rule** and cites it back: the rule's line in a
   `rules.md` names `opengrep`, the fixing guide has its row, and `tests/opengrep/` has a case that
-  fires and one that does not (`SLOPROOF_TOOL_TESTS=1` runs them).
+  fires and one that does not, or `test_path_rules` for a rule whose paths its test mode cannot
+  see (`SLOPROOF_TOOL_TESTS=1` runs them).
 - **Every tool version is pinned**, in `assets/tools.toml`, and every action in `workflows.py` and
   `action.yml` by commit. Bump them in a PR of their own: a new linter version can add findings
   to every app's baseline.

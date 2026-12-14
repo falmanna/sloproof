@@ -21,6 +21,7 @@ license (`LICENSE-deslop-please`).
 
 from __future__ import annotations
 
+from dataclasses import replace
 from fnmatch import fnmatchcase
 
 from ..context import App
@@ -60,18 +61,42 @@ def findings(model: Model, wanted=RULES) -> list[rules.Finding]:
 
 
 def _leave_out(model: Model, exclude: list[str], roots: list[str]) -> None:
-    """Drops what excluded code uses and what uses it, and what composition roots use."""
+    """Drops excluded code, with what it uses and what uses it, and what composition roots use."""
 
     def matches(path: str | None, patterns: list[str]) -> bool:
         return bool(path) and any(fnmatchcase(path, p) or path == p for p in patterns)
 
     model.references = [
-        r
-        for r in model.references
-        if not matches(r.file, exclude)
-        and not matches(r.file, roots)
-        and not matches(model.items[r.item].file, exclude)
+        r for r in model.references if not matches(r.file, exclude) and not matches(r.file, roots)
     ]
+    _drop_items(model, {i for i, item in enumerate(model.items) if matches(item.file, exclude)})
+
+
+def _drop_items(model: Model, gone: set[int]) -> None:
+    """The model without the items `gone` and the references to them, its indexes renumbered."""
+    kept = [i for i in range(len(model.items)) if i not in gone]
+    index = {old: new for new, old in enumerate(kept)}
+
+    def moved(item: int | None) -> int | None:
+        return None if item is None else index.get(item)
+
+    model.items = [replace(model.items[i], parent=moved(model.items[i].parent)) for i in kept]
+    model.references = [
+        replace(r, item=index[r.item], holder=moved(r.holder))
+        for r in model.references
+        if r.item in index
+    ]
+    model.wrappers = {
+        index[item]: replace(
+            wrapper,
+            target=moved(wrapper.target),
+            fields=[index[f] for f in wrapper.fields if f in index],
+            lent=[index[f] for f in wrapper.lent if f in index],
+            copied=[index[f] for f in wrapper.copied if f in index],
+        )
+        for item, wrapper in model.wrappers.items()
+        if item in index
+    }
 
 
 def _diagnostic(finding: rules.Finding) -> Diagnostic:

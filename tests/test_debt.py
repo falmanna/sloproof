@@ -49,6 +49,12 @@ class DebtTest(unittest.TestCase):
         self.assertIn("`verdict`", messages[1])
         self.assertIn("no `path`", messages[2])
 
+    def test_a_field_of_the_wrong_type_is_invalid(self):
+        entry = '[[debt]]\nkind = ["test"]\nwhat = "x"\n'
+        messages = [message for _, message in self.found(HEADER + entry)]
+        self.assertEqual(len(messages), 1)
+        self.assertIn("`kind` is not one of", messages[0])
+
     def test_an_entry_naming_a_gone_path_is_reported(self):
         (self.root / "api/tests/test_totals.py").unlink()
         self.assertEqual([rule for rule, _ in self.found(HEADER + TEST)], ["debt-gone"])

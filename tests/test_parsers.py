@@ -33,9 +33,16 @@ class ParserTest(unittest.TestCase):
             [("a/b.py", "F401", 3), ("c.py", "syntax-error", 1)],
         )
 
-    def test_ruff_format_counts_a_file_once(self):
-        text = json.dumps([{"filename": "/repo/app/a.py"}, {"filename": "/repo/app/a.py"}])
-        self.assertEqual(len(tools.parse_ruff_format(text, ROOT)), 1)
+    def test_ruff_format_counts_a_file_once_and_leaves_syntax_errors_to_ruff(self):
+        text = json.dumps(
+            [
+                {"code": "invalid-syntax", "filename": "/repo/app/py2.py"},
+                {"code": "unformatted", "filename": "/repo/app/a.py"},
+                {"code": "unformatted", "filename": "/repo/app/a.py"},
+            ]
+        )
+        found = tools.parse_ruff_format(text, ROOT)
+        self.assertEqual([(d.path, d.rule) for d in found], [("a.py", "unformatted")])
         self.assertEqual(tools.parse_ruff_format("", ROOT), [])
 
     def test_pint_reports_each_fixer(self):
@@ -183,19 +190,24 @@ class ParserTest(unittest.TestCase):
                         "files": [],
                         "exports": [{"name": "FOO", "line": 3, "col": 14}],
                         "types": [{"name": "Bar", "line": 9, "col": 13}],
-                        "enumMembers": {"Color": [{"name": "Red", "line": 2, "col": 3}]},
+                        "enumMembers": [{"namespace": "Color", "name": "Red", "line": 2, "col": 3}],
+                        "duplicates": [
+                            [{"name": "Foo", "line": 3, "col": 14}, {"name": "default"}]
+                        ],
+                        "catalog": [],
                     },
                 ]
             }
         )
         found = tools.parse_knip(text)
         self.assertEqual(
-            [(x.path, x.rule, x.message) for x in found],
+            [(x.path, x.rule, x.message, x.line) for x in found],
             [
-                ("public/sw.js", "files", "unused file"),
-                ("src/a.ts", "exports", "unused export: FOO"),
-                ("src/a.ts", "types", "unused exported type: Bar"),
-                ("src/a.ts", "enumMembers", "unused enum member: Color.Red"),
+                ("public/sw.js", "files", "unused file", None),
+                ("src/a.ts", "exports", "unused export: FOO", 3),
+                ("src/a.ts", "types", "unused exported type: Bar", 9),
+                ("src/a.ts", "enumMembers", "unused enum member: Color.Red", 2),
+                ("src/a.ts", "duplicates", "exported twice: Foo, default", 3),
             ],
         )
 

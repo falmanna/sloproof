@@ -15,7 +15,15 @@ from pathlib import Path
 
 from . import baseline, changes, hotspots, init, sync, workflows
 from .checks import CHANGES, NOTICES, SCOPES, STACKS
-from .context import CONFIG_DIR, App, installed_skills, merged, parse_override, stacks
+from .context import (
+    CONFIG_DIR,
+    App,
+    detect,
+    installed_skills,
+    merged,
+    parse_override,
+    vendored_skill,
+)
 from .diagnostics import ToolError
 from .report import Report
 
@@ -146,18 +154,20 @@ def _apps(directory: Path, args) -> list[App]:
     overrides: dict = {}
     for text in args.set:
         overrides = merged(overrides, parse_override(text))
+    if not directory.is_dir():
+        raise ToolError(f"{directory} is not a directory")
     named = _split(args.stack)
     probe = App(directory, "platform", overrides)
+    configured = probe.config.get("stack", [])
+    configured = [configured] if isinstance(configured, str) else list(configured)
     if named:
         found = named
     elif probe.dir.resolve() == probe.repo_root.resolve():
         # A repository root is an app only when its config names a stack, as `sync` reads it:
         # files a monorepo keeps at its root (a workspace's package.json) make no app.
-        configured = probe.config.get("stack", [])
-        configured = [configured] if isinstance(configured, str) else list(configured)
         found = [*dict.fromkeys([*configured, "platform"])]
     else:
-        found = stacks(directory)
+        found = configured or detect(directory)
     unknown = [s for s in found if s not in STACKS]
     if unknown:
         raise ToolError(f"no stack {', '.join(unknown)}; the stacks are {', '.join(STACKS)}")
@@ -287,7 +297,7 @@ def _changed(directory: Path) -> int:
     app = App(directory, "platform")
     own = workflows.workflow_path(app.prefix.rstrip("/") or ".")
     also = [own]
-    if skill := workflows.vendored_skill(app.repo_root):
+    if skill := vendored_skill(app.repo_root):
         also.append(f"{skill}/**")
     try:
         run = changes.reaches(app, also, app.config.get("ci", {}).get("watch", []))
@@ -323,10 +333,9 @@ def _moves(app: App, baseline_file: Path, seen: dict[str, dict[str, str]]) -> di
     commit = changes.last_commit(app, baseline_file)
     if commit and commit not in seen:
         try:
-            moved = changes.modified(app, commit)
+            seen[commit] = changes.renames(app, commit)
         except ToolError:
-            moved = []
-        seen[commit] = {old: new for old, new in moved if new and new != old}
+            seen[commit] = {}
     return seen.get(commit, {}) if commit else {}
 
 

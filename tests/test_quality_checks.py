@@ -329,6 +329,9 @@ class OpengrepRulesTest(unittest.TestCase):
             "src/lib/env.ts": "export const env = process.env.DB_URL;\n",
             "src/instrumentation.ts": 'export const edge = process.env.NEXT_RUNTIME === "edge";\n',
             "src/components/index.ts": 'export { Button } from "./Button";\nexport * from "./Card";\n',
+            "src/ui/index.tsx": '"use client";\nimport Dialog from "./Dialog";\nexport default Dialog;\n',
+            "src/notes/index.ts": "// the notes feature: its pages import from each file\n",
+            "src/features/mail/server/send.ts": 'import "server-only"; // never in a client bundle\n',
         }
         with tempfile.TemporaryDirectory() as tmp:
             for path, text in files.items():
@@ -344,6 +347,8 @@ class OpengrepRulesTest(unittest.TestCase):
             ],
         )
         self.assertIn(("src/components/index.ts", "barrel-file"), react)
+        self.assertIn(("src/ui/index.tsx", "barrel-file"), react)
+        self.assertNotIn(("src/notes/index.ts", "barrel-file"), react)
         self.assertNotIn(("src/features/jobs/server/index.ts", "barrel-file"), react)
 
     def test_each_stack_scans_only_its_own_source(self):

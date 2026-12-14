@@ -122,6 +122,9 @@ what = "mocks the tax service it tests"
   no E2E test. Sort them by suite or file: **keep** what guards a costly, silent invariant;
   **fix** the broken or skipped; **replace** with an E2E test of its flow; **delete** what
   restates the code, mocks what it tests or asserts what it was told.
+- **Structure:** per app, what the structure checks cannot read: lists a lower module keeps of
+  the modules built on it (in its tests, tools or config), and code other modules share that
+  lives in a product module instead of a generic one; each a `structure` entry.
 - **Delivery:** stage and prod defined in the repository, one `Dockerfile` per app used
   everywhere, an `.env.example`, a compose file running every app with the cloud's services
   and versions, and E2E workflows that run when review is requested, for the apps a change

@@ -18,8 +18,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from sloproof import deslop
 from sloproof.checks import complexity, duplication, opengrep, security, tools
 from sloproof.context import App
+from sloproof.deslop import extract
 from sloproof.toolchain import cache_dir
 
 ENABLED = bool(os.environ.get("SLOPROOF_TOOL_TESTS"))
@@ -114,6 +116,11 @@ class OdooToolsTest(ToolTest):
         self.assertLeftOut(found, *excluded)
         self.assertEqual(tools.ruff(app), [])
 
+    def test_a_file_ruff_cannot_parse_is_one_finding(self):
+        app = self.make_app({"addons/old/a.py": 'print "x"\n', "addons/b.py": "x=1\n"}, "odoo")
+        self.assertEqual([d.path for d in tools.ruff_format(app)], ["addons/b.py"])
+        self.assertIn(("addons/old/a.py", "invalid-syntax"), rules(tools.ruff(app)))
+
 
 @unittest.skipUnless(ENABLED, "set SLOPROOF_TOOL_TESTS=1 to install and run the tools")
 class WebToolsTest(ToolTest):
@@ -141,6 +148,70 @@ class WebToolsTest(ToolTest):
         found = opengrep.check(app)
         self.assertIn(("src/a.ts", "explicit-any"), rules(found))
         self.assertLeftOut(found, "src/legacy/", "scripts/")
+
+    def test_deslop_reads_an_overloaded_function_as_one_and_leaves_out_tests(self):
+        app = self.make_app(
+            {
+                "tsconfig.json": '{"compilerOptions": {"strict": true}, "include": ["src"]}',
+                "src/a/f.ts": """
+                    import { g } from "../b/g";
+                    export function f(x: string): string;
+                    export function f(x: number): string;
+                    export function f(x: string | number): string {
+                      return g(String(x));
+                    }
+                """,
+                "src/b/g.ts": """
+                    import { f } from "../a/f";
+                    export const g = (x: string): string => (x.length > 3 ? x : f(x.length + 1));
+                """,
+                "src/cart/cart.ts": """
+                    export class Cart {
+                      items: string[] = [];
+                      add(item: string) {
+                        this.items.push(item);
+                        return this.items.length;
+                      }
+                    }
+                """,
+                "src/cart/cart.test.ts": """
+                    import { Cart } from "./cart";
+                    const cart = new Cart();
+                    cart.items.push("x");
+                """,
+            },
+            "node",
+        )
+        found = [(d.rule, d.path) for d in deslop.check(app)]
+        self.assertEqual(found, [("module-cycle", "src/a"), ("tangle", "src/a/f.ts")])
+        read = [f.path for f in extract.model(app).files]
+        self.assertEqual(read, ["src/a/f.ts", "src/b/g.ts", "src/cart/cart.ts"])
+
+    def test_deslop_takes_a_call_on_some_of_the_parameters_in_any_order_for_a_forwarder(self):
+        core = "".join(
+            f"export function m{i}(a: number, b: number) {{\n  return a - b + {i};\n}}\n"
+            for i in range(8)
+        )
+        api = "".join(
+            f"export function f{i}(a: number, b: number, c = 0) {{\n  return m{i}(b, a);\n}}\n"
+            for i in range(8)
+        )
+        names = ", ".join(f"m{i}" for i in range(8))
+        used = ", ".join(f"f{i}" for i in range(8))
+        calls = "".join(f"  f{i}(1, 2);\n" for i in range(8))
+        app = self.make_app(
+            {
+                "tsconfig.json": '{"compilerOptions": {"strict": true}, "include": ["src"]}',
+                "src/store/core.ts": core,
+                "src/store/api.ts": f'import {{ {names} }} from "./core";\n{api}',
+                "src/app.ts": f'import {{ {used} }} from "./store/api";\nexport function run() {{\n{calls}}}\n',
+            },
+            "node",
+        )
+        [shallow] = [d for d in deslop.check(app) if d.rule == "shallow-module"]
+        self.assertTrue(
+            shallow.message.startswith("`src/store` is shallow: it shows 8 of its 8 functions")
+        )
 
     def test_node_layers(self):
         app = self.make_app(
@@ -291,6 +362,27 @@ class FlutterToolsTest(ToolTest):
         found = complexity.check(app)
         self.assertIn(("lib/label.dart", "complexity"), rules(found))
         self.assertLeftOut(found, "lib/generated/")
+
+    def test_deslop_takes_a_call_on_some_of_the_parameters_in_any_order_for_a_forwarder(self):
+        core = "".join(f"int m{i}(int a, int b) => a - b + {i};\n" for i in range(8))
+        api = "".join(f"int f{i}(int a, int b, [int c = 0]) => m{i}(b, a);\n" for i in range(8))
+        calls = "".join(f"  f{i}(1, 2);\n" for i in range(8))
+        app = self.make_app(
+            {
+                "pubspec.yaml": "name: shop\nenvironment:\n  sdk: ^3.0.0\n",
+                "lib/store/core.dart": core,
+                "lib/store/api.dart": f"import 'core.dart';\n{api}",
+                "lib/app.dart": f"import 'store/api.dart';\nvoid run() {{\n{calls}}}\n",
+            },
+            "flutter",
+        )
+        subprocess.run(
+            ["dart", "pub", "get", "--offline"], cwd=app.dir, check=True, capture_output=True
+        )
+        [shallow] = [d for d in deslop.check(app) if d.rule == "shallow-module"]
+        self.assertTrue(
+            shallow.message.startswith("`lib/store` is shallow: it shows 8 of its 8 functions")
+        )
 
 
 @unittest.skipUnless(ENABLED, "set SLOPROOF_TOOL_TESTS=1 to install and run the tools")

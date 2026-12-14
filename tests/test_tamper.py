@@ -13,7 +13,7 @@ from unittest import mock
 from sloproof import changes, hotspots
 from sloproof.checks import STACKS, configs, tamper
 from sloproof.cli import main
-from sloproof.context import App
+from sloproof.context import App, stacks_dir
 from sloproof.diagnostics import Diagnostic, ToolError
 
 PEST = """<?php
@@ -249,6 +249,39 @@ class TamperTest(unittest.TestCase):
             ],
         )
 
+    def test_php_test_forms_queries_and_coverage_are_read_for_what_they_are(self):
+        marked = (
+            "<?php\nclass RefundTest extends TestCase\n{\n    #[Test]\n"
+            "    public function it_refunds(): void\n    {\n        $this->assertTrue(true);\n    }\n\n"
+            "    /** @test */\n    public function it_voids(): void\n    {\n        $this->assertTrue(true);\n    }\n}\n"
+        )
+        self.assertEqual(tamper._cases(marked), ["it_refunds", "it_voids"])
+        pest = (
+            "it('rejects a negative amount', function () {\n    Money::of(-1);\n})"
+            "->throws(InvalidArgumentException::class);\n"
+            "it('pages', function () {\n    expect(User::query()->skip(10)->take(10)->get())->toBeEmpty();\n});\n"
+        )
+        self.assertEqual(tamper.compare_tests("tests/Unit/MoneyTest.php", "", pest), [])
+        # Built from parts, so this file holds no skip marker for tamper to find.
+        skipped = "it('pages', function () {\n    expect(1)->toBe(1);\n})->" + "skip('flaky');\n"
+        self.assertEqual(
+            [d.rule for d in tamper.compare_tests("tests/Unit/PageTest.php", "", skipped)],
+            ["test-skipped"],
+        )
+        config = (
+            "export default defineConfig({ test: { coverage: { exclude: ['src/gen/**'] } } });\n"
+        )
+        self.assertEqual(tamper.compare_test_config("vitest.config.ts", "", config), [])
+
+    def test_test_commands_in_a_run_block_count_as_run(self):
+        one = "jobs:\n  t:\n    steps:\n      - run: npm ci\n      - run: npm test\n"
+        block = "jobs:\n  t:\n    steps:\n      - run: |\n          npm ci\n          npm test\n"
+        lint = "jobs:\n  t:\n    steps:\n      - run: |\n          npm ci\n          npm run lint\n"
+        self.assertEqual(tamper.compare_workflow("ci.yml", one, block), [])
+        self.assertEqual(
+            [d.rule for d in tamper.compare_workflow("ci.yml", block, lint)], ["ci-tests-removed"]
+        )
+
     def test_a_merge_in_progress_leaves_out_what_the_base_changed(self):
         self.git("checkout", "-q", "main")
         (self.root / "addons/report/tests/test_other.py").unlink()
@@ -330,6 +363,42 @@ class ConfigLoosenedTest(unittest.TestCase):
                 "react.seams.bullmq",
                 "vue.layout.max-lines",
             ],
+        )
+
+    def test_a_first_setting_is_held_against_the_default(self):
+        after = {
+            "stack": "react",
+            "layout": {"roots": ["src/tiny"]},
+            "vue": {"layout": {"extensions": [".vue"]}},
+            "laravel": {"phpstan-paths": ["app/Models"]},
+        }
+        self.assertEqual(
+            configs.loosened_keys({}, after),
+            ["laravel.phpstan-paths", "layout.roots", "vue.layout.extensions"],
+        )
+        wider = {"stack": "react", "layout": {"roots": ["src", "scripts"]}}
+        self.assertEqual(configs.loosened_keys({}, wider), [])
+
+    def test_a_tool_config_copied_into_sloproof_is_held_against_the_stacks(self):
+        def rules(path, before, after):
+            return [d.rule for d in configs.compare(path, before, after)]
+
+        stock = (stacks_dir() / "odoo/ruff.toml").read_text(encoding="utf-8")
+        self.assertEqual(rules(".sloproof/ruff.toml", "", stock), [])
+        self.assertEqual(rules(".sloproof/ruff.toml", stock, ""), [])
+        loose = '[lint]\nselect = ["E9"]\n'
+        self.assertEqual(rules(".sloproof/ruff.toml", "", loose), ["lint-config-loosened"])
+        self.assertEqual(rules(".sloproof/phpstan.neon", "", "parameters:\n    level: 5\n"), [])
+        neon = "parameters:\n    level: 0\n    ignoreErrors:\n        - '#.*#'\n"
+        self.assertEqual(rules(".sloproof/phpstan.neon", "", neon), ["lint-config-loosened"])
+        paths = "parameters:\n    level: 5\n    paths:\n        - %currentWorkingDirectory%/app/Models\n"
+        self.assertEqual(rules(".sloproof/phpstan.neon", "", paths), ["lint-config-loosened"])
+        wider = "parameters:\n    level: 5\n    paths:\n        - app\n        - routes\n"
+        self.assertEqual(rules(".sloproof/phpstan.neon", "", wider), [])
+        self.assertEqual(rules(".sloproof/phpstan.neon", wider, paths), ["lint-config-loosened"])
+        strict = '{"compilerOptions": {"strict": true}}'
+        self.assertEqual(
+            rules("tsconfig.json", strict, '{"compilerOptions": {}}'), ["lint-config-loosened"]
         )
 
     def test_keys_that_tighten_or_change_nothing_checked(self):

@@ -2,7 +2,8 @@
 
 - **Addons depend downward only.** An addon uses a model, XML id or module only from addons in
   its `depends`, and lists every addon it imports directly. A generic addon never learns a
-  product's model: the product addon extends it, or reacts to its events. (`odoo-addons`)
+  product's model or name: the product addon extends it, registers itself, or reacts to its
+  events. (`odoo-addons`)
 - **Extend, never patch.** Change a model or view by `_inherit` from the addon that needs the
   change. Third-party addons are pinned requirements, never copied or edited.
 - **Every public model method is an RPC endpoint.** Helpers are `_`-prefixed or `@api.private`;

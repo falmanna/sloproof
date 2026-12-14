@@ -193,7 +193,7 @@ final class DeclarationCollector implements Collector
     }
 
     /**
-     * A function that adds nothing of its own: one call, passing on each of its parameters
+     * A function that adds nothing of its own: one call whose arguments are only its parameters
      * (a forwarder), or one hand-out or overwrite of a field of `$this` (an accessor). The use
      * collector resolves the nodes named here.
      *
@@ -212,22 +212,19 @@ final class DeclarationCollector implements Collector
         }
         $params = [];
         foreach ($fn->params as $param) {
-            if (!$param->var instanceof Expr\Variable || !is_string($param->var->name) || $param->variadic) {
+            if (!$param->var instanceof Expr\Variable || !is_string($param->var->name)) {
                 return null;
             }
             $params[] = $param->var->name;
         }
         $call = $expr instanceof Expr\MethodCall || $expr instanceof Expr\NullsafeMethodCall || $expr instanceof Expr\StaticCall || $expr instanceof Expr\FuncCall;
         if ($call && !$expr->isFirstClassCallable()) {
-            $passed = [];
+            // Each argument is a parameter or `$this`, in any order, as in deslop-please.
             foreach ($expr->getArgs() as $arg) {
-                if (!$arg->value instanceof Expr\Variable || $arg->unpack || $arg->name !== null) {
+                $name = $arg->value instanceof Expr\Variable ? $arg->value->name : null;
+                if ($name !== 'this' && !in_array($name, $params, true)) {
                     return null;
                 }
-                $passed[] = $arg->value->name;
-            }
-            if ($passed !== $params) {
-                return null;
             }
             $fields = [];
             if ($expr instanceof Expr\MethodCall || $expr instanceof Expr\NullsafeMethodCall) {

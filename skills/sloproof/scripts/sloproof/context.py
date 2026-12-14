@@ -36,13 +36,23 @@ def skill_dir() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
+def vendored_skill(root: Path) -> str | None:
+    """Where this skill sits inside `root`, relative to it; None when the code runs from outside
+    it, or as a package (`uvx`, a virtual environment) rather than from the skill's folder."""
+    if not (skill_dir() / "SKILL.md").is_file():
+        return None
+    try:
+        return skill_dir().resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return None
+
+
 def installed_skill(repo_root: Path) -> str | None:
     """Where this skill sits in the repository, relative to its root, when it is an installed
     copy (under a hidden directory such as `.claude/`, or pinned in `skills-lock.json`) rather
     than the skill's own source; None otherwise."""
-    try:
-        path = skill_dir().resolve().relative_to(repo_root.resolve()).as_posix()
-    except ValueError:
+    path = vendored_skill(repo_root)
+    if path is None:
         return None
     hidden = any(part.startswith(".") for part in path.split("/"))
     return path if hidden or (repo_root / "skills-lock.json").exists() else None
@@ -207,18 +217,25 @@ def checked_project(app: App) -> str | None:
     path = app.dir / "tsconfig.json"
     if not path.exists():
         return None
-    text = re.sub(
-        r"(?m)^\s*//[^\n]*$|/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.DOTALL
-    )
-    try:
-        config = json.loads(re.sub(r",(\s*[}\]])", r"\1", text))
-    except json.JSONDecodeError:
-        return None
+    config = read_jsonc(path)
     if config.get("files") != [] or not config.get("references"):
         return None
     refs = [ref["path"] for ref in config["references"]]
     chosen = next((r for r in refs if "app" in r), refs[0])
     return chosen if chosen.endswith(".json") else f"{chosen}/tsconfig.json"
+
+
+JSONC = re.compile(r'("(?:[^"\\\n]|\\.)*")|//[^\n]*|/\*.*?\*/|,(?=\s*[}\]])', re.DOTALL)
+"""A string, kept whole, or what JSON with comments adds to JSON: a comment or a trailing comma."""
+
+
+def read_jsonc(path: Path) -> Any:
+    """A JSON file that may hold comments and trailing commas, as `tsconfig.json` does."""
+    text = JSONC.sub(lambda m: m.group(1) or "", path.read_text(encoding="utf-8-sig"))
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as error:
+        raise ToolError(f"{path.name} cannot be read: {error}") from error
 
 
 def run(

@@ -68,6 +68,12 @@ export function buildModel(project: Project): Model {
 		}
 	}
 
+	/** An overload's signature: the function is its implementation, which holds the body. */
+	function overload(node: ts.FunctionDeclaration | ts.MethodDeclaration): boolean {
+		const declarations = (node.name && checker.getSymbolAtLocation(node.name)?.declarations) || [];
+		return !node.body && declarations.some((d) => (ts.isFunctionDeclaration(d) || ts.isMethodDeclaration(d)) && !!d.body);
+	}
+
 	/** The items `statement` defines, as top-level items or as members of a component. */
 	function declare(statement: ts.Statement, owner: NodeId, component?: { item: ItemId; name: string }): void {
 		const member = (node: ts.Node, name: string, body?: FunctionLike): void => {
@@ -79,6 +85,7 @@ export function buildModel(project: Project): Model {
 			add(node, { name: `${component.name}.${name}`, owner, kind, parent: component.item, takesSelf: !!body }, body);
 		};
 		if (ts.isFunctionDeclaration(statement) && statement.name) {
+			if (overload(statement)) return;
 			member(statement, statement.name.text, statement);
 		} else if (ts.isVariableStatement(statement)) {
 			for (const variable of statement.declarationList.declarations) {
@@ -130,6 +137,7 @@ export function buildModel(project: Project): Model {
 				const body = callable(m.initializer);
 				member(m, m.name.getText(), body ? "function" : own ? "field" : "constant", own && !!body, body);
 			} else if (ts.isMethodDeclaration(m) || ts.isGetAccessor(m) || ts.isSetAccessor(m)) {
+				if (ts.isMethodDeclaration(m) && overload(m)) continue;
 				member(m, m.name.getText(), "function", own, m.body ? m : undefined);
 			} else if (ts.isConstructorDeclaration(m)) {
 				constructors.set(type, member(m, "constructor", "function", false));
@@ -226,15 +234,18 @@ export function buildModel(project: Project): Model {
 		if (wrapper) model.wrappers.set(item, wrapper);
 	}
 
-	/** A body that only calls one function of the workspace, passing on each of its parameters. */
+	/** A body that only calls one function of the workspace, each argument one of its parameters or `this`, in any order, as in deslop-please. */
 	function forwarder(fn: FunctionLike): Extract<Wrapper, { kind: "forwarder" }> | undefined {
-		const parameters = fn.parameters.filter((p) => !(ts.isIdentifier(p.name) && p.name.text === "this"));
-		if (parameters.some((p) => !ts.isIdentifier(p.name))) return undefined;
 		const call = onlyExpression(fn);
-		if (!call || !ts.isCallExpression(call) || call.arguments.length !== parameters.length) return undefined;
-		const own = parameters.map((p) => checker.getSymbolAtLocation(p.name));
-		const passed = call.arguments.map((a) => (ts.isIdentifier(a) ? checker.getSymbolAtLocation(a) : undefined));
-		if (passed.some((s) => !s || !own.includes(s)) || new Set(passed).size !== passed.length) return undefined;
+		if (!call || !ts.isCallExpression(call)) return undefined;
+		const own = fn.parameters.filter((p) => ts.isIdentifier(p.name)).map((p) => checker.getSymbolAtLocation(p.name));
+		const passes = (argument: ts.Expression): boolean => {
+			const value = ts.isSpreadElement(argument) ? argument.expression : argument;
+			if (value.kind === ts.SyntaxKind.ThisKeyword) return true;
+			const symbol = ts.isIdentifier(value) ? checker.getSymbolAtLocation(value) : undefined;
+			return !!symbol && own.includes(symbol);
+		};
+		if (!call.arguments.every(passes)) return undefined;
 		const callee = call.expression;
 		const target = itemAt(ts.isPropertyAccessExpression(callee) ? callee.name : callee);
 		if (target === undefined || model.items[target]?.kind !== "function") return undefined;

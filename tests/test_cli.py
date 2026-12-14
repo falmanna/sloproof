@@ -83,6 +83,25 @@ class CliTest(unittest.TestCase):
         self.assertNotIn("src/big.ts", recorded)
         self.assertIn("src/moved.ts", recorded)
 
+    def test_a_file_renamed_twice_keeps_its_counts_through_a_lowered_baseline(self):
+        git = self.git
+        git("init", "-q", "-b", "main")
+        self.run_cli("--update")
+        git("add", "-A")
+        git("commit", "-qm", "base")
+        for old, new in [("big", "second"), ("second", "third")]:
+            git("mv", f"src/{old}.ts", f"src/{new}.ts")
+            git("commit", "-qm", new)
+            out = io.StringIO()
+            with (
+                contextlib.redirect_stdout(out),
+                mock.patch.dict(os.environ, {"GITHUB_ACTIONS": ""}),
+            ):
+                code = main(["check", str(self.app), "--stack", "react", "--only", "layout"])
+            self.assertEqual(code, 0, out.getvalue())
+        recorded = (self.app / ".sloproof" / "layout.baseline.json").read_text(encoding="utf-8")
+        self.assertIn("src/third.ts", recorded)
+
     def git(self, *args):
         return subprocess.run(
             ["git", "-c", "user.email=t@t", "-c", "user.name=t", *args],
@@ -195,6 +214,13 @@ class AnyLayoutTest(unittest.TestCase):
         )
         self.assertEqual(code, 0)
 
+    def test_a_stack_for_one_run_and_a_directory_that_is_not_there(self):
+        code, out = self.run_cli("check", str(self.app), "--only", "layout", "--set", 'stack="vue"')
+        self.assertIn("vue checks", out)
+        code, out = self.run_cli("check", str(self.app / "missing"), "--only", "layout")
+        self.assertEqual(code, 2)
+        self.assertIn("missing is not a directory", out)
+
     def test_two_stacks_in_one_app_keep_their_baselines_apart(self):
         (self.app / ".sloproof").mkdir()
         (self.app / ".sloproof" / "config.toml").write_text(
@@ -279,6 +305,7 @@ class AnyLayoutTest(unittest.TestCase):
 class TypecheckProjectTest(unittest.TestCase):
     def test_a_solution_tsconfig_checks_its_app_project(self):
         from sloproof.context import App, checked_project
+        from sloproof.diagnostics import ToolError
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -288,8 +315,18 @@ class TypecheckProjectTest(unittest.TestCase):
                 encoding="utf-8",
             )
             self.assertEqual(checked_project(App(root, "vue")), "./tsconfig.app.json")
+            (root / "tsconfig.json").write_text(
+                '\ufeff{"files": [], /* "files": ["x"] */ "references": [\n'
+                '  {"path": "./tsconfig.app.json"}, // the app\n'
+                '  {"path": "./tsconfig.node.json"}\n], "description": "a // b, /* c */"}',
+                encoding="utf-8",
+            )
+            self.assertEqual(checked_project(App(root, "vue")), "./tsconfig.app.json")
             (root / "tsconfig.json").write_text('{"include": ["src"]}', encoding="utf-8")
             self.assertIsNone(checked_project(App(root, "vue")))
+            (root / "tsconfig.json").write_text('{"files": [] "references": []}', encoding="utf-8")
+            with self.assertRaisesRegex(ToolError, "tsconfig.json cannot be read"):
+                checked_project(App(root, "vue"))
 
 
 class ChangedTest(unittest.TestCase):

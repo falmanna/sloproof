@@ -44,7 +44,8 @@ WORKFLOW_PATH = re.compile(r"^\.github/workflows/[^/]+\.ya?ml$")
 
 TEST_CASE = re.compile(
     r"^\s*(?:async\s+)?def\s+(test\w*)"  # Python
-    r"|function\s+(test\w*)\s*\("  # PHPUnit
+    r"|(?:#\[[\w\\]*\bTest\]|\*\s*@test\b)[^{]*?\bfunction\s+(\w+)\s*\("  # PHPUnit, marked
+    r"|function\s+(test\w*)\s*\("  # PHPUnit, by name
     r"|^\s*(?:it|test)\(\s*['\"]([^'\"]+)"  # Pest
     r"|\b(?:it|test)(?:\.(?:only|skip|todo|fixme|each\([^)]*\)))?\(\s*[`'\"]([^`'\"]+)"  # Jest, Playwright
     r"|\b(?:testWidgets|patrolTest)\(\s*['\"]([^'\"]+)",  # Flutter
@@ -52,13 +53,16 @@ TEST_CASE = re.compile(
 )
 SKIP = re.compile(
     r"@unittest\.skip|@pytest\.mark\.(?:skip|xfail)|\bskipTest\(|\bpytest\.skip\("
-    r"|markTest(?:Skipped|Incomplete)\(|->(?:skip|todo)\(|#\[Skip"
+    r"|markTest(?:Skipped|Incomplete)\(|->todo\(|#\[Skip"
+    # Pest's `->skip()`, with a reason or a condition; a query's `->skip(10)` is no marker.
+    r"|->skip\(\s*(?:\)|['\"]|true\b|false\b|fn\b|function\b|static\b)"
     r"|\b(?:it|test|describe)\.(?:skip|todo|fixme)\(|\bx(?:it|describe|test)\("
     r"|\bskip:\s*(?:true|['\"])|@Skip\("
 )
 ASSERTION = re.compile(
     r"\bassert\b|\w*(?i:assert|expect|verify)\w*\s*\(|\b(?:raises|fail|start_tour)\s*\("
     r"|\.should\s*\(|\bshould(?:Not)?(?:Receive|HaveReceived)\s*\("
+    r"|->throws(?:If|Unless)?\("  # Pest
 )
 HELPER = re.compile(r"^[ \t]*(?:async\s+)?def\s+(\w+)|\bfunction\s+(\w+)\s*\(", re.MULTILINE)
 SCRIPT_FILE = re.compile(r"\.[cm]?[jt]sx?$")  # where Playwright tests are written
@@ -93,11 +97,11 @@ TEST_CONFIGS = [  # a runner's config file, and what in it leaves tests out
     ),
     (re.compile(r"(^|/)dart_test\.yaml$"), re.compile(r"\bskip\s*:")),
 ]
+RUN = re.compile(r"^([ \t]*)(?:-[ \t]*)?run:[ \t]*(.*)$", re.MULTILINE)
 TEST_COMMAND = re.compile(
-    r"^\s*(?:-\s*)?run:.*\b(?:test|tests|pytest|phpunit|pest|playwright|vitest|jest"
-    r"|--test-enable|sloproof)\b",
-    re.MULTILINE,
+    r"\b(?:test|tests|pytest|phpunit|pest|playwright|vitest|jest|test-enable|sloproof)\b"
 )
+COVERAGE = re.compile(r"\bcoverage\s*:\s*\{")
 
 
 def is_test(path: str, extra: list[str]) -> bool:
@@ -184,21 +188,54 @@ def compare_workflow(path: str, before: str, after: str) -> list[Diagnostic]:
     if loosened > 0:
         message = f"{loosened} steps can no longer fail (continue-on-error, `|| true`, `if: false`)"
         diagnostics.append(Diagnostic(path, "ci-loosened", message))
-    dropped = len(TEST_COMMAND.findall(before)) - len(TEST_COMMAND.findall(after))
+    dropped = _test_commands(before) - _test_commands(after)
     if dropped > 0:
         message = f"{dropped} test or check commands no longer run"
         diagnostics.append(Diagnostic(path, "ci-tests-removed", message))
     return diagnostics
 
 
+def _test_commands(workflow: str) -> int:
+    """The lines of the workflow's `run` steps, a `run: |` block's included, that run a test or
+    a check."""
+    lines = workflow.splitlines()
+    commands = []
+    for match in RUN.finditer(workflow):
+        value = match.group(2)
+        if not value.startswith(("|", ">")):
+            commands.append(value)
+            continue
+        at = workflow.count("\n", 0, match.start()) + 1
+        depth = len(match.group(1))
+        for line in lines[at:]:
+            if line.strip() and len(line) - len(line.lstrip()) <= depth:
+                break
+            commands.append(line)
+    return sum(1 for command in commands if TEST_COMMAND.search(command))
+
+
 def compare_test_config(path: str, before: str, after: str) -> list[Diagnostic]:
     for file, excludes in TEST_CONFIGS:
         if file.search(path):
+            before, after = _without_coverage(before), _without_coverage(after)
             added = len(excludes.findall(after)) - len(excludes.findall(before))
             if added > 0:
                 message = f"{added} ways to leave tests out added to the test runner's config"
                 return [Diagnostic(path, "test-config-loosened", message)]
     return []
+
+
+def _without_coverage(text: str) -> str:
+    """The config without its `coverage: {...}` blocks, whose `exclude` leaves no test out."""
+    while match := COVERAGE.search(text):
+        depth, end = 0, len(text)
+        for at in range(match.end() - 1, len(text)):
+            depth += {"{": 1, "}": -1}.get(text[at], 0)
+            if depth == 0:
+                end = at + 1
+                break
+        text = text[: match.start()] + text[end:]
+    return text
 
 
 def _cases(text: str) -> list[str]:

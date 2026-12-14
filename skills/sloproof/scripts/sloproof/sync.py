@@ -7,7 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import agents, workflows
-from .context import App
+from .context import App, vendored_skill
 from .diagnostics import Diagnostic
 
 
@@ -38,7 +38,7 @@ def write(root: Path, move_claude_md: bool = False) -> list[str]:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8", newline="\n")
             changed.append(rel)
-    if workflows.vendored_skill(root) is not None:
+    if vendored_skill(root) is not None:
         for rel in sorted(_generated(root) - wanted.keys()):
             (root / rel).unlink()
             changed.append(rel)
@@ -61,7 +61,7 @@ def check(app: App) -> list[Diagnostic]:
                     "differs from what `sloproof sync` generates: run it",
                 )
             )
-    if workflows.vendored_skill(root) is not None:
+    if vendored_skill(root) is not None:
         for rel in sorted(_generated(root) - wanted.keys()):
             diagnostics.append(
                 Diagnostic(

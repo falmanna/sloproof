@@ -14,27 +14,31 @@ rules:
     languages: [php]
     paths:
       exclude: ["/tests/**"]
-    pattern-either:
-      - pattern: DB::raw("...$X...")
-      - pattern: DB::select("...$X...", ...)
-      - pattern: DB::select("...$X...")
-      - pattern: DB::statement("...$X...", ...)
-      - pattern: DB::statement("...$X...")
-      - pattern: DB::update("...$X...", ...)
-      - pattern: DB::delete("...$X...", ...)
-      - pattern: DB::insert("...$X...", ...)
-      - pattern: DB::unprepared("...$X...")
-      - pattern: $Q->whereRaw("...$X...", ...)
-      - pattern: $Q->whereRaw("...$X...")
-      - pattern: $Q->orWhereRaw("...$X...", ...)
-      - pattern: $Q->orWhereRaw("...$X...")
-      - pattern: $Q->selectRaw("...$X...", ...)
-      - pattern: $Q->selectRaw("...$X...")
-      - pattern: $Q->orderByRaw("...$X...", ...)
-      - pattern: $Q->orderByRaw("...$X...")
-      - pattern: $Q->havingRaw("...$X...", ...)
-      - pattern: $Q->havingRaw("...$X...")
-      - pattern: $Q->groupByRaw("...$X...")
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern-either:
+                  - pattern: DB::$METHOD($SQL, ...)
+                  - pattern: DB::connection(...)->$METHOD($SQL, ...)
+              - metavariable-regex:
+                  metavariable: $METHOD
+                  regex: ^(raw|select|selectOne|scalar|cursor|statement|affectingStatement|update|delete|insert|unprepared)$
+          - patterns:
+              - pattern-either:
+                  - pattern: $Q->$METHOD($SQL, ...)
+                  - pattern: $MODEL::$METHOD($SQL, ...)
+              - metavariable-regex:
+                  metavariable: $METHOD
+                  regex: ^(whereRaw|orWhereRaw|selectRaw|orderByRaw|havingRaw|orHavingRaw|groupByRaw)$
+      # The SQL interpolates or concatenates a value.
+      - metavariable-pattern:
+          metavariable: $SQL
+          pattern-either:
+            - pattern: '"...$X..."'
+            - pattern: '"..." . $X'
+            - pattern: "'...' . $X"
+            - pattern: '$X . "..."'
+            - pattern: "$X . '...'"
 
   - id: tls-verification-off
     message: "TLS verification is off, so any server can pose as this one: keep it on, and give the client the CA it needs."
@@ -47,7 +51,10 @@ rules:
       - pattern: curl_setopt($C, CURLOPT_SSL_VERIFYHOST, false)
       - pattern: Http::withoutVerifying(...)
       - pattern: $H->withoutVerifying(...)
-      - pattern: "[..., 'verify' => false, ...]"
+      # Guzzle's option, given to a client or to one request.
+      - pattern: new $CLIENT([..., 'verify' => false, ...])
+      - pattern: Http::withOptions([..., 'verify' => false, ...])
+      - pattern: $H->$METHOD(..., [..., 'verify' => false, ...])
 
   - id: ignore-comment
     message: "A `@phpstan-ignore` comment, a `@SuppressWarnings` annotation or a `jscpd:ignore` block silences a finding instead of fixing it."

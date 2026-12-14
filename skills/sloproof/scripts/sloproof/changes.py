@@ -87,6 +87,35 @@ def modified(app: App, base: str) -> list[tuple[str, str | None]]:
     return changed
 
 
+def renames(app: App, since: str) -> dict[str, str]:
+    """Each path renamed since `since`, old to the path it has now: a file renamed in several
+    commits, uncommitted ones included, maps from every name it had."""
+    result = _git(
+        app,
+        "log",
+        "--reverse",
+        "-M",
+        "--diff-filter=R",
+        "--name-status",
+        "-z",
+        "--format=",
+        *DIFF,
+        f"{since}..HEAD",
+        "--",
+        ".",
+    )
+    if result.returncode:
+        raise ToolError(f"`git log` failed: {result.stderr.strip()[:500]}")
+    tokens = split_paths(result.stdout)
+    steps = [(tokens[i + 1], tokens[i + 2]) for i in range(0, len(tokens) - 2, 3)]
+    steps += [(old, new) for old, new in modified(app, "HEAD") if new and new != old]
+    current: dict[str, str] = {}
+    for old, new in steps:
+        current = {name: new if now == old else now for name, now in current.items()}
+        current[old] = new
+    return {old: new for old, new in current.items() if old != new}
+
+
 def added(app: App, base: str) -> list[str]:
     """Every file the change adds, committed or untracked, relative to the app."""
     result = _git(
