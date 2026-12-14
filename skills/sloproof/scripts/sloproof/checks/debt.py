@@ -62,14 +62,17 @@ def _entry(app: App, n: int, entry: object) -> list[Diagnostic]:
     if not isinstance(entry, dict):
         return [_invalid(f"entry {n} is not a table")]
     problems = []
-    if entry.get("kind") not in KINDS:
+    kind, verdict = (
+        v if isinstance(v, str) else None for v in (entry.get("kind"), entry.get("verdict"))
+    )
+    if kind not in KINDS:
         problems.append(f"`kind` is not one of {', '.join(sorted(KINDS))}")
     if not isinstance(entry.get("what"), str) or not entry["what"].strip():
         problems.append("no `what`: the gap, in one line")
-    if entry.get("kind") == "test" and entry.get("verdict") not in VERDICTS:
+    if kind == "test" and verdict not in VERDICTS:
         problems.append(f"a test's `verdict` is not one of {', '.join(sorted(VERDICTS))}")
     where = entry.get("path")
-    if entry.get("kind") == "test" and not where:
+    if kind == "test" and not where:
         problems.append("a test has no `path`")
     if where is not None and not isinstance(where, str):
         problems.append("`path` is not a string")
