@@ -149,6 +149,23 @@ class ShallowModuleTest(Case):
         [shallow] = [f for f in found if f.rule == "shallow-module"]
         self.assertEqual(shallow.message, "`src/store` is shallow: it shows 8 of its 8 functions")
 
+    def test_excluded_code_is_not_counted_as_hidden(self):
+        methods = "".join(f"    def m{i}(self):\n        return {i}\n" for i in range(8))
+        calls = "".join(f"    s.m{i}()\n" for i in range(8))
+        legacy = "".join(f"def old{i}():\n    return {i}\n" for i in range(20))
+        self.project(
+            {
+                "src/store/__init__.py": "",
+                "src/store/store.py": f"class Store:\n{methods}",
+                "src/store/legacy/old.py": legacy,
+                "src/app.py": f"from .store.store import Store\ndef run(s: Store):\n{calls}",
+                ".sloproof/config.toml": 'stack = "odoo"\n[deslop]\nsrc = "src"\n'
+                'exclude = ["src/store/legacy/**"]\n',
+            }
+        )
+        [shallow] = check(App(self.root))
+        self.assertIn("it shows 8 of its 8 functions", shallow.message)
+
 
 class OdooTest(Case):
     def addons(self, files):
