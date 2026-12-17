@@ -292,15 +292,17 @@ def _resolve(directory: Path) -> int:
 
 
 def _changed(directory: Path) -> int:
-    """Prints whether the change touches what the app's checks read: the app, the files above it,
-    the skill, its workflow and `[ci] watch`; and gives GitHub Actions `run=true|false`."""
+    """Prints whether the change touches what the app's checks read: the app, the shared files
+    above it, the skill, its workflow and `[ci] watch`; and gives GitHub Actions
+    `run=true|false`."""
     app = App(directory, "platform")
     own = workflows.workflow_path(app.prefix.rstrip("/") or ".")
     also = [own]
     if skill := vendored_skill(app.repo_root):
         also.append(f"{skill}/**")
     try:
-        run = changes.reaches(app, also, app.config.get("ci", {}).get("watch", []))
+        ci = app.config.get("ci", {})
+        run = changes.reaches(app, also, ci.get("watch", []), ci.get("shared", changes.SHARED))
     except ToolError as error:
         print(f"sloproof: {error}", file=sys.stderr)
         return 2

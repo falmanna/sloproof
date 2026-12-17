@@ -41,7 +41,7 @@ come from [deslop-please](https://github.com/deterministic-machines/deslop-pleas
 ## In GitHub
 
 `sync` writes one workflow per app. Its first job runs `sp changed <app>`; when the change
-reaches the app (its files, files directly in a directory above it, its workflow, the skill, `[ci] watch`), or the first job
+reaches the app (its files, the lockfiles and base configs above it that `[ci] shared` names, its workflow, the skill, `[ci] watch`), or the first job
 fails, the second job sets up the app's toolchain, caches the pinned linters and runs
 `sp check <app>`; otherwise it is skipped, which counts as passing, so it can be required. The platform
 workflow runs on every pull request with the full history, again when its title or description
