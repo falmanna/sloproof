@@ -26,8 +26,9 @@ where finished work most often drifts:
   skills and the library's docs. Two ways to do one thing, a wrapper beside what it wraps, or one
   value set in two places. An option only one caller sets, a branch no caller reaches, and
   leftovers (unused imports, debug output, scratch files). Every identifier the change removed
-  or renamed, searched for across the repository, docs included. A comment that describes the
-  edit rather than the code, a placeholder, or code left commented out.
+  or renamed, searched for across the repository, docs included. For each comment the change
+  adds, what it says that the code does not: a comment that repeats what the code, its names or
+  a nearby comment already say is deleted.
 - **Data and types** (the shared *Data and types* rules): types derived, input validated where
   it enters, no error swallowed, every action authorized, safe to run twice.
 - **Tests and enforcement** (the shared *Tests* and *Enforcement* rules): an important flow the
