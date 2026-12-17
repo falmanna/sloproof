@@ -168,8 +168,9 @@ SHARED = (
     "pubspec.lock",
     "analysis_options.yaml",
 )
-"""The files a workspace shares with the apps below it (`[ci] shared`): the manifests and lockfiles
-the install step reads, and the configs ESLint, tsc and the Dart analyzer look for upwards."""
+"""The files a workspace shares with the apps below it, unless the root's or the app's `[ci] shared`
+names others: the manifests and lockfiles the install step reads, and the configs ESLint, tsc and
+the Dart analyzer look for upwards."""
 
 
 def reaches(app: App, also: list[str], watch: list[str], shared: Sequence[str]) -> bool:

@@ -587,14 +587,17 @@ class ChangeScopeTest(unittest.TestCase):
 
     def test_shared_names_the_files_above_the_app_that_reach_it(self):
         TamperTest.git(self, "checkout", "-q", "main")
+        self.write(".sloproof/config.toml", "[ci]\nshared = []\n")
         self.write("apps/web/.sloproof/config.toml", '[ci]\nshared = ["setup.sh"]\n')
         TamperTest.git(self, "add", "-A")
         TamperTest.git(self, "commit", "-qm", "config")
         TamperTest.git(self, "checkout", "-qB", "change")
         self.write("package-lock.json", "{}\n")
         self.assertFalse(self.reaches(), "the default no longer applies")
+        self.assertFalse(self.reaches("apps/api"), "the root's setting applies to every app")
         self.write("setup.sh", "y\n")
-        self.assertTrue(self.reaches())
+        self.assertTrue(self.reaches(), "an app's own setting wins over the root's")
+        self.assertFalse(self.reaches("apps/api"))
 
     def test_an_app_at_the_root_is_reached_by_any_change_but_prose(self):
         self.write("CHANGELOG.md", "y\n")

@@ -26,7 +26,7 @@ skip = ["knip"]                       # checks this app does not run
 
 [ci]
 watch = ["packages/ui/**"]            # files outside the app it builds on, from the repository root: any change there, docs too, runs its checks and E2E tests
-shared = ["package.json", "pnpm-lock.yaml"]   # files above the app that its checks read: a change to one runs them (default: `SHARED` in `changes.py`)
+shared = ["package.json", "pnpm-lock.yaml"]   # files above the app that its checks read: a change to one runs them (the root's for every app; default: `SHARED` in `changes.py`)
 workflows = false                     # no generated workflow for this app (root config: none), when CI runs the checks another way (`sloproof-setup`, step 3)
 
 [rules]

@@ -22,6 +22,7 @@ from .context import (
     installed_skills,
     merged,
     parse_override,
+    read_config,
     vendored_skill,
 )
 from .diagnostics import ToolError
@@ -302,7 +303,8 @@ def _changed(directory: Path) -> int:
         also.append(f"{skill}/**")
     try:
         ci = app.config.get("ci", {})
-        run = changes.reaches(app, also, ci.get("watch", []), ci.get("shared", changes.SHARED))
+        shared = read_config(app.repo_root).get("ci", {}).get("shared", changes.SHARED)
+        run = changes.reaches(app, also, ci.get("watch", []), ci.get("shared", shared))
     except ToolError as error:
         print(f"sloproof: {error}", file=sys.stderr)
         return 2

@@ -37,7 +37,10 @@ source root). Read it against the code and add what differs from the defaults: i
 (`src`, `features`, `shared`, `layers`, mapped from the code, not its docs; for Node also its
 entry files, from `package.json`'s `main`, `bin` and scripts, as `not-orphans`), its feature
 exceptions, the other apps and shared code it depends on (`[ci] watch`), and the Node, PHP or
-Flutter version CI should use. A server beside a front end in one package adds the `node` stack,
+Flutter version CI should use. Where apps sit below other folders, list the files directly in
+those folders that the apps' installs and tools read (a workspace's manifest and lockfile, a base
+`tsconfig` or ESLint config) and, when they differ from the default, set `[ci] shared` in the
+root config, or in an app's when only it differs: `[]` when each app owns its own. A server beside a front end in one package adds the `node` stack,
 with its own `src` and `[node.layout] roots`. An app on a stack the standard does not have gets
 no config.
 
