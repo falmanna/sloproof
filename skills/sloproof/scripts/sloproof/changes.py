@@ -12,6 +12,7 @@ import os
 import posixpath
 import re
 import subprocess
+from collections.abc import Sequence
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
@@ -145,12 +146,38 @@ def touched(app: App, base: str) -> set[str]:
 PROSE = ("*.md", "*.rst", "*.adoc")
 """Docs no app check reads (MDX is code): a change to them alone reaches no app."""
 
+SHARED = (
+    "package.json",
+    "package-lock.json",
+    "npm-shrinkwrap.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    "yarn.lock",
+    ".yarnrc.yml",
+    ".npmrc",
+    "bun.lock",
+    "bun.lockb",
+    "tsconfig*.json",
+    "eslint.config.*",
+    ".eslintrc*",
+    "prettier.config.*",
+    ".prettierrc*",
+    "composer.json",
+    "composer.lock",
+    "pubspec.yaml",
+    "pubspec.lock",
+    "analysis_options.yaml",
+)
+"""The files a workspace shares with the apps below it, unless the root's or the app's `[ci] shared`
+names others: the manifests and lockfiles the install step reads, and the configs ESLint, tsc and
+the Dart analyzer look for upwards."""
 
-def reaches(app: App, also: list[str], watch: list[str]) -> bool:
-    """Whether the change touches what the app's checks read: a file in the app, one beside a
-    directory above it (a root lockfile or shared config), or one `also` matches, unless it is
-    prose; or one `watch` matches, prose too (globs from the repository root). True on the base
-    branch, or with no base."""
+
+def reaches(app: App, also: list[str], watch: list[str], shared: Sequence[str]) -> bool:
+    """Whether the change touches what the app's checks read: a file in the app, one directly in
+    a directory above it whose name `shared` matches (a root lockfile or base config), or one
+    `also` matches, unless it is prose; or one `watch` matches, prose too (globs from the
+    repository root). True on the base branch, or with no base."""
     try:
         base = merge_base(app)
     except ToolError:
@@ -168,6 +195,7 @@ def reaches(app: App, also: list[str], watch: list[str]) -> bool:
         and (
             path.startswith(app.prefix)
             or posixpath.dirname(path) in above
+            and any(fnmatchcase(posixpath.basename(path), name) for name in shared)
             or any(fnmatchcase(path, pattern) for pattern in also)
         )
         for path in [*split_paths(diff.stdout), *untracked(app, "-C", root)]
