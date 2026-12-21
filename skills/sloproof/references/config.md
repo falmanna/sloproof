@@ -58,7 +58,7 @@ services = ["api", "web"]
 [tests.covers]                        # the files each part's tests rely on, in any app or folder, from the repository root; added to the parts the folders show
 orders = ["apps/api/app/*/Order*", "packages/money/**"]   # the name is what `parts` picks (`@orders`); a file may be in several parts
 billing = ["apps/api/app/*/Invoice*", "packages/money/**"]
-                                      # with `covers`, code in an app's folders that no part holds runs none of the suite; files directly in the app's directory (manifests, configs), fixtures, `[ci] shared` and `watch` still run it whole, so a folder every test builds on goes in the suite's `watch`
+                                      # with `covers`, code in an app's folders that no part holds runs none of the suite, and a notice on the run names it; files directly in the app's directory (manifests, configs), fixtures, `[ci] shared` and `watch` still run it whole, so a folder every test builds on goes in the suite's `watch`
 
 [deslop]
 src = "src"                           # the source root (default: the stack's src; laravel app; flutter lib; odoo the addons)

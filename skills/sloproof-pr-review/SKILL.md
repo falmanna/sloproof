@@ -28,8 +28,9 @@ has to change first: a person's judgement on what the checks cannot see.
   reviewer's time than it cost to make.
 - **Did the checks and the tests pass?** If not, say so and stop. The tests run when review is
   requested; a commit pushed since has none until review is requested again. The checks' findings
-  are annotated on the diff already; a review never repeats them. A notice (`doc-growth`) is yours to weigh: do the words a
-  doc gained earn their place?
+  are annotated on the diff already; a review never repeats them. A notice is yours to weigh: do the words a
+  doc gained (`doc-growth`) earn their place, and should a test cover the code that the tests run
+  names as covered by none?
 
 ## 2. Review the change, most important first
 

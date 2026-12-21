@@ -8,8 +8,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from sloproof import suites
+from sloproof import changes, suites
 from sloproof.cli import main
+from sloproof.context import App
 from sloproof.diagnostics import ToolError
 
 RECORD = "import sys; open('ran.txt', 'a').write(' '.join(sys.argv[1:]) + chr(10))"
@@ -66,6 +67,64 @@ class PicksTest(unittest.TestCase):
         tagged = suites.TestFile("e2e/pay.spec.ts", "test('pays @billing')", None)
         self.assertTrue(suites.picks(grep, "billing", tagged))
         self.assertFalse(suites.picks(grep, "orders", tagged))
+
+
+class PartsTest(unittest.TestCase):
+    """Which part of an app, a feature or an addon, a changed file is in."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def parts(self, config, *paths):
+        """The part of an app with this config that each path is in."""
+        file = self.root / ".sloproof/config.toml"
+        file.parent.mkdir(exist_ok=True)
+        file.write_text(config, encoding="utf-8")
+        layout = changes.part_layout(App(self.root, "platform"))
+        return [changes.part_of(path, layout) for path in paths]
+
+    def test_parts_name_the_features(self):
+        found = self.parts('stack = "react"\n', "src/features/orders/list.ts", "src/a.ts")
+        self.assertEqual(found, ["orders", None])
+
+    def test_part_patterns_take_the_first_that_matches(self):
+        config = 'stack = "react"\n[react]\nfeatures = ["src/modules/admin/*", "src/modules/*"]\n'
+        found = self.parts(config, "src/modules/admin/users/a.ts", "src/modules/billing/b.ts")
+        self.assertEqual(found, ["admin/users", "billing"], "named below what the patterns share")
+
+    def test_shared_code_among_the_features_is_in_none(self):
+        config = (
+            'stack = "react"\n[react]\nfeatures = ["src/management/*", "src/*"]\n'
+            'shared = ["src/management/shared", "src/layout"]\n'
+        )
+        paths = (
+            "src/management/users/a.ts",
+            "src/management/shared/api.ts",
+            "src/layout/Shell.tsx",
+        )
+        self.assertEqual(self.parts(config, *paths), ["management/users", None, None])
+
+    def test_the_stacks_shared_code_is_no_feature(self):
+        config = 'stack = "react"\n[react]\nfeatures = "src"\n'
+        found = self.parts(config, "src/orders/a.ts", "src/components/Button.tsx")
+        self.assertEqual(found, ["orders", None])
+
+    def test_odoo_parts_are_its_addons_wherever_they_are(self):
+        for addon in ("addons/sale_x", "custom/stock_x"):
+            manifest = self.root / addon / "__manifest__.py"
+            manifest.parent.mkdir(parents=True)
+            manifest.write_text("{}\n", encoding="utf-8")
+        paths = ("addons/sale_x/models.py", "custom/stock_x/models.py", "addons/scripts/load.py")
+        self.assertEqual(self.parts('stack = "odoo"\n', *paths), ["sale_x", "stock_x", None])
+        config = 'stack = "odoo"\n[odoo]\naddons = ["addons"]\n'
+        self.assertEqual(self.parts(config, *paths), ["sale_x", None, None])
+
+    def test_a_stack_without_features_has_no_parts(self):
+        self.assertEqual(self.parts('stack = "laravel"\n', "app/Models/Order.php"), [None])
 
 
 class DeclaredTest(unittest.TestCase):
@@ -211,6 +270,22 @@ class ChangedTest(unittest.TestCase):
             self.plan(files=("{file}",)), [["run", "src/features/orders/list.test.ts"]]
         )
 
+    def test_an_app_without_parts_runs_its_suite_whole_but_a_changed_test_alone(self):
+        self.write("apps/api/.sloproof/config.toml", 'stack = "laravel"\n')
+        self.write("apps/api/tests/Feature/OrderTest.php", "x\n")
+        self.on_base()
+        api = {
+            "dir": "apps/api",
+            "apps": ("apps/api",),
+            "paths": ("tests/**",),
+            "parts": ("tests/{part}",),
+            "files": ("{file}",),
+        }
+        self.write("apps/api/tests/Feature/OrderTest.php", "y\n")
+        self.assertEqual(self.plan(**api), [["run", "tests/Feature/OrderTest.php"]])
+        self.write("apps/api/app/Order.php", "y\n")
+        self.assertEqual(self.plan(**api), [["run"]])
+
     def test_a_suite_outside_the_apps_it_tests(self):
         e2e = {"dir": "e2e", "apps": ("apps/web", "apps/api"), "paths": ("**/*.ts",)}
         picks = {"parts": ("--grep", "@{part}"), "join": "|", "files": ("{file}",)}
@@ -354,6 +429,14 @@ class ChangedTest(unittest.TestCase):
         self.assertEqual(self.covered(covers=())[0], [["run"]], "without covers, everything")
         self.assertEqual(
             self.covered(watch=("apps/web/src/lib/**",))[0], [["run"]], "what every test uses"
+        )
+
+    def test_code_no_part_covers_is_a_notice_in_github(self):
+        self.write("apps/web/src/lib/http.ts", "y\n")
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}):
+            _, said = self.covered()
+        self.assertRegex(
+            said, r"(?m)^::notice title=.*::runs no test for apps/web/src/lib/http\.ts"
         )
 
     def test_what_every_test_reads_runs_a_suite_with_covers_whole(self):

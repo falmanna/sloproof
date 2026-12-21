@@ -63,9 +63,9 @@ for what choosing the parts missed. A push after review is requested leaves the 
 without the required results, so it merges only once review is requested again. An app lists in
 `[ci] watch` the shared code it builds on, so a change there runs its suites; a suite's own
 `watch` runs that suite alone. A suite's `covers` links code in any stack or folder to the parts
-whose tests rely on it; with it, code no part holds runs none of the suite. The suites run with
-`.env.example`'s values and no secret: an outside system a test reaches is a fake in the compose
-file.
+whose tests rely on it; with it, code no part holds runs none of the suite, and a notice on the
+run names that code. The suites run with `.env.example`'s values and no secret: an outside system
+a test reaches is a fake in the compose file.
 
 A hand-written workflow (`[ci] workflows = false`) runs the same command, `sp test <app>
 --changed`, when review is requested.
