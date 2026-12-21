@@ -128,12 +128,12 @@ verdict = "replace"                 # a test's: fix, replace or delete
 what = "mocks the tax service it tests"
 ```
 
-- **Tests:** per app, its suites, in the app and outside it (a separate E2E folder that tests
-  several apps), whether CI runs and passes them, and the important flows with no E2E test, for
-  the user to choose which get one. Sort them by suite or file: **keep** what guards a costly,
-  silent invariant; **fix** the broken or skipped; **replace** with an E2E test of its flow;
-  **delete** what restates the code, mocks what it tests, asserts what it was told, or tests a
-  flow the other suite covers.
+- **Tests:** per app, whether its suites pass (the `suites` check sees that each runs), and the
+  important flows with no E2E test, for the user to choose which get one. Sort them by suite or
+  file: **keep** what guards a costly, silent invariant; **fix** the broken or skipped, and a
+  suite that reaches a real outside system or needs a secret (a fake in the compose file takes its
+  place); **replace** with an E2E test of its flow; **delete** what restates the code, mocks what
+  it tests, asserts what it was told, or tests a flow the other suite covers.
 - **Structure:** per app, what the structure checks cannot read: lists a lower module keeps of
   the modules built on it (in its tests, tools or config), and code other modules share that
   lives in a product module instead of a generic one; each a `structure` entry.

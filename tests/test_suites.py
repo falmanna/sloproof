@@ -246,3 +246,59 @@ class RunTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CoverageTest(unittest.TestCase):
+    """The `suites` check: every test file runs in one declared suite."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        for path in (
+            "apps/api/tests/OrderTest.php",
+            "apps/api/vendor/x/tests/LibTest.php",
+            "apps/web/src/a.test.ts",
+            "e2e/tests/orders.spec.ts",
+        ):
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / path).write_text("x\n", encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def config(self, folder, text):
+        (self.root / folder / ".sloproof").mkdir(parents=True, exist_ok=True)
+        (self.root / folder / ".sloproof/config.toml").write_text(text, encoding="utf-8")
+
+    def found(self):
+        from sloproof.checks import suite_coverage
+        from sloproof.context import App
+
+        return sorted((d.path, d.rule) for d in suite_coverage.check(App(self.root, "platform")))
+
+    def test_each_test_file_needs_one_suite(self):
+        self.config("apps/api", 'stack = "laravel"\n')
+        self.assertEqual(
+            self.found(),
+            [
+                ("apps/api/tests/OrderTest.php", "test-not-run"),
+                ("apps/web/src/a.test.ts", "test-not-run"),
+                ("e2e/tests/orders.spec.ts", "test-not-run"),
+            ],
+            "dependencies are no tests of the repository's",
+        )
+        suite = '[[tests]]\nname = "{}"\ncommand = ["x"]\npaths = [{}]\n'
+        self.config("apps/api", 'stack = "laravel"\n' + suite.format("pest", '"tests/**"'))
+        self.config(
+            "apps/web",
+            'stack = "react"\n' + suite.format("vitest", '"src/**"') + suite.format("x", '"x/**"'),
+        )
+        self.config(".", suite.format("e2e", '"e2e/**", "apps/web/src/**"'))
+        self.assertEqual(
+            self.found(),
+            [
+                ("apps/web/.sloproof/config.toml", "suite-without-tests"),
+                ("apps/web/src/a.test.ts", "test-in-two-suites"),
+            ],
+        )

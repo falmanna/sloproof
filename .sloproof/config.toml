@@ -1,2 +1,7 @@
 [ci]
 watch = ["skills/sloproof/assets/**"]   # the tests read the rules.md files
+
+[[tests]]
+name = "unittest"
+command = ["sh", "-c", "PYTHONPATH=skills/sloproof/scripts python3 -m unittest discover -s tests"]
+paths = ["tests/**"]
