@@ -54,7 +54,8 @@ app the change reaches: on `pull_request` of types `ready_for_review` and `revie
 first job that runs `sp changed <app>` unless the pull request is a draft, and the tests only when
 its `run` is `true`. A push after the request leaves the new commit without the required E2E
 result, so it merges only once review is requested again. An app lists in `[ci] watch` the other
-apps and shared code it depends on, so a change to them runs its tests too.
+apps and shared code it depends on, so a change to them runs its tests too; a separate suite
+that tests several apps lists them there.
 
 A repository that does not carry the skill can call the root [`action.yml`](../../../action.yml)
 instead, after setting up the app's toolchain:

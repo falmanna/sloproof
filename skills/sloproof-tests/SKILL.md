@@ -21,7 +21,8 @@ the report, with the test as evidence.
 Test what the user names; otherwise the change that `sp changed . --files` lists, run from the
 repository root (`sp`: [`../sloproof/SKILL.md`](../sloproof/SKILL.md)). Read the whole diff,
 then, for each app it touches, the shared *Tests* rules and its stack's E2E rule in its
-`AGENTS.md`, its existing tests, and the repository's skills that cover its test tools.
+`AGENTS.md`, its existing tests wherever they live (in the app, and in any suite outside it that
+tests it, such as a separate E2E folder), and the repository's skills that cover its test tools.
 
 ## 2. Decide what needs a test
 
@@ -32,17 +33,19 @@ List, from the change:
   contract another system reads), with a test below E2E only where an E2E test cannot reach it;
 - each existing test whose behaviour the change altered on purpose.
 
-Nothing else gets a test. A flow already covered by a test that still holds needs nothing.
+Nothing else gets a test. A flow or invariant that a test in the app or in a suite outside it
+already covers, and that still holds, needs nothing.
 
 ## 3. Write
 
-Build each test the way the app's tests are already built: its fixtures, helpers and page
-objects. Extend the test of a flow before adding another. Each test holds to the shared *Tests*
+Build each test where the app's tests of that kind already are, and the way they are built:
+their fixtures, helpers and page objects. Extend the test of a flow before adding another. Each test holds to the shared *Tests*
 rules, its stack's E2E rule, and these:
 
 - **One flow, one test, at the surface its user uses:** the screen, or the public API where the
   user has no screen of the app's (another system, a mobile app). A lower test of a flow an E2E
-  test now covers is proposed for deletion; deleting it is the user's call (`tamper`).
+  test covers, in the app or a suite outside it, is proposed for deletion; deleting it is the
+  user's call (`tamper`).
 - **Its title** says who does what and what they end up with.
 - **The real role:** it signs in as the role that does the flow in real life, never an owner or
   admin who can do everything.
