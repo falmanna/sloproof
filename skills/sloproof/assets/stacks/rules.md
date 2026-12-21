@@ -117,12 +117,17 @@ what you hand someone must cost them less to take in than it cost you to make.
 ### Tests
 
 - **Testing is a step of its own:** `{skills}/sloproof-tests/SKILL.md` writes and runs the tests
-  when the user calls for it; until then, the report and the pull request name the flows and
-  invariants the change needs tested.
-- **E2E tests for the important flows,** run against the local stack and in CI, and updated in
-  the same pull request as the flow; each creates the data and users it needs, so it passes alone
-  and in any order. Below that, test only an invariant whose failure is costly and
-  silent: money, permissions, data a migration rewrites, a contract another system reads.
+  when the user calls for it; until then, the report and the pull request name the invariants
+  the change needs tested and the flows it changed.
+- **E2E tests for the important flows,** the ones a developer chooses: an agent adds one only when
+  asked. They run against the local stack and in CI, are updated in the same pull request as their
+  flow, and each creates the data and users it needs, so it passes alone and in any order. Below
+  that, test only an invariant whose failure is costly and silent: money, permissions, data a
+  migration rewrites, a contract another system reads.
+- **A test belongs to one feature:** it sits with that feature's tests and gets what other
+  features own through the fixtures, so it fails only when its feature changes. A change runs and
+  edits only the tests of the features it touches; all of them only when it touches code every
+  feature builds on.
 - **A test proves the outcome:** it walks the use case through the inputs that change the result
   (edge cases, roles, failures) and asserts what the user and the data end up with. It drives the
   app only as its user does, through the screen or the public API, never its markup, internal

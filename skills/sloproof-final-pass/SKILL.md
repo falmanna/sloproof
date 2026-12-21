@@ -66,8 +66,8 @@ the fixes are done, run `sp check` again: a fix can bring a finding of its own.
 
 ## 5. Verify once, at the end
 
-Run the app's own checks and E2E tests (as its `AGENTS.md` lists them) on the local stack, now
-that every fix is in. When the fixes touched code that runs, exercise it.
+Run the app's own checks and the tests of the features the change touches (as its `AGENTS.md`
+lists them) on the local stack, now that every fix is in. When the fixes touched code that runs, exercise it.
 
 ## 6. Report
 
