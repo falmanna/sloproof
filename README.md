@@ -15,8 +15,8 @@ hand someone must cost them less to take in than it cost you to make.
 - **Ratchets the debt.** Today's findings go into a baseline in the app. Only new ones fail,
   and the baseline shrinks as they are fixed. A comment that silences a finding, or a config
   change that turns a rule off, is a finding itself, so findings get fixed.
-- **Reviews the work.** Slash commands give a finished change a final pass and review pull
-  requests against the rules.
+- **Reviews the work.** Slash commands give a finished change a final pass and its tests, and review
+  pull requests against the rules.
 
 | Area | What it catches | Checks |
 |---|---|---|
@@ -62,6 +62,7 @@ Then run `/sloproof-setup`: a wizard asking only your decisions. To update, run
 |---|---|
 | `/sloproof-setup [update\|survey]` | adopts, updates or resurveys the standards, fitted to the repository |
 | `/sloproof-final-pass` | reviews finished work and fixes what it finds |
+| `/sloproof-tests` | writes and runs the tests a change needs |
 | `/sloproof-pr-review <pr> [pending]` | reviews a pull request; with `pending`, comments in your pending GitHub review |
 
 The tool behind them, and what each stack needs installed, are in

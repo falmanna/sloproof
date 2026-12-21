@@ -58,9 +58,9 @@ Two questions stay with you, because they need what the change was for:
 ## 4. Fix
 
 Check each finding against the code, then fix it in place, smallest first; findings that share a
-cause get one fix. When a fix is a redesign the shared rules ask about first, describe it with a
-recommendation instead: a final pass that rewrites the work is no longer a final pass. Where a
-fix may be unwanted, ask the user
+cause get one fix. A missing or outdated test is reported for `/sloproof-tests`. When a fix is
+a redesign the shared rules ask about first, describe it with a recommendation instead: a final
+pass that rewrites the work is no longer a final pass. Where a fix may be unwanted, ask the user
 ([`../sloproof/references/fixing.md`](../sloproof/references/fixing.md), *Ask the user*). When
 the fixes are done, run `sp check` again: a fix can bring a finding of its own.
 

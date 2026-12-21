@@ -20,6 +20,7 @@ The commands, each doing what its name says and nothing more:
 |---|---|
 | `/sloproof-setup [update\|survey]` | adopts, updates or resurveys the standards in a repository, fitted to it |
 | `/sloproof-final-pass` | reviews finished work against the rules and the checks, and fixes what it finds |
+| `/sloproof-tests` | writes and runs the tests a change needs, and reports what they find in the code |
 | `/sloproof-pr-review <pr> [pending]` | reviews a pull request; with `pending`, writes the comments into your pending GitHub review |
 
 Each holds work to the shared rules in the root `AGENTS.md`.

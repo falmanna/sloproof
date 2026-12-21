@@ -5,12 +5,12 @@ first.
 
 ## What lives where
 
-[`skills/`](skills/) is the product: its four skills are copied, side by side, into every
+[`skills/`](skills/) is the product: its five skills are copied, side by side, into every
 repository that installs them; nothing else is.
 
 | Path | What it is |
 |---|---|
-| `skills/sloproof-setup/`, `sloproof-final-pass/`, `sloproof-pr-review/` | the slash commands, each doing only what its name says; they run the CLI from `sloproof/` beside them (`context.SKILLS` lists them) |
+| `skills/sloproof-setup/`, `sloproof-final-pass/`, `sloproof-tests/`, `sloproof-pr-review/` | the slash commands, each doing only what its name says; they run the CLI from `sloproof/` beside them (`context.SKILLS` lists them) |
 | `skills/sloproof/SKILL.md`, `references/` | the skill, not a command, that runs and fixes the checks: the commands, the CLI and what it needs (`SKILL.md`), what each check finds, fixing a finding, config, reviewing a change against every rule (`review.md`), commits and pull requests (`handover.md`) |
 | `skills/sloproof/scripts/run` | the CLI entry point, runnable with plain `python3` |
 | `skills/sloproof/scripts/sloproof/` | the CLI: `cli.py`, the ratchet (`baseline.py`), the report, the toolchain, `sync` (`agents.py`, `workflows.py`), `hotspots.py`, and `changes.py` (the change's base and files) |
@@ -139,7 +139,7 @@ what you hand someone must cost them less to take in than it cost you to make.
 - **One task, one branch, one pull request,** small enough to review in one sitting; a larger
   change lands as a series that each works. Never push to `main`.
 - **Run it before handing it over:** before a commit or pull request, run the change on the local
-  stack, the tests of what it touches, and the checks (`skills/sloproof/SKILL.md`).
+  stack and the checks (`skills/sloproof/SKILL.md`).
 - **A mistake seen twice becomes a check or a rule,** in the app's `AGENTS.md`, or proposed in
   `falmanna/sloproof` when every app can make it.
 - **Leave nothing behind:** stop what you started; delete scratch files and build output.
@@ -219,9 +219,12 @@ what you hand someone must cost them less to take in than it cost you to make.
 
 ### Tests
 
+- **Testing is a step of its own:** `skills/sloproof-tests/SKILL.md` writes and runs the tests
+  when the user calls for it; until then, the report and the pull request name the flows and
+  invariants the change needs tested.
 - **E2E tests for the important flows,** run against the local stack and in CI, and updated in
-  the same change as the flow; each creates the data and users it needs, so it passes alone and
-  in any order. Below that, test only an invariant whose failure is costly and
+  the same pull request as the flow; each creates the data and users it needs, so it passes alone
+  and in any order. Below that, test only an invariant whose failure is costly and
   silent: money, permissions, data a migration rewrites, a contract another system reads.
 - **A test proves the outcome:** it walks the use case through the inputs that change the result
   (edge cases, roles, failures) and asserts what the user and the data end up with. It drives the

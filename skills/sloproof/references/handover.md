@@ -31,8 +31,8 @@ It is written for someone who has not opened the diff, and says in this order:
 1. what changes, for whom, and why, in two or three sentences; the issue it closes;
 2. what was done, in a few bullets about what the change does, not how the code does it;
 3. the decisions a reviewer might question, each with the alternative left, one line each;
-4. the flow to test by hand, if the change touches one, and in one line what was run, what was
-   not, and which parts an agent wrote.
+4. the flow to test by hand, if the change touches one, and the tests it still needs; in one
+   line what was run, what was not, and which parts an agent wrote.
 
 Read in under a minute, it gives the reviewer the change, not its code. No code blocks (the
 `handover` check reports them); a file, function or command is named only where a decision

@@ -13,4 +13,4 @@
 
 ## To test
 
-<!-- The flow this change touches and what to try in it; leave this out if it touches none. Then one line: what you ran, what you did not, and which parts an agent wrote. -->
+<!-- The flow this change touches, what to try in it, and the tests it still needs; leave this out if it touches none. Then one line: what you ran, what you did not, and which parts an agent wrote. -->
