@@ -14,6 +14,7 @@ from . import (
     odoo_addons,
     opengrep,
     security,
+    suite_coverage,
     tamper,
     tools,
 )
@@ -97,6 +98,7 @@ STACKS = {
         "sync": sync.check,
         "docs": docs.check,
         "debt": debt.check,
+        "suites": suite_coverage.check,
         "doc-growth": docs.growth,
         "actionlint": tools.actionlint,
         "shellcheck": tools.shellcheck,

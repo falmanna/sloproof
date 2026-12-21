@@ -60,6 +60,11 @@ def split_paths(output: str) -> list[str]:
     return [name.strip("\n") for name in output.split("\0") if name.strip("\n")]
 
 
+def tracked(app: App) -> list[str]:
+    """The files git tracks and the new ones it does not ignore, relative to the app."""
+    return split_paths(_git(app, "ls-files", "-z").stdout) + untracked(app)
+
+
 def untracked(app: App, *where: str) -> list[str]:
     """New files git does not ignore, relative to the app (or under `where`, from the root)."""
     return split_paths(_git(app, *where, "ls-files", "-z", "--others", "--exclude-standard").stdout)
