@@ -18,7 +18,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 
 from . import init
-from .context import App, addon_dirs, stacks
+from .context import App, addon_dirs, read_config, stacks
 from .diagnostics import ToolError
 
 TEST_FILE = re.compile(
@@ -179,11 +179,12 @@ names others: the manifests and lockfiles the install step reads, and the config
 the Dart analyzer look for upwards."""
 
 
-def reaches(app: App, also: list[str], watch: list[str], shared: Sequence[str]) -> bool:
-    """Whether the change touches what the app's checks read. True on the base branch, or with
-    no base."""
-    paths = reaching(app, also, watch, shared)
-    return paths is None or bool(paths)
+def app_reaching(app: App, also: list[str]) -> list[str] | None:
+    """`reaching` with the app's `[ci] watch` and `shared`, the root's `shared` else `SHARED`
+    standing in for an app's own."""
+    ci = app.config.get("ci", {})
+    shared = read_config(app.repo_root).get("ci", {}).get("shared", SHARED)
+    return reaching(app, also, ci.get("watch", []), ci.get("shared", shared))
 
 
 def reaching(
@@ -243,20 +244,29 @@ def parts_of(
     them) or the app has no parts."""
     if paths is None:
         return None, []
-    part = re.compile(
-        "^(" + "|".join("[^/]+".join(map(re.escape, p.split("*"))) for p in patterns) + ")/"
-    )
     found, tests = set(), []
     for path in paths:
         inside = path[len(prefix) :] if path.startswith(prefix) else None
         if inside is not None and TEST_FILE.search(inside):
             tests.append(inside)
             continue
-        match = part.match(inside) if patterns and inside is not None else None
-        if match is None or any(inside.startswith(f"{d}/") for d in shared):
+        name = part_of(inside, patterns, shared) if inside is not None else None
+        if name is None:
             return None, []
-        found.add(match.group(1).rsplit("/", 1)[-1])
+        found.add(name)
     return sorted(found), sorted(tests)
+
+
+def part_of(path: str, patterns: list[str], shared: list[str]) -> str | None:
+    """The name of the part a path in the app falls in, or None for one in no part or in
+    `shared`."""
+    if not patterns or any(path.startswith(f"{d}/") for d in shared):
+        return None
+    part = re.compile(
+        "^(" + "|".join("[^/]+".join(map(re.escape, p.split("*"))) for p in patterns) + ")/"
+    )
+    match = part.match(path)
+    return match.group(1).rsplit("/", 1)[-1] if match else None
 
 
 def last_commit(app: App, path: Path) -> str | None:

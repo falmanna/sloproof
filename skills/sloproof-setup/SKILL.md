@@ -55,6 +55,12 @@ to its `depends`):
   `shared` directory and layer (React, Vue, Next.js, Node), every namespace in `layers`, its
   defaults included (Laravel), or `features`, `below` and `wiring` (Flutter). Map each the code
   shows a place for; ask about the rest (step 2).
+- **Test suites:** every suite of tests in the repository, as `[[tests]]` in the config of the
+  app it tests (`sp init` declares those the manifests show): its command, the files it owns, the
+  compose services it needs, and how its runner picks a part's tests, by the folder or tag the
+  tests carry. Odoo's run in its server (`--test-tags`); a suite outside the apps, such as a
+  separate E2E folder, names them in `apps`. Run each with `sp test`; ask about one that does not
+  run (step 2).
 
 Note what the repository has: `AGENTS.md` and `CLAUDE.md` files with instructions of their own,
 its CI (GitHub workflows, or elsewhere), its pull request template, how it
@@ -77,6 +83,7 @@ Read the shared and stack rules (`../sloproof/assets/stacks/`) against the repos
 | Pull request template | the repository has one | **keep it**, fitted to `handover.md` · use the standard's | the template |
 | Merge method | the history does not show it | **squash** · merge · rebase | `[handover] merge` |
 | Seam | a package's imports are spread (step 1) | **name its wrapper**, the module most go through; the rest become findings (step 6) · leave it unwrapped | `[<stack>.seams]` |
+| Test suite | one does not run with `sp test` (step 1) | **fix it**: declare the service it lacks, fake the outside system it calls · record it as debt | the app's `[[tests]]`; else a `test` entry (step 5) |
 | Uncovered code | a source directory the code shows no place for (step 1) | **map it** into a layer, a feature or shared code · record it as debt | the app's config; else a `structure` entry (step 5) |
 
 Leave out only what does not apply; what applies but fails today goes in the baseline (step 6).

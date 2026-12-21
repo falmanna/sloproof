@@ -45,6 +45,8 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/run     # Windows: py instead of python3
 | `sp changed <app>` | whether the change reaches the app (its files, the lockfiles and base configs above it that `[ci] shared` names, its workflow, the skill, `[ci] watch`), and `run=true\|false` for GitHub Actions |
 | `sp changed <app> --parts` | also the parts of the app the change touches (its features, or Odoo's addons), by name, or `all` when it touches anything outside them, and the test files it changes, so CI runs only those |
 | `sp changed . --files` | the change's base and every file it adds, edits, renames or deletes, untracked ones included: what a review reads ([references/review.md](references/review.md)) |
+| `sp test <app>` | runs the test suites the app declares under `[[tests]]` ([references/config.md](references/config.md)), with the app's own commands, each after starting the compose services it names in a project of their own, with `.env.example`'s values; `--suite <name>` runs one |
+| `sp test <app> --changed` | only the suites the change reaches, and of each only the tests of the parts it touches and the test files it changes, where the suite says how to pick them |
 | `sp hotspots <app>` | the app's files ranked by commits times findings and debt entries |
 | `sp sync` | writes the shared `AGENTS.md` sections, a `CLAUDE.md` beside each, and the `sloproof*.yml` workflows |
 | `sp list` | the stacks and their checks |
@@ -70,6 +72,7 @@ into the app; the app's own toolchain must be installed first.
 | `flutter` | Flutter (its `dart`) | `flutter pub get` |
 
 A check whose tool is missing fails and names what to install; it never passes silently.
+`sp test` also needs Docker with Compose when a suite names services.
 
 Never edit the sloproof skills' files to make a check pass: every repository shares them, and
 they change in `falmanna/sloproof`.

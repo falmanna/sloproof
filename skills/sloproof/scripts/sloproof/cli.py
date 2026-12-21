@@ -13,7 +13,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import baseline, changes, hotspots, init, sync, workflows
+from . import baseline, changes, hotspots, init, suites, sync, workflows
 from .checks import CHANGES, NOTICES, SCOPES, STACKS
 from .context import (
     CONFIG_DIR,
@@ -22,7 +22,6 @@ from .context import (
     installed_skills,
     merged,
     parse_override,
-    read_config,
     vendored_skill,
 )
 from .diagnostics import ToolError
@@ -81,6 +80,18 @@ def main(argv: list[str] | None = None) -> int:
         help="also name the parts of the app the change touches, or all, and the tests it changes",
     )
 
+    testing = commands.add_parser("test", help="run the test suites an app declares")
+    testing.add_argument("dir", nargs="?", default=".", help="the app directory (default: .)")
+    testing.add_argument(
+        "--suite", action="append", default=[], help="run only this suite (repeatable)"
+    )
+    testing.add_argument(
+        "--changed",
+        action="store_true",
+        help="only the suites the change reaches, and of each the tests of the parts it touches "
+        "and the test files it changes",
+    )
+
     resolving = commands.add_parser(
         "resolve", help="merge the baselines a merge or rebase left conflicted, and stage them"
     )
@@ -106,22 +117,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{stack}: {', '.join(checks)}")
         return 0
     if args.command == "sync":
-        try:
-            changed = sync.write(Path(args.dir).resolve(), args.move_claude_md)
-        except ToolError as error:
-            print(f"sloproof: {error}", file=sys.stderr)
-            return 2
-        root = Path(args.dir).resolve()
-        for path in changed:
-            print(f"{'updated' if (root / path).exists() else 'removed'} {path}")
-        print(f"{len(changed)} files updated" if changed else "everything is current")
-        return 0
+        return _sync(Path(args.dir).resolve(), args.move_claude_md)
     if args.command == "init":
         return init.run(Path(args.dir).resolve(), _split(args.stack))
     if args.command == "changed":
         if args.files:
             return _files(Path(args.dir).resolve())
         return _changed(Path(args.dir).resolve(), args.parts)
+    if args.command == "test":
+        return suites.run(Path(args.dir).resolve(), args.suite, args.changed)
     if args.command == "resolve":
         return _resolve(Path(args.dir).resolve())
     try:
@@ -133,6 +137,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "hotspots":
         return hotspots.run(apps[0], runs, args.since, args.top)
     return _check(apps, runs, args)
+
+
+def _sync(root: Path, move_claude_md: bool) -> int:
+    try:
+        changed = sync.write(root, move_claude_md)
+    except ToolError as error:
+        print(f"sloproof: {error}", file=sys.stderr)
+        return 2
+    for path in changed:
+        print(f"{'updated' if (root / path).exists() else 'removed'} {path}")
+    print(f"{len(changed)} files updated" if changed else "everything is current")
+    return 0
 
 
 def _target(command: argparse.ArgumentParser) -> None:
@@ -311,9 +327,7 @@ def _changed(directory: Path, parts: bool = False) -> int:
     if skill := vendored_skill(app.repo_root):
         also.append(f"{skill}/**")
     try:
-        ci = app.config.get("ci", {})
-        shared = read_config(app.repo_root).get("ci", {}).get("shared", changes.SHARED)
-        paths = changes.reaching(app, also, ci.get("watch", []), ci.get("shared", shared))
+        paths = changes.app_reaching(app, also)
     except ToolError as error:
         print(f"sloproof: {error}", file=sys.stderr)
         return 2

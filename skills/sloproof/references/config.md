@@ -32,6 +32,23 @@ workflows = false                     # no generated workflow for this app (root
 [rules]
 leave-out = ["Every user-visible string is translated"]   # stack rules that do not apply to this app: a rule's bold title or a section's heading
 
+[[tests]]                             # a test suite `sp test` runs, one table each; `sp init` declares those the manifests show
+name = "pest"                         # unique in the app
+command = ["vendor/bin/pest"]         # the app's own command, run from `dir`
+paths = ["tests/**"]                  # the files it owns, from `dir`: a changed test file runs alone, any other file here (a fixture) runs the whole suite
+files = ["{file}"]                    # how to run some test files: an argument holding {file} is repeated per file
+services = ["db"]                     # compose services started first in a project of their own, with `.env.example`'s values, and removed with their data after
+
+[[tests]]
+name = "e2e"
+dir = "../e2e"                        # where it runs, from the app (default: the app)
+apps = ["apps/api", "apps/web"]       # the apps whose changes run it, from the repository root (default: the app)
+command = ["npx", "playwright", "test"]
+paths = ["tests/**"]
+parts = ["--grep", "@{part}"]         # how to run some parts' tests (features, or Odoo's addons): an argument holding {part} is repeated per part
+join = "|"                            # or joined into one argument with this (Odoo: parts = ["--test-tags", "/{part}"], join = ",")
+services = ["api", "web"]
+
 [deslop]
 src = "src"                           # the source root (default: the stack's src; laravel app; flutter lib; odoo the addons)
 rules = ["module-cycle", "tangle"]    # default: all four (module-cycle, tangle, field-leak, shallow-module)
