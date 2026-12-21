@@ -256,6 +256,30 @@ class WebToolsTest(ToolTest):
             found, [("features/orders/a.ts", "no-cross-feature"), ("orphan.ts", "no-orphans")]
         )
 
+    def test_depcruise_reads_packages_built_into_folders_it_skips_in_the_app(self):
+        app = self.make_app(
+            {
+                ".sloproof/config.toml": """
+                    stack = "react"
+                    [react.seams]
+                    bullmq = ["src/lib/queue.ts"]
+                """,
+                "package.json": '{"dependencies": {"bullmq": "1.0.0", "shim": "1.0.0"}}',
+                "node_modules/bullmq/package.json": '{"name": "bullmq", "main": "dist/index.js"}',
+                "node_modules/bullmq/dist/index.js": "exports.Queue = class {};\n",
+                "node_modules/shim/package.json": '{"name": "shim", "main": "build/index.js"}',
+                "node_modules/shim/build/index.js": "globalThis.shimmed = true;\n",
+                "src/main.ts": 'import "./lib/queue";\nimport "./features/orders/a";\n',
+                "src/lib/queue.ts": 'import { Queue } from "bullmq";\nexport const queue = new Queue();\n',
+                "src/features/orders/a.ts": 'import { Queue } from "bullmq";\n'
+                "export const a = new Queue();\n",
+                "src/polyfills.ts": 'import "shim";\n',
+            },
+            "react",
+        )
+        found = [(d.path, d.rule) for d in tools.depcruise(app)]
+        self.assertEqual(found, [("src/features/orders/a.ts", "seam")])
+
     def test_vue(self):
         page = """
         <template>

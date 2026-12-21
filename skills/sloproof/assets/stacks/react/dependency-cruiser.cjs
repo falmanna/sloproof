@@ -40,6 +40,12 @@ const seams = app.seams || {};
 const layers = app.layers || [];
 // The source root as a path prefix: an app without a src/ folder keeps its code at the top.
 const inSrc = src === "." ? "" : `${escape(src)}/`;
+// The app's own build output and caches. Packages keep their code in folders of the same names
+// (`node_modules/x/dist/`, a workspace's `../packages/x/dist/`), so a path through node_modules
+// or outside the app is never skipped. dependency-cruiser refuses a nested `*`, hence the
+// flat alternatives.
+const ownSkipDirs =
+  `^(?!\\.\\./|node_modules/|.*/node_modules/)(?:|.*/)(?:${skipDirs.map(escape).join("|")})/`;
 // The config files at the top of an app with `src = "."`: the tools they configure import them.
 const configFiles = "^[^/]+\\.config\\.[cm]?[jt]s$";
 const notOrphans = [
@@ -177,7 +183,7 @@ module.exports = {
   options: {
     includeOnly: [`^${inSrc}`, "^node_modules/"],
     doNotFollow: { path: "node_modules" },
-    exclude: skipDirs.length ? { path: `(^|/)(?:${skipDirs.map(escape).join("|")})/` } : undefined,
+    exclude: skipDirs.length ? { path: ownSkipDirs } : undefined,
     tsPreCompilationDeps: true,
     tsConfig: tsConfig ? { fileName: tsConfig } : undefined,
     enhancedResolveOptions: {
