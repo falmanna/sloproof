@@ -121,8 +121,9 @@ what you hand someone must cost them less to take in than it cost you to make.
   the change needs tested and the flows it changed.
 - **E2E tests for the important flows** a developer chooses, run against the local stack and in
   CI, and updated in the same pull request as their flow; each creates the data and users it
-  needs, so it passes alone and in any order. Below that, test only an invariant whose failure is costly and silent: money, permissions, data a
-  migration rewrites, a contract another system reads.
+  needs, so it passes alone and in any order. Below that, test only an invariant whose failure is
+  costly and silent: money, permissions, data a migration rewrites, a contract another system
+  reads.
 - **A test belongs to one part** of the app (a feature, an addon), which its folder or tag names,
   and gets what other parts own through the fixtures, so a change runs only the tests of the parts
   it touches and the tests it changes.
