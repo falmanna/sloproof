@@ -2,12 +2,12 @@
 
 Each stack runs the skill's rule files for it (`assets/opengrep/`), and an app adds its own in
 `.sloproof/opengrep.yml` or leaves one out with `[opengrep] skip-rules`. A stack scans only its
-source roots (`[layout] roots`), so an app holding two stacks has each file read by its own
-stack's rules, once. A rule file's `{source}` and `{env-modules}` are filled in from the app's
-config, so no rule assumes where an app keeps its code. A rule's id is the finding's rule, so it
-maps to its line in the written standard and to its row in the fixing guide. A `nosemgrep`
-comment silences nothing (`--disable-nosem`), and a `.semgrepignore` leaves nothing out: an app
-leaves code out with `[layout] exclude`.
+source roots (`[layout] roots`) and the test folders beside them, so an app holding two stacks has
+each file read by its own stack's rules, once. A rule file's `{source}` and `{env-modules}` are
+filled in from the app's config, so no rule assumes where an app keeps its code. A rule's id is the
+finding's rule, so it maps to its line in the written standard and to its row in the fixing guide.
+A `nosemgrep` comment silences nothing (`--disable-nosem`), and a `.semgrepignore` leaves nothing
+out: an app leaves code out with `[layout] exclude`.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ import json
 import tempfile
 from pathlib import Path, PurePosixPath
 
-from ..context import CONFIG_DIR, SKIP_DIRS, App, assets_dir, run
+from ..context import CONFIG_DIR, SKIP_DIRS, App, assets_dir, run, stacks
 from ..diagnostics import Diagnostic, ToolError, relative
 from ..toolchain import binary_tool
 from . import layout
@@ -30,6 +30,16 @@ RULE_FILES = {
     "node": ["web"],
     "flutter": ["flutter"],
 }
+
+WEB_TESTS = ("tests", "test", "e2e", "__tests__")
+TEST_FOLDERS = {
+    "react": WEB_TESTS,
+    "vue": WEB_TESTS,
+    "nextjs": WEB_TESTS,
+    "node": WEB_TESTS,
+    "flutter": ("integration_test",),
+}
+"""Where each stack keeps tests outside its default source roots."""
 
 
 def parse(text: str, root) -> list[Diagnostic]:
@@ -65,6 +75,15 @@ def render(text: str, app: App) -> str:
     )
 
 
+def test_folders(app: App) -> list[str]:
+    """The app's folders of tests beside its source. Of two web stacks, the first reads them."""
+    names = TEST_FOLDERS.get(app.stack, ())
+    sharing = [stack for stack in stacks(app.dir) if TEST_FOLDERS.get(stack) == names]
+    if sharing and sharing[0] != app.stack:
+        return []
+    return [name for name in names if (app.dir / name).is_dir()]
+
+
 def check(app: App) -> list[Diagnostic]:
     names = RULE_FILES.get(app.stack, [])
     own = app.dir / CONFIG_DIR / "opengrep.yml"
@@ -90,7 +109,7 @@ def check(app: App) -> list[Diagnostic]:
         cmd += ["--exclude", pattern]
     # The scan starts at the app, where the rules' anchored paths (`/config/**`) are rooted.
     if "." not in roots:
-        for root in roots:
+        for root in [*roots, *test_folders(app)]:
             cmd += ["--include", f"/{root}/**"]
     with tempfile.TemporaryDirectory() as tmp:
         for name in names:

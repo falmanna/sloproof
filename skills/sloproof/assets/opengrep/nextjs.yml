@@ -19,4 +19,5 @@ rules:
     languages: [regex]
     paths:
       include: ["**/server/**/*.ts", "**/server/**/*.tsx"]
+      exclude: ["/tests/**", "/test/**", "/e2e/**", "/__tests__/**"]
     pattern-regex: '\A(?![\s\S]*^import\s+["'']server-only["''];?\s*(?://[^\n]*)?$)'
