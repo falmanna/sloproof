@@ -21,6 +21,11 @@ from .context import App, stacks
 from .diagnostics import ToolError
 from .init import SOURCE
 
+TEST_FILE = re.compile(
+    r"(^|/)test_[^/]+\.py$|_test\.(py|dart)$|Test\.php$|\.(test|spec)\.[cm]?[jt]sx?$"
+)
+"""A file of test cases, by the usual names; a helper or fixture beside them is not one."""
+
 
 def _git(app: App, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
@@ -213,39 +218,48 @@ def reaching(
     ]
 
 
-def feature_patterns(app: App) -> list[str]:
-    """Where the app's features sit, `*` standing for one directory name: each stack's `features`
+def part_patterns(app: App) -> list[str]:
+    """Where the app's parts sit, `*` standing for one directory name: each stack's `features`
     setting (a directory holding them, or patterns, the first match winning), else
-    `<src>/features`."""
+    `<src>/features`; for Odoo, each addon under its `addons` roots, unless the app is one."""
     patterns = []
     for stack in stacks(app.dir):
-        if stack not in SOURCE:
-            continue
         section = app.config.get(stack, {})
-        default = posixpath.normpath(f"{section.get('src', SOURCE[stack])}/features")
-        found = section.get("features", default)
+        if stack == "odoo" and not (app.dir / "__manifest__.py").is_file():
+            found = [f"{root}/*" for root in section.get("addons", ["."])]
+        elif stack in SOURCE:
+            found = section.get("features", f"{section.get('src', SOURCE[stack])}/features")
+        else:
+            continue
         for pattern in [found] if isinstance(found, str) else found:
-            pattern = pattern.strip("/")
+            pattern = posixpath.normpath(pattern).strip("/")
             patterns.append(pattern if "*" in pattern else f"{pattern}/*")
     return patterns
 
 
-def features_of(paths: list[str] | None, prefix: str, patterns: list[str]) -> list[str] | None:
-    """The features the paths fall in, by directory name; None, meaning all of them, when a path
-    falls in none (code every feature builds on, a test or config beside them) or there are no
-    features."""
-    if paths is None or not patterns:
-        return None
-    feature = re.compile(
+def parts_of(
+    paths: list[str] | None, prefix: str, patterns: list[str]
+) -> tuple[list[str] | None, list[str]]:
+    """The parts the paths fall in, by directory name, and the test files among them, relative to
+    the app: a changed test runs alone. The parts are None, meaning all of them, when a path other
+    than a test falls in none (code every part builds on, a fixture or config beside them) or
+    the app has no parts."""
+    if paths is None:
+        return None, []
+    part = re.compile(
         "^(" + "|".join("[^/]+".join(map(re.escape, p.split("*"))) for p in patterns) + ")/"
     )
-    found = set()
+    found, tests = set(), []
     for path in paths:
-        match = feature.match(path[len(prefix) :]) if path.startswith(prefix) else None
+        inside = path[len(prefix) :] if path.startswith(prefix) else None
+        if inside is not None and TEST_FILE.search(inside):
+            tests.append(inside)
+            continue
+        match = part.match(inside) if patterns and inside is not None else None
         if match is None:
-            return None
+            return None, []
         found.add(match.group(1).rsplit("/", 1)[-1])
-    return sorted(found)
+    return sorted(found), sorted(tests)
 
 
 def last_commit(app: App, path: Path) -> str | None:

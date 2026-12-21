@@ -227,10 +227,11 @@ what you hand someone must cost them less to take in than it cost you to make.
   flow, and each creates the data and users it needs, so it passes alone and in any order. Below
   that, test only an invariant whose failure is costly and silent: money, permissions, data a
   migration rewrites, a contract another system reads.
-- **A test belongs to one feature:** it sits with that feature's tests and gets what other
-  features own through the fixtures, so it fails only when its feature changes. A change runs and
-  edits only the tests of the features it touches; all of them only when it touches code every
-  feature builds on.
+- **A test belongs to one part** of the app, whatever its code is split into (a feature, an
+  addon), and its folder or tag names that part. It gets what other parts own through the
+  fixtures, so it fails only when its part changes. A change runs and edits only the tests of the
+  parts it touches, and a changed test runs alone; every test runs only when a change touches
+  code every part builds on.
 - **A test proves the outcome:** it walks the use case through the inputs that change the result
   (edge cases, roles, failures) and asserts what the user and the data end up with. It drives the
   app only as its user does, through the screen or the public API, never its markup, internal
@@ -262,7 +263,7 @@ what you hand someone must cost them less to take in than it cost you to make.
 - **Local first:** the compose file runs every app with the cloud's services and versions, and
   changes with the cloud in the same pull request.
 - **The pipeline:** a pull request runs the checks on every push; when its review is requested, it
-  builds the images and runs the E2E tests of the features it reaches (`sp changed --features`),
+  builds the images and runs the E2E tests of the parts it reaches (`sp changed --parts`),
   counting what each app lists in `[ci] watch`, kept current with its dependencies
   (`skills/sloproof/references/checks.md`). `main` deploys stage; prod is a release. Migrations run as a
   job first and work with both the old and the new code.

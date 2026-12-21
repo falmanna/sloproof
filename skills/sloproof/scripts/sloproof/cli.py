@@ -76,9 +76,9 @@ def main(argv: list[str] | None = None) -> int:
         help="instead, list the change's base and every file it touches under the directory",
     )
     scope.add_argument(
-        "--features",
+        "--parts",
         action="store_true",
-        help="also name the app's features the change touches, or all, to run only their tests",
+        help="also name the parts of the app the change touches, or all, and the tests it changes",
     )
 
     resolving = commands.add_parser(
@@ -121,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "changed":
         if args.files:
             return _files(Path(args.dir).resolve())
-        return _changed(Path(args.dir).resolve(), args.features)
+        return _changed(Path(args.dir).resolve(), args.parts)
     if args.command == "resolve":
         return _resolve(Path(args.dir).resolve())
     try:
@@ -300,11 +300,11 @@ def _resolve(directory: Path) -> int:
     return 0
 
 
-def _changed(directory: Path, features: bool = False) -> int:
+def _changed(directory: Path, parts: bool = False) -> int:
     """Prints whether the change touches what the app's checks read: the app, the shared files
     above it, the skill, its workflow and `[ci] watch`; and gives GitHub Actions
-    `run=true|false`. With `features`, also the features it touches (`features=a b`), or `all`
-    when it touches what is outside them."""
+    `run=true|false`. With `parts`, also the parts it touches (`parts=a b`), or `all` when it
+    touches what is outside them, and the test files it changes (`tests=`), which run alone."""
     app = App(directory, "platform")
     own = workflows.workflow_path(app.prefix.rstrip("/") or ".")
     also = [own]
@@ -320,11 +320,12 @@ def _changed(directory: Path, features: bool = False) -> int:
     run = paths is None or bool(paths)
     print(f"{app.prefix or '.'}: " + ("the change reaches it" if run else "untouched, not checked"))
     outputs = [f"run={'true' if run else 'false'}"]
-    if features:
-        names = changes.features_of(paths, app.prefix, changes.feature_patterns(app)) if run else []
+    if parts:
+        names, tests = changes.parts_of(paths, app.prefix, changes.part_patterns(app))
+        tests = [test for test in tests if (app.dir / test).is_file()]
         touched = "all" if names is None else " ".join(names)
-        print(f"features: {touched or 'none'}")
-        outputs.append(f"features={touched}")
+        print(f"parts: {touched or 'none'}\ntests: {' '.join(tests) or 'none'}")
+        outputs += [f"parts={touched}", f"tests={' '.join(tests)}"]
     if output := os.environ.get("GITHUB_OUTPUT"):
         with open(output, "a", encoding="utf-8") as handle:
             handle.write("".join(f"{line}\n" for line in outputs))

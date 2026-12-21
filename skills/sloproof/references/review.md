@@ -34,7 +34,7 @@ where finished work most often drifts:
 - **Tests and enforcement** (the shared *Tests* and *Enforcement* rules, and *Write* in
   [`../../sloproof-tests/SKILL.md`](../../sloproof-tests/SKILL.md)): each test of a flow the
   change altered is updated; a new E2E test is one a developer asked for; each test belongs to one
-  feature; no new test covers a flow or invariant that a test
+  part; no new test covers a flow or invariant that a test
   in the app or in a suite outside it already covers; each other new test guards a costly, silent
   invariant, asserts what the user and the data end up with, and mocks nothing it tests; each
   new or changed test uses the app only as its user does, never its markup, internal calls or

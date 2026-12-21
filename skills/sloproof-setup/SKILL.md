@@ -131,7 +131,7 @@ what = "mocks the tax service it tests"
   lives in a product module instead of a generic one; each a `structure` entry.
 - **Delivery:** stage and prod defined in the repository, one `Dockerfile` per app used
   everywhere, an `.env.example`, a compose file running every app with the cloud's services
-  and versions, and E2E workflows that run when review is requested, for the features a change
+  and versions, and E2E workflows that run when review is requested, for the parts a change
   reaches ([`../sloproof/references/checks.md`](../sloproof/references/checks.md), *In GitHub*).
 - **Review:** `main` takes changes only through pull requests a person approves, with the
   sloproof checks required (a ruleset the user sets in GitHub).
