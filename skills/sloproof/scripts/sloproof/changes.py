@@ -258,28 +258,6 @@ def part_layout(app: App) -> Layout:
     return Layout(tuple(parts), tuple(shared), tuple(sources))
 
 
-def parts_of(
-    paths: list[str] | None, prefix: str, layout: Layout
-) -> tuple[list[str] | None, list[str]]:
-    """The parts the paths fall in, by name, and the test files among them, relative to the app:
-    a changed test runs alone. The parts are None, meaning all of them, when a path other than a
-    test falls in none or in `shared` (code every part builds on, a fixture or config beside them)
-    or the app has no parts."""
-    if paths is None:
-        return None, []
-    found, tests = set(), []
-    for path in paths:
-        inside = path[len(prefix) :] if path.startswith(prefix) else None
-        if inside is not None and TEST_FILE.search(inside):
-            tests.append(inside)
-            continue
-        name = part_of(inside, layout) if inside is not None else None
-        if name is None:
-            return None, []
-        found.add(name)
-    return sorted(found), sorted(tests)
-
-
 def part_of(path: str, layout: Layout) -> str | None:
     """The name of the part a path in the app falls in, or None for one in no part or in
     `shared`."""

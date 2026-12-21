@@ -31,6 +31,7 @@ from . import changes
 from .context import SKIP_DIRS, App, read_config
 from .diagnostics import ToolError
 from .globs import matches
+from .report import note
 
 COMPOSE_FILES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
 """The names `docker compose` looks for, upwards from where it runs."""
@@ -125,7 +126,8 @@ def plan(suite: Suite, root: Path, changed: bool) -> list[list[str]]:
     if reach is None:
         return []
     if reach.uncovered:
-        print(f"{suite.label}: its `covers` hold none of {_some(sorted(reach.uncovered))}")
+        named = _some(sorted(reach.uncovered))
+        note(suite.label, f"runs no test for {named}, which none of its `covers` holds")
     if reach.whole:
         return [list(suite.command)]
     parts = reach.parts

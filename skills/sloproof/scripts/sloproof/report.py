@@ -20,6 +20,14 @@ def _escape(text: str, property_value: bool = False) -> str:
     return text
 
 
+def note(title: str, message: str) -> None:
+    """A line of the run's output; in GitHub Actions, a notice on the run too."""
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print(f"::notice title={_escape(title, True)}::{_escape(message)}")
+    else:
+        print(f"{title}: {message}")
+
+
 class Report:
     def __init__(self, app: App, stacks: str, github: bool):
         self.app = app

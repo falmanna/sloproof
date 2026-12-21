@@ -28,7 +28,7 @@ const stack = process.env.SLOPROOF_STACK || "react";
 const vue = stack === "vue";
 const next = stack === "nextjs";
 // sloproof fills in `src`, `features` (as patterns) and `shared` with the stack's defaults, the
-// same ones `sp changed --parts` reads.
+// same ones `sp test --changed` reads.
 const src = app.src;
 const patterns = app.features;
 const shared = app.shared;
