@@ -46,7 +46,7 @@ hold several apps of different stacks.
 | Flutter (Dart) | `dart format`, `dart analyze` | `flutter-layers` |
 
 Every stack also runs `deslop`, `layout`, `complexity`, `duplication` and `opengrep`, and every
-repository runs the security, tampering, handover and docs checks.
+repository runs the security, tampering, test-suite, handover and docs checks.
 
 ## Install
 
@@ -69,6 +69,17 @@ Then run `/sloproof-setup`: a wizard asking only your decisions. To update, run
 The tool behind them, and what each stack needs installed, are in
 [`SKILL.md`](skills/sloproof/SKILL.md); the settings in
 [`config.md`](skills/sloproof/references/config.md).
+
+## How a change flows
+
+1. **Plan** the change with the agent, and agree the plan first unless the change is plain.
+2. **Build** it, then run `/sloproof-final-pass`: the checks, a review against every rule, and
+   the fixes.
+3. Run `/sloproof-tests` for the tests the change needs.
+4. **Open a draft pull request.** The checks run on every push.
+5. **Request review.** The tests of the parts the change touches run, and a person reviews it,
+   with `/sloproof-pr-review` if they like. A push after that needs review requested again.
+6. **Merge.** `main` runs every suite in full, and deploys stage.
 
 ## Why the structure is slop
 

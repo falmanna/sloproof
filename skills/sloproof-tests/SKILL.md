@@ -65,12 +65,11 @@ test holds to the shared *Tests* rules, its stack's E2E rule, and these:
 Run the tests with `sp test <app> --changed`: it runs the suites the app declares, against
 services of their own, never the development stack and its data, and only the tests of the parts
 the change touches and the test files it changes. While writing, `--suite <name>` narrows it to
-the suite at hand; once every test is written, run it once without `--suite`. A test no declared
-suite runs is reported, with the suite the app's config lacks. For each failure, read its trace
+the suite at hand; once every test is written, run it once without `--suite`. For each failure, read its trace
 first, then find why: a wrong test is fixed; wrong code is reported with the test that shows it. A test that failed before the change is reported, not fixed here.
 
-Then run `sp check <app>` for each app and `sp check . --only tamper`, and fix what they find in
-the tests.
+Then run `sp check <app>` for each app and `sp check . --only tamper,suites`, and fix what they
+find in the tests and in the suites the configs declare.
 
 ## 5. Report
 

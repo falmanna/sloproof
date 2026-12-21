@@ -302,3 +302,11 @@ class CoverageTest(unittest.TestCase):
                 ("apps/web/src/a.test.ts", "test-in-two-suites"),
             ],
         )
+
+    def test_the_repository_adds_test_names(self):
+        (self.root / "e2e/cypress/order.cy.ts").parent.mkdir(parents=True)
+        (self.root / "e2e/cypress/order.cy.ts").write_text("x\n", encoding="utf-8")
+        self.config("apps/api", 'stack = "laravel"\n')
+        self.assertNotIn(("e2e/cypress/order.cy.ts", "test-not-run"), self.found())
+        self.config(".", '[tamper]\ntests = ["**/*.cy.ts"]\n')
+        self.assertIn(("e2e/cypress/order.cy.ts", "test-not-run"), self.found())

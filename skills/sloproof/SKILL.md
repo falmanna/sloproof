@@ -39,11 +39,11 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/run     # Windows: py instead of python3
 |---|---|
 | `sp init <app>` | writes the app's `.sloproof/config.toml` from what its files show |
 | `sp check <app>` | the app's checks, held to its baselines in `<app>/.sloproof/`; outside CI it also lowers each baseline to what the code still needs (findings fixed, files moved), to commit with the change |
-| `sp check .` | the `platform` checks (secrets, vulnerable packages, Dockerfiles, workflows, `AGENTS.md` files, docs, the debt file) and, against the change's base, `tamper`, `comments`, `doc-growth`, `handover`; plus the root app's checks if the root is an app |
+| `sp check .` | the `platform` checks (secrets, vulnerable packages, Dockerfiles, workflows, `AGENTS.md` files, docs, the debt file, the test suites) and, against the change's base, `tamper`, `comments`, `doc-growth`, `handover`; plus the root app's checks if the root is an app |
 | `sp check <app> --only <check> --update` | accepts every current finding of that check into its baseline, or with `--path <file>` (relative to the app) only that file's: **only when the user chose it** ([references/fixing.md](references/fixing.md), *Ask the user*) |
 | `sp resolve` | merges and stages the baselines a merge or rebase left conflicted; `sp check <app>` then lowers them |
 | `sp changed <app>` | whether the change reaches the app (its files, the lockfiles and base configs above it that `[ci] shared` names, its workflow, the skill, `[ci] watch`), and `run=true\|false` for GitHub Actions |
-| `sp changed <app> --parts` | also the parts of the app the change touches (its features, or Odoo's addons), by name, or `all` when it touches anything outside them, and the test files it changes, so CI runs only those |
+| `sp changed <app> --parts` | also the parts of the app the change touches (its features, or Odoo's addons), by name, or `all` when it touches anything outside them, and the test files it changes; `sp test --changed` makes the same choice |
 | `sp changed . --files` | the change's base and every file it adds, edits, renames or deletes, untracked ones included: what a review reads ([references/review.md](references/review.md)) |
 | `sp test <app>` | runs the test suites the app declares under `[[tests]]` ([references/config.md](references/config.md)), with the app's own commands, each after starting the compose services it names in a project of their own, with `.env.example`'s values; `--suite <name>` runs one |
 | `sp test <app> --changed` | only the suites the change reaches, and of each only the tests of the parts it touches and the test files it changes, where the suite says how to pick them |
