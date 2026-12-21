@@ -27,7 +27,7 @@ come from [deslop-please](https://github.com/deterministic-machines/deslop-pleas
 | `sync` | this tool | an `AGENTS.md` missing or with a stale shared section (`missing`, `stale-part`), leaving out a rule that does not exist (`unknown-rule`), or linking to nothing (`broken-link`); a sentence a repository wrote in one `AGENTS.md`, `CLAUDE.md` or `README.md` and again in another, or that restates the shared rules (`repeated-text`); a `CLAUDE.md` holding more than `@AGENTS.md` (`claude-md-content`; a symlink passes); a sloproof workflow missing, edited or orphaned (`missing-workflow`, `stale-workflow`, `orphan-workflow`) |
 | `docs` | this tool | a tracked doc outside a fact's homes (`stray-doc`): anything but an `AGENTS.md`, `CLAUDE.md`, `README.md`, `LICENSE.md` or `SECURITY.md`, a file under `.github/`, or the skills, subagents, commands and path-scoped rules an agent loads, unless the root config keeps it under `[docs] keep`; a skill the repository wrote that an agent cannot load: a `name` other than its folder's, or a `description` missing or over the Agent Skills limit (`skill-invalid`) |
 | `debt` | this tool | in `.sloproof/debt.toml`, a malformed entry (`debt-invalid`) or one naming a path that is gone (`debt-gone`) |
-| `suites` | this tool, over the `[[tests]]` of every app and the root | a test file, by the usual names or `[tamper] tests`, that no declared suite holds (`test-not-run`), so no workflow runs it; one two suites hold (`test-in-two-suites`); a suite whose `paths` hold no test file (`suite-without-tests`) |
+| `suites` | this tool, over the `[[tests]]` of every app and the root | a test file, by the usual names or `[tamper] tests`, that no declared suite holds (`test-not-run`), so no workflow runs it; one two suites hold (`test-in-two-suites`); a suite whose `paths` hold no test file (`suite-without-tests`); in a suite with `covers`, a pattern that matches no file (`cover-without-files`), a part that picks no test (`cover-without-tests`), a test no part picks, so no change to its code runs it (`test-without-cover`) |
 | `doc-growth` | this tool, against the change's base | an edited doc that ends with more words of the repository's own than it had (`doc-grew`), shown for the reviewer to weigh and never failing the run; installed skills are left out |
 | `actionlint` | actionlint | workflow errors, script injection |
 | `zizmor` | zizmor (offline) | workflow security: unpinned actions, credential leaks, injection |
@@ -62,7 +62,8 @@ parts the change touches, the test files it changes and, where the suite names i
 for what choosing the parts missed. A push after review is requested leaves the new commit
 without the required results, so it merges only once review is requested again. An app lists in
 `[ci] watch` the shared code it builds on, so a change there runs its suites; a suite's own
-`watch` runs that suite alone. The suites run with
+`watch` runs that suite alone. A suite's `covers` links code in any stack or folder to the parts
+whose tests rely on it; with it, code no part holds runs none of the suite. The suites run with
 `.env.example`'s values and no secret: an outside system a test reaches is a fake in the compose
 file.
 

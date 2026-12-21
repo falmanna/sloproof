@@ -52,6 +52,10 @@ join = "|"                            # or joined into one argument with this (O
                                       # a part runs only when its argument picks one of the suite's test files: a path the file is in, the text an option's value names (`@orders`), or, for Odoo, the addon the file sits in
                                       # a change to `.sloproof/` runs no suite, unless it edits the suite's own entry
 services = ["api", "web"]
+[tests.covers]                        # the files each part's tests rely on, in any app or folder, from the repository root (`*` crosses folders); added to the parts the folders show
+orders = ["apps/api/app/*/Order*", "packages/money/**"]   # the name is what `parts` picks (`@orders`); a file may be in several parts
+billing = ["apps/api/app/*/Invoice*", "packages/money/**"]
+                                      # with `covers`, code in an app's folders that no part holds runs none of the suite; files directly in the app's directory (manifests, configs), fixtures, `[ci] shared` and `watch` still run it whole, so a folder every test builds on goes in the suite's `watch`
 
 [deslop]
 src = "src"                           # the source root (default: the stack's src; laravel app; flutter lib; odoo the addons)

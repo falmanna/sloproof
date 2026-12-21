@@ -58,6 +58,8 @@ test holds to the shared *Tests* rules, its stack's E2E rule, and these:
   screen, a downloaded file) and in the records the flow left, never from the app's own requests.
 - **Shared state** the whole app needs is set once before the suite (in Playwright, a setup
   project) and only read; no serial mode, and nothing kept between tests.
+- **Its part** is on it, as the suite's `parts` picks it (a tag, a folder); where the suite has
+  `covers`, the part lists there the files the flow relies on outside its feature folder.
 - **Helpers** more than one test needs live in the fixtures (`duplication`).
 
 ## 4. Run
