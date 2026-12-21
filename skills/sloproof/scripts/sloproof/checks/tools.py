@@ -458,7 +458,9 @@ def parse_dart_format(text: str, root: Path) -> list[Diagnostic]:
 
 
 def dart_format(app: App) -> list[Diagnostic]:
-    roots = [r for r in ("lib", "test", "bin", "tool") if (app.dir / r).is_dir()]
+    roots = [
+        r for r in ("lib", "test", "integration_test", "bin", "tool") if (app.dir / r).is_dir()
+    ]
     cmd = [*app_tool("dart", app), "format", "--output=none", "--set-exit-if-changed", *roots]
     return parse_dart_format(run(cmd, app.dir, {0, 1}).stdout, app.dir)
 

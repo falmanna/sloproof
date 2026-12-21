@@ -332,6 +332,7 @@ class OpengrepRulesTest(unittest.TestCase):
             "src/ui/index.tsx": '"use client";\nimport Dialog from "./Dialog";\nexport default Dialog;\n',
             "src/notes/index.ts": "// the notes feature: its pages import from each file\n",
             "src/features/mail/server/send.ts": 'import "server-only"; // never in a client bundle\n',
+            "tests/server/jobs.spec.ts": "const url = process.env.BASE_URL;\n",
         }
         with tempfile.TemporaryDirectory() as tmp:
             for path, text in files.items():
@@ -360,6 +361,7 @@ class OpengrepRulesTest(unittest.TestCase):
             "src/a.ts": "export const a = (x: any) => x;\n",
             "server/b.ts": "export const b = (x: any) => x;\n",
             "scripts/c.ts": "export const c = (x: any) => x;\n",
+            "e2e/d.spec.ts": "export const d = (x: any) => x;\n",
             "app/Report.php": "<?php\n$key = env('KEY');\n",
             "database/seeders/Seed.php": "<?php\n$key = env('KEY');\n",
         }
@@ -371,7 +373,11 @@ class OpengrepRulesTest(unittest.TestCase):
                 stack: sorted((d.path, d.rule) for d in opengrep.check(App(Path(tmp), stack)))
                 for stack in ("vue", "node", "laravel")
             }
-        self.assertEqual(found["vue"], [("src/a.ts", "explicit-any")])
+        self.assertEqual(
+            found["vue"],
+            [("e2e/d.spec.ts", "explicit-any"), ("src/a.ts", "explicit-any")],
+            "the first web stack reads the tests",
+        )
         self.assertEqual(found["node"], [("server/b.ts", "explicit-any")])
         self.assertEqual(found["laravel"], [("app/Report.php", "env-outside-config")])
 
@@ -383,12 +389,13 @@ class OpengrepRulesTest(unittest.TestCase):
             "vue": ("src/a.vue", "<template>\n  <!-- eslint-disable -->\n</template>\n"),
             "nextjs": ("src/a.ts", "/* eslint-disable */\nexport const a = 1;\n"),
             "node": ("src/a.ts", "// jscpd:ignore-start\nexport const a = 1;\n"),
-            "flutter": ("test/a_test.dart", "// ignore: avoid_print\nvoid main() {}\n"),
+            "flutter": ("integration_test/a_test.dart", "// ignore: avoid_print\nvoid main() {}\n"),
         }
         for stack, (path, text) in cases.items():
             with self.subTest(stack), tempfile.TemporaryDirectory() as tmp:
                 (Path(tmp) / path).parent.mkdir(parents=True)
                 (Path(tmp) / path).write_text(text, encoding="utf-8")
+                (Path(tmp) / "lib").mkdir(exist_ok=True)
                 found = {(d.path, d.rule) for d in opengrep.check(App(Path(tmp), stack))}
                 self.assertIn((path, "ignore-comment"), found)
         with tempfile.TemporaryDirectory() as tmp:

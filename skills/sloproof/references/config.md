@@ -69,7 +69,7 @@ composition-roots = ["src/lib/db.ts"] # files that wire the app: what they use c
 [layout]
 max-lines = 2000                      # twice pylint's 1,000: an upper limit, no published basis
 max-entries = 30                      # twice deslop-please's 15, likewise; an Odoo addons directory may hold any number
-roots = ["src"]                       # where layout, complexity, duplication and opengrep look (Odoo's complexity: the whole app)
+roots = ["src"]                       # where layout, complexity, duplication and opengrep look (Odoo's complexity: the whole app); opengrep also reads the test folders beside it (`tests`, `test`, `e2e`, `__tests__`; Flutter's `integration_test`)
 exclude = ["src/legacy/**"]           # left out of layout, complexity, duplication and opengrep
 extensions = [".ts", ".tsx"]          # the files layout reads; default: the stack's
 
@@ -103,7 +103,7 @@ strict-types = true                   # every file under app/ declares strict_ty
 src = "src"                           # where the code is; "." for an app without a src/ folder
 tsconfig = "tsconfig.app.json"        # the project depcruise and deslop read; default: the one with the source
 node-version = "22"                   # for the generated workflow
-lint = ["src"]                        # what ESLint lints
+lint = ["src"]                        # what ESLint lints; add a test folder outside it once the app's ESLint config covers that folder
 typecheck = ["tsc", "--noEmit", "--pretty", "false"]   # vue: vue-tsc
 features = "src/features"             # or patterns: ["src/modules/admin/*", "src/modules/*"]; a part's name is its path below the folders they share (`admin/users`)
 shared = ["src/components", "src/lib", "src/hooks", "src/stores", "src/constants", "src/types", "src/utils"]   # node: none; setup maps it from the code
