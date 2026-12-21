@@ -123,9 +123,10 @@ what = "mocks the tax service it tests"
 
 - **Tests:** per app, its suites, in the app and outside it (a separate E2E folder that tests
   several apps), whether CI runs and passes them, and the important flows with no E2E test, for
-  the user to choose which get one. Sort them by suite or file: **keep** what guards a costly, silent invariant; **fix** the
-  broken or skipped; **replace** with an E2E test of its flow; **delete** what restates the
-  code, mocks what it tests, asserts what it was told, or tests a flow the other suite covers.
+  the user to choose which get one. Sort them by suite or file: **keep** what guards a costly,
+  silent invariant; **fix** the broken or skipped; **replace** with an E2E test of its flow;
+  **delete** what restates the code, mocks what it tests, asserts what it was told, or tests a
+  flow the other suite covers.
 - **Structure:** per app, what the structure checks cannot read: lists a lower module keeps of
   the modules built on it (in its tests, tools or config), and code other modules share that
   lives in a product module instead of a generic one; each a `structure` entry.
@@ -170,8 +171,7 @@ Then propose two cleanups, each on its own branch:
    the fixing guide says, and the lines debt entries of kind `docs` name, cut (a `README.md`
    line for whoever changes the code moves to an `AGENTS.md`). It only moves, merges and deletes.
 2. **Tests**, per app, from the `test` and `e2e` entries: the E2E tests of the flows the user
-   chose, then deleting
-   the tests they replace, so no flow goes uncovered; the user accepts each deletion's `tamper`
-   finding in its pull request.
+   chose, then deleting the tests they replace, so no flow goes uncovered; the user accepts each
+   deletion's `tamper` finding in its pull request.
 
 Each pull request removes the debt entries it pays.

@@ -222,24 +222,21 @@ what you hand someone must cost them less to take in than it cost you to make.
 - **Testing is a step of its own:** `skills/sloproof-tests/SKILL.md` writes and runs the tests
   when the user calls for it; until then, the report and the pull request name the invariants
   the change needs tested and the flows it changed.
-- **E2E tests for the important flows,** the ones a developer chooses: an agent adds one only when
-  asked. They run against the local stack and in CI, are updated in the same pull request as their
-  flow, and each creates the data and users it needs, so it passes alone and in any order. Below
-  that, test only an invariant whose failure is costly and silent: money, permissions, data a
+- **E2E tests for the important flows** a developer chooses, run against the local stack and in
+  CI, and updated in the same pull request as their flow; each creates the data and users it
+  needs, so it passes alone and in any order. Below that, test only an invariant whose failure is costly and silent: money, permissions, data a
   migration rewrites, a contract another system reads.
-- **A test belongs to one part** of the app, whatever its code is split into (a feature, an
-  addon), and its folder or tag names that part. It gets what other parts own through the
-  fixtures, so it fails only when its part changes. A change runs and edits only the tests of the
-  parts it touches, and a changed test runs alone; every test runs only when a change touches
-  code every part builds on.
+- **A test belongs to one part** of the app (a feature, an addon), which its folder or tag names,
+  and gets what other parts own through the fixtures, so a change runs only the tests of the parts
+  it touches and the tests it changes.
 - **A test proves the outcome:** it walks the use case through the inputs that change the result
   (edge cases, roles, failures) and asserts what the user and the data end up with. It drives the
   app only as its user does, through the screen or the public API, never its markup, internal
   calls or timing, and never mocks what it tests, so a change that keeps the behaviour leaves it
   as it is. (`tamper`)
-- **A test exists only while CI runs it and it passes:** fix a broken, skipped or flaky test, or
-  propose deleting it; never disable, delete or weaken it to get green, and change it only with
-  the behaviour it proves. (`tamper`)
+- **A test exists only while CI runs it and it passes:** a broken, skipped or flaky test is
+  reported, to be fixed or deleted; it is never disabled or weakened to get green, and changes only
+  with the behaviour it proves. (`tamper`)
 
 ### Docs
 

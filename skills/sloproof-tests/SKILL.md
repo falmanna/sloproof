@@ -1,6 +1,6 @@
 ---
 name: sloproof-tests
-description: Writes and runs the tests a change needs, as a step of its own after development - tests below E2E for the costly invariants it touches, updates to the tests of the parts it changed, and E2E tests only for the flows the user names, held to the repository's test rules - and reports what they find wrong in the code. It edits tests only; it never commits, pushes or opens a pull request. Use when the user asks to test a change or write its tests.
+description: Writes and runs the tests a change needs, as a step of its own after development - tests below E2E for the costly invariants it touches, updates to the tests of the parts it changed, and E2E tests only for the flows the user names, held to the repository's test rules - and reports what they find wrong in the code. Use when the user asks to test a change or write its tests.
 argument-hint: "[what to test: default, the branch's changes]"
 allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *), Bash(python ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *), Bash(py ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *)
 disable-model-invocation: true
@@ -45,12 +45,8 @@ Build each test where the app's tests of that kind already are, and the way they
 their fixtures, helpers and page objects. Extend the test of a flow before adding another. Each
 test holds to the shared *Tests* rules, its stack's E2E rule, and these:
 
-- **One flow, one test, at the surface its user uses:** the screen, or the public API where the
-  user has no screen of the app's (another system, a mobile app). A lower test of a flow an E2E
-  test covers, in the app or a suite outside it, is proposed for deletion; deleting it is the
-  user's call (`tamper`).
-- **One part:** it sits with that part's tests (a feature, an addon) and gets what other parts
-  own through the fixtures, never through their screens, so it fails only when its part changes.
+- **One flow, one test:** a lower test of a flow an E2E test covers, in the app or a suite
+  outside it, is proposed for deletion; deleting it is the user's call (`tamper`).
 - **Its title** says who does what and what they end up with.
 - **The real role:** it signs in as the role that does the flow in real life, never an owner or
   admin who can do everything.
@@ -60,8 +56,8 @@ test holds to the shared *Tests* rules, its stack's E2E rule, and these:
   dates are relative to now unless the app's clock can be set.
 - **The user's view:** the API only sets data up. The result is read where the user reads it (the
   screen, a downloaded file) and in the records the flow left, never from the app's own requests.
-- **Alone and in any order:** state the whole app shares is set once before the suite (in
-  Playwright, a setup project) and only read; no serial mode, and nothing kept between tests.
+- **Shared state** the whole app needs is set once before the suite (in Playwright, a setup
+  project) and only read; no serial mode, and nothing kept between tests.
 - **Helpers** more than one test needs live in the fixtures (`duplication`).
 
 ## 4. Run
@@ -70,10 +66,9 @@ Run the tests as CI does, with the command the app's `AGENTS.md` gives; where it
 find it in the E2E workflow and report the line the `AGENTS.md` lacks. The tests run against a
 stack of their own, never the development stack and its data. While writing, keep that stack up
 and run only the test at hand; once every test is written, run the tests of the parts the
-change touches once, and the whole suite only when it touches code every part builds on. For
+change touches, once. For
 each failure, read its trace first, then find why: a wrong test is fixed; wrong code is reported
 with the test that shows it. A test that failed before the change is reported, not fixed here.
-Never skip, weaken or delete a test to get green.
 
 Then run `sp check <app>` for each app and `sp check . --only tamper`, and fix what they find in
 the tests.
