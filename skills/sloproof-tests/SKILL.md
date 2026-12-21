@@ -37,16 +37,34 @@ Nothing else gets a test. A flow already covered by a test that still holds need
 ## 3. Write
 
 Build each test the way the app's tests are already built: its fixtures, helpers and page
-objects. Extend the test of a flow before adding another. Hold each to the shared *Tests* rules:
-it walks the use case through the inputs that change the result, asserts what the user and the
-data end up with, creates the data and users it needs, and drives the app only as its user does.
+objects. Extend the test of a flow before adding another. Each test holds to the shared *Tests*
+rules, its stack's E2E rule, and these:
+
+- **One flow, one test, at the surface its user uses:** the screen, or the public API where the
+  user has no screen of the app's (another system, a mobile app). A lower test of a flow an E2E
+  test now covers is proposed for deletion; deleting it is the user's call (`tamper`).
+- **Its title** says who does what and what they end up with.
+- **The real role:** it signs in as the role that does the flow in real life, never an owner or
+  admin who can do everything.
+- **Its data is its own:** it creates the users and records it needs through the shared
+  fixtures, with unique values; only the seed the app cannot start without is shared. It asserts
+  only on its own records, never on totals, counts or empty states other tests change, and its
+  dates are relative to now unless the app's clock can be set.
+- **The user's view:** the API only sets data up. The result is read where the user reads it (the
+  screen, a downloaded file) and in the records the flow left, never from the app's own requests.
+- **Alone and in any order:** state the whole app shares is set once before the suite (in
+  Playwright, a setup project) and only read; no serial mode, and nothing kept between tests.
+- **Helpers** more than one test needs live in the fixtures (`duplication`).
 
 ## 4. Run
 
-Start the local stack, run the tests written or changed, then the app's E2E suite once. For each
-failure, find why: a wrong test is fixed; wrong code is reported with the test that shows it. A
-test that failed before the change is reported, not fixed here. Never skip, weaken or delete a
-test to get green.
+Run the tests as CI does, with the command the app's `AGENTS.md` gives; where it gives none,
+find it in the E2E workflow and report the line the `AGENTS.md` lacks. The tests run against a
+stack of their own, never the development stack and its data. While writing, keep that stack up
+and run only the test at hand; once every test is written, run the suite once. For each failure,
+read its trace first, then find why: a wrong test is fixed; wrong code is reported with the test
+that shows it. A test that failed before the change is reported, not fixed here. Never skip,
+weaken or delete a test to get green.
 
 Then run `sp check <app>` for each app and `sp check . --only tamper`, and fix what they find in
 the tests.
