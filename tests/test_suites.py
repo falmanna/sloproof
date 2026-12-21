@@ -49,6 +49,25 @@ class InvocationsTest(unittest.TestCase):
         self.assertEqual(suites.invocations(suite(parts=("{part}",)), set(), ["x"]), [["run"]])
 
 
+class PicksTest(unittest.TestCase):
+    def test_a_path_picks_the_tests_under_it(self):
+        vitest = suite(parts=("src/features/{part}",))
+        test = suites.TestFile("src/features/auth/login.test.ts", "", "auth")
+        self.assertTrue(suites._picks(vitest, "auth", test))
+        elsewhere = suites.TestFile("src/lib/auth/token.test.ts", "auth", None)
+        self.assertFalse(suites._picks(vitest, "auth", elsewhere))
+
+    def test_an_option_picks_by_text_or_by_where_the_test_sits(self):
+        odoo = suite(parts=("--test-tags", "/{part}"), join=",")
+        test = suites.TestFile("addons/sale_x/tests/test_a.py", "", "sale_x")
+        self.assertTrue(suites._picks(odoo, "sale_x", test))
+        self.assertFalse(suites._picks(odoo, "stock_y", test))
+        grep = suite(parts=("--grep=@{part}",))
+        tagged = suites.TestFile("e2e/pay.spec.ts", "test('pays @billing')", None)
+        self.assertTrue(suites._picks(grep, "billing", tagged))
+        self.assertFalse(suites._picks(grep, "orders", tagged))
+
+
 class DeclaredTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -72,6 +91,10 @@ class DeclaredTest(unittest.TestCase):
         self.assertEqual((e2e.dir, e2e.apps), ("e2e", ("apps/api", "apps/web")))
         self.assertEqual(e2e.owns("e2e/orders/list.spec.ts"), "orders/list.spec.ts")
         self.assertIsNone(unit.owns("apps/api/app/Order.php"))
+
+    def test_related_needs_a_source_argument(self):
+        with self.assertRaisesRegex(ToolError, "holding {source}"):
+            self.declare('[[tests]]\nname = "u"\ncommand = ["x"]\npaths = ["t"]\nrelated = ["x"]\n')
 
     def test_a_suite_without_a_command_or_paths_is_refused(self):
         with self.assertRaisesRegex(ToolError, "`command` is required"):
@@ -120,6 +143,13 @@ class ChangedTest(unittest.TestCase):
         identity = ["-c", "user.email=t@t", "-c", "user.name=t"]
         subprocess.run(["git", *identity, *args], cwd=self.root, check=True)
 
+    def on_base(self):
+        """Commits what is written to the base, under the change."""
+        self.git("checkout", "-q", "main")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "base")
+        self.git("checkout", "-qB", "change")
+
     def plan(self, **given):
         keys = {"dir": "apps/web", "apps": ("apps/web",), "paths": ("src/**/*.test.ts",)}
         return suites.plan(suite(**{**keys, **given}), self.root, changed=True)
@@ -158,7 +188,14 @@ class ChangedTest(unittest.TestCase):
     def test_a_changed_test_runs_with_its_part_or_alone(self):
         self.write("apps/web/src/features/orders/list.test.ts", "y\n")
         self.assertEqual(
-            self.plan(parts=("{part}",), files=("{file}",)), [["run", "orders"]], "its part's tests"
+            self.plan(parts=("src/features/{part}",), files=("{file}",)),
+            [["run", "src/features/orders"]],
+            "its part's tests",
+        )
+        self.assertEqual(
+            self.plan(parts=("tests/{part}",), files=("{file}",)),
+            [["run", "src/features/orders/list.test.ts"]],
+            "a part's run that would not pick it",
         )
         self.assertEqual(
             self.plan(files=("{file}",)), [["run", "src/features/orders/list.test.ts"]]
@@ -183,7 +220,11 @@ class ChangedTest(unittest.TestCase):
         self.write("apps/web/src/features/users/form.ts", "y\n")
         self.write("apps/web/src/features/billing/pay.ts", "y\n")
         self.assertEqual(self.plan(**e2e, parts=("--grep", "@{part}")), [], "no test is tagged")
-        self.assertEqual(self.plan(parts=("{part}",)), [["run", "users"]], "a folder of tests")
+        self.assertEqual(
+            self.plan(parts=("src/features/{part}",)),
+            [["run", "src/features/users"]],
+            "a folder of tests",
+        )
         self.write("apps/web/src/features/orders/list.ts", "y\n")
         self.assertEqual(
             self.plan(**e2e, parts=("--grep=@{part}",)), [["run", "--grep=@orders"]], "tagged"
@@ -194,6 +235,75 @@ class ChangedTest(unittest.TestCase):
             [["run", "--grep", "@billing|@orders"], ["run", "billing.spec.ts"]],
             "a new test counts",
         )
+
+    def test_a_part_counts_as_tested_only_where_its_run_picks_a_test(self):
+        self.write("apps/web/src/lib/billing/rates.test.ts", "// billing @billing\n")
+        self.write("apps/web/e2e/billing/pay.spec.ts", "// src/features/billing\n")
+        self.on_base()
+        self.write("apps/web/src/features/billing/pay.ts", "y\n")
+        self.assertEqual(self.plan(parts=("src/features/{part}",)), [], "a folder of its name")
+        e2e = {"paths": ("e2e/**",), "parts": ("--grep", "@{part}")}
+        self.assertEqual(self.plan(**e2e), [], "a folder of its name, untagged")
+        self.write("apps/web/e2e/billing/pay.spec.ts", "// @billing\n")
+        self.assertEqual(
+            self.plan(**e2e, files=("{file}",)),
+            [["run", "--grep", "@billing"], ["run", "e2e/billing/pay.spec.ts"]],
+            "tagged",
+        )
+
+    def test_parts_in_two_places_keep_their_paths_as_names(self):
+        self.write(
+            "apps/web/.sloproof/config.toml",
+            'stack = "react"\n[react]\nfeatures = ["src/management/*", "src/companies/*"]\n',
+        )
+        self.write("apps/web/src/management/dashboard/view.ts", "x\n")
+        self.write("apps/web/src/management/dashboard/view.test.ts", "x\n")
+        self.write("apps/web/src/companies/dashboard/view.ts", "x\n")
+        self.write("apps/web/src/companies/dashboard/view.test.ts", "x\n")
+        self.on_base()
+        self.write("apps/web/src/management/dashboard/view.ts", "y\n")
+        self.assertEqual(self.plan(parts=("src/{part}",)), [["run", "src/management/dashboard"]])
+
+    def test_sloproofs_own_files_reach_no_test_unless_they_change_the_suite(self):
+        entry = '[[tests]]\nname = "unit"\ncommand = ["run"]\npaths = ["src/**/*.test.ts"]\n'
+        self.write("apps/web/.sloproof/config.toml", f'stack = "react"\n{entry}')
+        self.on_base()
+        self.write("apps/web/.sloproof/react.complexity.baseline.json", "{}\n")
+        self.write(
+            "apps/web/.sloproof/config.toml", f'stack = "react"\n[checks]\nskip = []\n{entry}'
+        )
+        unit = suites.declared(self.root / "apps/web", self.root)[0]
+        self.assertEqual(suites.plan(unit, self.root, changed=True), [])
+        self.write(
+            "apps/web/.sloproof/config.toml", f'stack = "react"\n{entry}files = ["{{file}}"]\n'
+        )
+        unit = suites.declared(self.root / "apps/web", self.root)[0]
+        self.assertEqual(suites.plan(unit, self.root, changed=True), [["run"]])
+
+    def test_a_suites_watch_reaches_it_alone(self):
+        self.write("apps/api/main.py", "y\n")
+        self.assertEqual(self.plan(), [])
+        self.assertEqual(self.plan(watch=("apps/api/**",)), [["run"]])
+
+    def test_code_outside_the_parts_runs_the_tests_related_to_it(self):
+        related = {"parts": ("src/features/{part}",), "related": ("rel", "{source}")}
+        self.write("apps/web/src/lib/http.ts", "y\n")
+        self.write("apps/web/src/features/users/form.ts", "y\n")
+        self.assertEqual(
+            self.plan(**related),
+            [["run", "src/features/users"], ["rel", "src/lib/http.ts"]],
+        )
+        self.assertEqual(
+            self.plan(related=("rel", "{source}")),
+            [["rel", "src/features/users/form.ts", "src/lib/http.ts"]],
+            "with no way to pick a part, its code too",
+        )
+        self.write("apps/web/vite.config.ts", "x\n")
+        self.assertEqual(self.plan(**related), [["run"]], "a config beside the code")
+
+    def test_a_deleted_test_leaves_nothing_to_run(self):
+        (self.root / "apps/web/src/features/orders/list.test.ts").unlink()
+        self.assertEqual(self.plan(files=("{file}",)), [])
 
 
 class RunTest(unittest.TestCase):

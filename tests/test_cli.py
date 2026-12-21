@@ -294,7 +294,8 @@ class AnyLayoutTest(unittest.TestCase):
         config = (web / ".sloproof" / "config.toml").read_text(encoding="utf-8")
         self.assertIn(
             '[[tests]]\nname = "vitest"\ncommand = ["npx", "vitest", "run"]\n'
-            'paths = ["src/**/*.test.*", "src/**/*.spec.*"]\nfiles = ["{file}"]\n',
+            'paths = ["src/**/*.test.*", "src/**/*.spec.*"]\nfiles = ["{file}"]\n'
+            'related = ["npx", "vitest", "related", "--run", "{source}"]\n',
             config,
         )
         self.assertIn('name = "playwright"\ncommand = ["npx", "playwright", "test"]\n', config)

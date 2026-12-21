@@ -37,17 +37,20 @@ name = "pest"                         # unique in the app
 command = ["vendor/bin/pest"]         # the app's own command, run from `dir`
 paths = ["tests/**"]                  # the files it owns, from `dir`: a changed test file runs alone, any other file here (a fixture) runs the whole suite
 files = ["{file}"]                    # how to run some test files: an argument holding {file} is repeated per file
+related = ["npx", "vitest", "related", "--run", "{source}"]   # the runner's own command for the tests that import some files (Jest: ["npx", "jest", "--findRelatedTests", "--passWithNoTests", "{source}"]): code under the source root but outside every part runs it in place of the whole suite
 services = ["db"]                     # compose services started first in a project of their own, with `.env.example`'s values, and removed with their data after
 
 [[tests]]
 name = "e2e"
 dir = "../e2e"                        # where it runs, from the app (default: the app)
 apps = ["apps/api", "apps/web"]       # the apps whose changes run it, from the repository root (default: the app)
+watch = ["odoo/addons/sale_x/**"]     # like `[ci] watch`, for this suite alone
 command = ["npx", "playwright", "test"]
 paths = ["tests/**"]
 parts = ["--grep", "@{part}"]         # how to run some parts' tests (features, or Odoo's addons): an argument holding {part} is repeated per part
 join = "|"                            # or joined into one argument with this (Odoo: parts = ["--test-tags", "/{part}"], join = ",")
-                                      # a part runs only when one of the suite's test files sits in a folder of its name or holds the text its argument picks it by (`@orders`)
+                                      # a part runs only when its argument picks one of the suite's test files: a path the file is in, the text an option's value names (`@orders`), or, for Odoo, the addon the file sits in
+                                      # a change to `.sloproof/` runs no suite, unless it edits the suite's own entry
 services = ["api", "web"]
 
 [deslop]
@@ -95,7 +98,7 @@ tsconfig = "tsconfig.app.json"        # the project depcruise and deslop read; d
 node-version = "22"                   # for the generated workflow
 lint = ["src"]                        # what ESLint lints
 typecheck = ["tsc", "--noEmit", "--pretty", "false"]   # vue: vue-tsc
-features = "src/features"             # or patterns: ["src/modules/admin/*", "src/modules/*"]
+features = "src/features"             # or patterns: ["src/modules/admin/*", "src/modules/*"]; a part's name is its path below the folders they share (`admin/users`)
 shared = ["src/components", "src/lib", "src/hooks", "src/stores", "src/constants", "src/types", "src/utils"]   # node: none; setup maps it from the code
 layers = [["src/routes"], ["src/services", "src/jobs"], ["src/db"]]   # top to bottom, each imports only those below; none by default; `*` is one directory name; none nested in another
 not-orphans = ["/views/"]             # modules nothing imports by design, added to the stack's (vue: pages, layouts; nextjs: src/app; node: none, setup maps its entry files)

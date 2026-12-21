@@ -184,12 +184,12 @@ names others: the manifests and lockfiles the install step reads, and the config
 the Dart analyzer look for upwards."""
 
 
-def app_reaching(app: App, also: list[str]) -> list[str] | None:
-    """`reaching` with the app's `[ci] watch` and `shared`, the root's `shared` else `SHARED`
-    standing in for an app's own."""
+def app_reaching(app: App, also: list[str], watch: Sequence[str] = ()) -> list[str] | None:
+    """`reaching` with the app's `[ci] watch` and `watch`, and its `shared`, the root's `shared` else
+    `SHARED` standing in for an app's own."""
     ci = app.config.get("ci", {})
     shared = read_config(app.repo_root).get("ci", {}).get("shared", SHARED)
-    return reaching(app, also, ci.get("watch", []), ci.get("shared", shared))
+    return reaching(app, also, [*ci.get("watch", []), *watch], ci.get("shared", shared))
 
 
 def reaching(
@@ -224,29 +224,46 @@ def reaching(
     ]
 
 
-def part_layout(app: App) -> tuple[list[str], list[str]]:
-    """Where the app's parts sit, as patterns with `*` standing for one directory name, and the
-    directories among them that no part owns: each web or Flutter stack's `features` and `shared`
-    code; for Odoo, each addon, unless the app is one."""
-    patterns, owned_by_none = [], []
+@dataclass(frozen=True)
+class Layout:
+    """Where an app's parts sit: each pattern, `*` standing for one directory name, with the
+    directory a part's name starts below, the first match winning; the directories no part owns;
+    and the stacks' source roots."""
+
+    parts: tuple[tuple[str, str], ...] = ()
+    shared: tuple[str, ...] = ()
+    sources: tuple[str, ...] = ()
+
+
+def part_layout(app: App) -> Layout:
+    """The app's layout: each web or Flutter stack's `features`, named by their path below the
+    directories every pattern shares, so `admin/users` and `shop/users` stay two parts, and its
+    `shared` code; for Odoo, each addon, named by its folder as `--test-tags` names it, unless
+    the app is one."""
+    parts: list[tuple[str, str]] = []
+    shared: list[str] = []
+    sources: list[str] = []
     for stack in stacks(app.dir):
         section = app.section(stack)
         if stack == "odoo":
             found = [path.relative_to(app.dir).as_posix() for path in addon_dirs(app)]
-            patterns += [path for path in found if path != "."]
+            parts += [(path, posixpath.dirname(path)) for path in found if path != "."]
         elif stack in init.SOURCE:
-            patterns += init.features(section, stack)
-            owned_by_none += init.shared(section, stack)
-    return patterns, owned_by_none
+            patterns = init.features(section, stack)
+            base = posixpath.commonpath([posixpath.dirname(p.split("*", 1)[0]) for p in patterns])
+            parts += [(pattern, base) for pattern in patterns]
+            shared += init.shared(section, stack)
+            sources.append(init.source(section, stack))
+    return Layout(tuple(parts), tuple(shared), tuple(sources))
 
 
 def parts_of(
-    paths: list[str] | None, prefix: str, patterns: list[str], shared: list[str]
+    paths: list[str] | None, prefix: str, layout: Layout
 ) -> tuple[list[str] | None, list[str]]:
-    """The parts the paths fall in, by directory name, and the test files among them, relative to
-    the app: a changed test runs alone. The parts are None, meaning all of them, when a path other
-    than a test falls in none or in `shared` (code every part builds on, a fixture or config beside
-    them) or the app has no parts."""
+    """The parts the paths fall in, by name, and the test files among them, relative to the app:
+    a changed test runs alone. The parts are None, meaning all of them, when a path other than a
+    test falls in none or in `shared` (code every part builds on, a fixture or config beside them)
+    or the app has no parts."""
     if paths is None:
         return None, []
     found, tests = set(), []
@@ -255,23 +272,31 @@ def parts_of(
         if inside is not None and TEST_FILE.search(inside):
             tests.append(inside)
             continue
-        name = part_of(inside, patterns, shared) if inside is not None else None
+        name = part_of(inside, layout) if inside is not None else None
         if name is None:
             return None, []
         found.add(name)
     return sorted(found), sorted(tests)
 
 
-def part_of(path: str, patterns: list[str], shared: list[str]) -> str | None:
+def part_of(path: str, layout: Layout) -> str | None:
     """The name of the part a path in the app falls in, or None for one in no part or in
     `shared`."""
-    if not patterns or any(path.startswith(f"{d}/") for d in shared):
+    if any(path.startswith(f"{d}/") for d in layout.shared):
         return None
-    part = re.compile(
-        "^(" + "|".join("[^/]+".join(map(re.escape, p.split("*"))) for p in patterns) + ")/"
+    for pattern, base in layout.parts:
+        regex = "[^/]+".join(map(re.escape, pattern.split("*")))
+        if match := re.match(f"({regex})/", path):
+            return match.group(1)[len(base) + 1 :] if base else match.group(1)
+    return None
+
+
+def in_source(path: str, layout: Layout) -> bool:
+    """Whether a path in the app is code under a stack's source root; with the app as its root,
+    in a folder of it, as the configs sit beside the folders."""
+    return any(
+        path.startswith(f"{root}/") if root != "." else "/" in path for root in layout.sources
     )
-    match = part.match(path)
-    return match.group(1).rsplit("/", 1)[-1] if match else None
 
 
 def last_commit(app: App, path: Path) -> str | None:
