@@ -31,7 +31,6 @@ from ..agents import own
 from ..context import App, installed_skills
 from ..diagnostics import Diagnostic
 from ..globs import matches
-from .tools import _tracked
 
 DOCS = ("*.md", "*.mdx", "*.rst", "*.adoc")
 HOMES = {"AGENTS.md", "CLAUDE.md", "README.md", "LICENSE.md", "SECURITY.md"}
@@ -55,7 +54,7 @@ def check(app: App) -> list[Diagnostic]:
             "its one home (the code, an AGENTS.md, a README.md), then delete this file; or list "
             "it under [docs] keep with the reason another party reads it",
         )
-        for path in sorted(_tracked(app, *DOCS))
+        for path in sorted(changes.tracked(app, *DOCS))
         if not _allowed(path, keep)
     ]
 
@@ -75,7 +74,7 @@ def _allowed(path: str, keep: list[str]) -> bool:
 def _skills(app: App) -> list[Diagnostic]:
     vendored = _vendored(app)
     found = []
-    for path in sorted(_tracked(app, "SKILL.md", "*/SKILL.md")):
+    for path in sorted(changes.tracked(app, "SKILL.md", "*/SKILL.md")):
         parts = PurePosixPath(path).parts
         if len(parts) < 3 or parts[-3] != "skills" or any(path.startswith(v) for v in vendored):
             continue

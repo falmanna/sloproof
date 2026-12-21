@@ -305,12 +305,14 @@ class DocsTest(Case):
         )
         subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
         subprocess.run(["git", "add", "."], cwd=self.root, check=True)
+        write(self.root, {"NEW.md": "not added yet", ".gitignore": "MINE.md", "MINE.md": "x"})
+        (self.root / "docs/plan.md").unlink()
         self.assertEqual(
             self.rules(docs.check(App(self.root, "platform"))),
             [
                 (".claude/plans/migration.md", "stray-doc"),
+                ("NEW.md", "stray-doc"),
                 ("apps/api/LESSONS.md", "stray-doc"),
-                ("docs/plan.md", "stray-doc"),
                 ("docs/skills/notes.md", "stray-doc"),
             ],
         )

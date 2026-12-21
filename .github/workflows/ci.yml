@@ -37,8 +37,11 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - run: pipx run ruff==0.17.6 check skills tests
-      - run: pipx run ruff==0.17.6 format --check skills tests
+      - name: Lint and check the format with the ruff the standard pins
+        run: |
+          ruff=$(python3 -c 'import tomllib; print(tomllib.load(open("skills/sloproof/assets/tools.toml", "rb"))["python"]["ruff"])')
+          pipx run "$ruff" check skills tests
+          pipx run "$ruff" format --check skills tests
 
   test:
     # Every tool is installed and run for real here, on each platform the standard supports.
