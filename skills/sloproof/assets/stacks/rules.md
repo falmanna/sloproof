@@ -35,8 +35,8 @@ what you hand someone must cost them less to take in than it cost you to make.
   comment is a step the user calls for. A command does what its name says, and nothing more.
 - **One task, one branch, one pull request,** small enough to review in one sitting; a larger
   change lands as a series that each works. Never push to `main`.
-- **Run it before handing it over:** the change on the local stack, the app's E2E tests, and the
-  final pass with its checks (`{skills}/sloproof-final-pass/SKILL.md`).
+- **Run it before handing it over:** before a commit or pull request, run the change on the local
+  stack, the tests of what it touches, and the checks (`{skill}/SKILL.md`).
 - **A mistake seen twice becomes a check or a rule,** in the app's `AGENTS.md`, or proposed in
   `falmanna/sloproof` when every app can make it.
 - **Leave nothing behind:** stop what you started; delete scratch files and build output.
