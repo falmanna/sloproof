@@ -134,7 +134,7 @@ what you hand someone must cost them less to take in than it cost you to make.
   as it is. (`tamper`)
 - **A test exists only while CI runs it and it passes:** a broken, skipped or flaky test is
   reported, to be fixed or deleted; it is never disabled or weakened to get green, and changes only
-  with the behaviour it proves. (`tamper`)
+  with the behaviour it proves. (`suites`, `tamper`)
 
 ### Docs
 

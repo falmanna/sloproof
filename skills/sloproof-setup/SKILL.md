@@ -22,8 +22,9 @@ asks it again.
 
 To **update** after the user pulled a new version: remove any `sloproof-*` skill it no longer ships
 (its folder and its `skills-lock.json` entry), run `sp sync`, `sp check` on every app and
-`sp check .`. Ask only what is new: a new app (steps 1–2), a tool a new check needs, a new shared
-rule that may not fit, and the baseline for new findings (step 6). Report what changed.
+`sp check .`. Ask only what is new: a new app (steps 1–2), a tool or a setting a new check needs
+(mapped as step 1 maps it, such as the test suites), a new shared rule that may not fit, and the
+baseline for new findings (step 6). Report what changed.
 
 To **survey** again: rerun step 5, and step 1's seams and coverage, on what changed since the
 debt file's `commit` (`git diff --stat`) and on entries with no `path`, then update `surveyed`
@@ -93,12 +94,16 @@ Leave out only what does not apply; what applies but fails today goes in the bas
 Add the agreed dev dependencies, then run `sp sync`, with `--move-claude-md` when the user chose
 to move `CLAUDE.md` now. It writes the shared `AGENTS.md` sections, a `CLAUDE.md` importing each
 where there is none, and the workflows unless `[ci] workflows` is off. To fold an `AGENTS.md`
-in, cut from its own text what the shared section or a check already says.
+in, cut from its own text what the shared section or a check already says. Delete the
+hand-written workflows and test steps the generated ones replace; `tamper` reports each
+(`ci-tests-removed`), and the user's CI answer is their yes, so once `tamper` reports
+only those, accept them with `sp check . --only tamper --update`.
 
 Add steps only to the workflows the user names: after the app's
 toolchain, `python3 <skill>/scripts/run check <app>` on every pull request, with no `paths`
 filter (required checks must report); in one, `check . --stack platform`. A first step
-running `changed <app>` sets the output `run` to skip an app the change misses. The checkout
+running `changed <app>` sets the output `run` to skip an app the change misses. When review is
+requested, a step runs `test <app> --changed` for each app that declares suites. The checkout
 needs `fetch-depth: 0`, and the platform job `edited` among its `pull_request` types.
 
 With no pull request template, or when the user chose the standard's, copy
@@ -128,15 +133,16 @@ verdict = "replace"                 # a test's: fix, replace or delete
 what = "mocks the tax service it tests"
 ```
 
-- **Tests:** per app, whether its suites pass (the `suites` check sees that each runs), and the
-  important flows with no E2E test, for the user to choose which get one. Sort them by suite or
-  file: **keep** what guards a costly, silent invariant; **fix** the broken or skipped, and a
-  suite that reaches a real outside system or needs a secret (a fake in the compose file takes its
-  place); **replace** with an E2E test of its flow; **delete** what restates the code, mocks what
+- **Tests:** per app, whether its suites pass (the `suites` check sees that every test file is in
+  one), and the important flows with no E2E test, each an `e2e` entry for the user to choose
+  which get one. Sort the tests by suite or file: **keep** what guards a costly, silent
+  invariant; **fix** the broken or skipped, and a suite that reaches a real outside system or
+  needs a secret (a fake in the compose file takes its place); **replace** with an E2E test of its flow; **delete** what restates the code, mocks what
   it tests, asserts what it was told, or tests a flow the other suite covers.
 - **Structure:** per app, what the structure checks cannot read: lists a lower module keeps of
-  the modules built on it (in its tests, tools or config), and code other modules share that
-  lives in a product module instead of a generic one; each a `structure` entry.
+  the modules built on it (in its tests, tools or config), code other modules share that lives in
+  a product module instead of a generic one, and each source directory the user chose not to map
+  (step 2), its `what` naming the rules it escapes; each a `structure` entry.
 - **Delivery:** stage and prod defined in the repository, one `Dockerfile` per app used
   everywhere, an `.env.example`, a compose file running every app with the cloud's services
   and versions, and no tests run in an image build or a deploy, only in the generated tests
@@ -147,8 +153,6 @@ what = "mocks the tax service it tests"
   removing those that cover nothing the repository uses.
 - **Docs:** the plans, status, history and restated code in `AGENTS.md` and `README.md` files;
   ask which of the `docs` check's stray docs another party reads (`[docs] keep`).
-- **Structure:** each source directory the user chose not to map (step 2), one entry each, its
-  `what` naming the rules it escapes.
 
 ## 6. Baselines: the user decides
 

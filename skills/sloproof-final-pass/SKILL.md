@@ -65,10 +65,9 @@ the fixes are done, run `sp check` again: a fix can bring a finding of its own.
 
 ## 5. Verify once, at the end
 
-Run the app's own checks, now that every fix is in. When the fixes touched code that runs,
-exercise it on the local stack. The test suites are left to CI, which runs those of the parts
-the change touches when review is requested; only for an app with `[ci] workflows = false`, whose
-tests no generated workflow runs, run `sp test <app> --changed`.
+When the fixes touched code that runs, exercise it on the local stack. The test suites are left
+to CI, which runs those of the parts the change touches when review is requested; only where no
+CI runs an app's suites (the repository chose none at setup), run `sp test <app> --changed`.
 
 ## 6. Report
 

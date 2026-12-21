@@ -135,7 +135,7 @@ severity = ["HIGH", "CRITICAL"]       # vulnerabilities and misconfig at these l
 exclude = ["docs/samples/**"]         # paths Trivy does not read
 
 [tamper]
-tests = ["**/*.cy.ts", "qa/**"]       # added to tests/, test_*.py, *Test.php, *.test.*, *.spec.*, *_test.dart, e2e/
+tests = ["**/*.cy.ts", "qa/**"]       # test files for tamper and suites, added to tests/, test_*.py, *Test.php, *.test.*, *.spec.*, *_test.dart, e2e/
 
 [handover]
 merge = "squash"                      # how pull requests merge: squash (only the title lands, so only it is read), merge or rebase (each commit is read)
