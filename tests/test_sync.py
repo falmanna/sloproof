@@ -238,6 +238,52 @@ class SyncTest(unittest.TestCase):
         self.assertIn("### Delivery", (self.root / "AGENTS.md").read_text(encoding="utf-8"))
         self.assertEqual(self.found(), [])
 
+    def test_one_tests_workflow_runs_each_suite_when_review_is_requested(self):
+        sync.write(self.root)
+        self.assertFalse((self.root / ".github/workflows/sloproof-tests.yml").exists())
+        with (self.root / "apps/web/.sloproof/config.toml").open("a", encoding="utf-8") as config:
+            config.write(
+                '[[tests]]\nname = "vitest"\ncommand = ["npx", "vitest"]\npaths = ["src/**"]\n'
+            )
+        (self.root / ".sloproof").mkdir()
+        (self.root / ".sloproof/config.toml").write_text(
+            '[[tests]]\nname = "e2e"\ndir = "e2e"\napps = ["apps/web"]\n'
+            'command = ["npx", "playwright", "test"]\npaths = ["tests/**"]\n',
+            encoding="utf-8",
+        )
+        (self.root / "e2e").mkdir()
+        (self.root / "e2e/package.json").write_text("{}", encoding="utf-8")
+        self.assertIn(".github/workflows/sloproof-tests.yml", sync.write(self.root))
+        tests = (self.root / ".github/workflows/sloproof-tests.yml").read_text(encoding="utf-8")
+        self.assertIn("    types: [ready_for_review, review_requested]\n  push:\n", tests)
+        self.assertIn("      test-apps-web-vitest: ${{ steps.apps-web.outputs.vitest }}\n", tests)
+        self.assertIn("run test apps/web --changed --reached\n", tests)
+        self.assertIn(
+            '  test-apps-web-vitest:\n    name: "test apps/web: vitest"\n    needs: scope\n'
+            "    if: ${{ !cancelled() && !github.event.pull_request.draft"
+            " && needs.scope.outputs.test-apps-web-vitest != 'false' }}\n",
+            tests,
+        )
+        self.assertIn('node-version: "24"', tests, "the app's toolchain")
+        self.assertIn("run test apps/web --suite vitest --changed\n", tests)
+        self.assertIn(
+            "      - run: npm ci\n        working-directory: e2e\n"
+            "      - run: npx playwright install --with-deps\n        working-directory: e2e\n"
+            "      - run: python3 .claude/skills/sloproof/scripts/run test . --suite e2e --changed\n",
+            tests,
+            "a suite outside the apps installs where it runs",
+        )
+        self.assertEqual(self.found(), [])
+
+        (self.root / "apps/web/.sloproof/config.toml").write_text(
+            'stack = "react"\n[ci]\nworkflows = false\n[[tests]]\nname = "vitest"\n'
+            'command = ["npx", "vitest"]\npaths = ["src/**"]\n',
+            encoding="utf-8",
+        )
+        sync.write(self.root)
+        tests = (self.root / ".github/workflows/sloproof-tests.yml").read_text(encoding="utf-8")
+        self.assertNotIn("vitest", tests, "an app whose CI runs another way")
+
     def test_no_app_name_takes_another_workflow(self):
         for app in ("platform", "app"):
             (self.root / app / ".sloproof").mkdir(parents=True)

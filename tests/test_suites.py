@@ -126,6 +126,25 @@ class ChangedTest(unittest.TestCase):
         self.write("apps/api/main.py", "y\n")
         self.assertEqual(self.plan(), [])
 
+    def test_reached_tells_the_workflow_which_suites_to_run(self):
+        self.git("checkout", "-q", "main")
+        self.write(
+            "apps/web/.sloproof/config.toml",
+            'stack = "react"\n[[tests]]\nname = "vitest"\ncommand = ["x"]\npaths = ["src/**"]\n'
+            '[[tests]]\nname = "e2e"\ndir = "../../e2e"\ncommand = ["x"]\npaths = ["*.ts"]\n',
+        )
+        self.git("add", "-A")
+        self.git("commit", "-qm", "suites")
+        self.git("checkout", "-qB", "change")
+        self.write("e2e/orders.spec.ts", "y\n")
+        output = self.root / "github-output"
+        with (
+            mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(main(["test", str(self.root / "apps/web"), "--reached"]), 0)
+        self.assertEqual(output.read_text(encoding="utf-8"), "vitest=false\ne2e=true\n")
+
     def test_a_part_runs_its_tests_and_shared_code_runs_them_all(self):
         picks = {"parts": ("src/features/{part}",), "files": ("{file}",)}
         self.write("apps/web/src/features/users/form.ts", "y\n")

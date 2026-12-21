@@ -48,7 +48,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/run     # Windows: py instead of python3
 | `sp test <app>` | runs the test suites the app declares under `[[tests]]` ([references/config.md](references/config.md)), with the app's own commands, each after starting the compose services it names in a project of their own, with `.env.example`'s values; `--suite <name>` runs one |
 | `sp test <app> --changed` | only the suites the change reaches, and of each only the tests of the parts it touches and the test files it changes, where the suite says how to pick them |
 | `sp hotspots <app>` | the app's files ranked by commits times findings and debt entries |
-| `sp sync` | writes the shared `AGENTS.md` sections, a `CLAUDE.md` beside each, and the `sloproof*.yml` workflows |
+| `sp sync` | writes the shared `AGENTS.md` sections, a `CLAUDE.md` beside each, and the `sloproof*.yml` workflows, the tests one included |
 | `sp list` | the stacks and their checks |
 
 An app is any directory, wherever the repository puts it; with no config, its stacks come from

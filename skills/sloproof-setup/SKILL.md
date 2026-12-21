@@ -79,7 +79,7 @@ Read the shared and stack rules (`../sloproof/assets/stacks/`) against the repos
 | Rule that does not fit | it is about what the repository lacks (Delivery with nothing deployed) | **leave it out**, saying why · keep it | `[rules] leave-out`, the root's for shared rules, an app's for its stack's |
 | `AGENTS.md` with its own instructions | `sync` writes into one | **keep them beside the shared section**; the docs cleanup cuts repeats · fold them in now | the file |
 | `CLAUDE.md` with instructions | one holds more than imports | **move them to the `AGENTS.md` beside it now** · leave them for the docs cleanup | the files |
-| CI | the repository has GitHub workflows, or CI elsewhere | **a generated workflow per app**, kept current by `sync` · steps in the existing workflows (step 3) · none | `[ci] workflows = false` for the last two, the root's or an app's |
+| CI | the repository has GitHub workflows, or CI elsewhere | **a generated workflow per app, and one for the tests**, kept current by `sync`; the hand-written workflows they replace are deleted · steps in the existing workflows (step 3) · none | `[ci] workflows = false` for the last two, the root's or an app's |
 | Pull request template | the repository has one | **keep it**, fitted to `handover.md` · use the standard's | the template |
 | Merge method | the history does not show it | **squash** · merge · rebase | `[handover] merge` |
 | Seam | a package's imports are spread (step 1) | **name its wrapper**, the module most go through; the rest become findings (step 6) · leave it unwrapped | `[<stack>.seams]` |
@@ -139,8 +139,8 @@ what = "mocks the tax service it tests"
   lives in a product module instead of a generic one; each a `structure` entry.
 - **Delivery:** stage and prod defined in the repository, one `Dockerfile` per app used
   everywhere, an `.env.example`, a compose file running every app with the cloud's services
-  and versions, and E2E workflows that run when review is requested, for the parts a change
-  reaches ([`../sloproof/references/checks.md`](../sloproof/references/checks.md), *In GitHub*).
+  and versions, and no tests run in an image build or a deploy, only in the generated tests
+  workflow ([`../sloproof/references/checks.md`](../sloproof/references/checks.md), *In GitHub*).
 - **Review:** `main` takes changes only through pull requests a person approves, with the
   sloproof checks required (a ruleset the user sets in GitHub).
 - **Skills:** a skill from its maintainers for each app's stack and libraries (`npx skills add`);

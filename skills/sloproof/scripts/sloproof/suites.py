@@ -10,6 +10,7 @@ and `files` say how to pick them; whatever they cannot pick runs the whole suite
 
 from __future__ import annotations
 
+import os
 import posixpath
 import re
 import shutil
@@ -25,6 +26,9 @@ from .diagnostics import ToolError
 
 COMPOSE_FILES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
 """The names `docker compose` looks for, upwards from where it runs."""
+
+NAME = re.compile(r"[A-Za-z0-9_-]+")
+"""A suite's name, which names its job and its output in the generated workflow."""
 
 
 @dataclass(frozen=True)
@@ -60,8 +64,8 @@ def declared(app_dir: Path, root: Path) -> list[Suite]:
     found: list[Suite] = []
     for index, entry in enumerate(read_config(app_dir).get("tests", [])):
         where = f"[[tests]] {index + 1} in {prefix}/.sloproof/config.toml"
-        if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
-            raise ToolError(f"{where}: each suite needs a `name`")
+        if not isinstance(entry, dict) or not NAME.fullmatch(str(entry.get("name", ""))):
+            raise ToolError(f"{where}: each suite needs a `name` of letters, digits, - and _")
         if any(s.name == entry["name"] for s in found):
             raise ToolError(f"{where}: two suites are called {entry['name']}")
         join = entry.get("join")
@@ -106,8 +110,9 @@ def invocations(suite: Suite, parts: set[str] | None, files: list[str]) -> list[
     return runs
 
 
-def run(directory: Path, names: list[str], changed: bool) -> int:
-    """Runs the directory's suites, or those named, and reports each."""
+def run(directory: Path, names: list[str], changed: bool, reached: bool = False) -> int:
+    """Runs the directory's suites, or those named, and reports each; with `reached`, only says
+    which the change reaches, and gives GitHub Actions `<suite>=true|false`."""
     root = App(directory, "platform").repo_root
     outcomes, failed = [], False
     try:
@@ -122,7 +127,10 @@ def run(directory: Path, names: list[str], changed: bool) -> int:
             raise ToolError(
                 f"no suite {', '.join(unknown)}; the suites are {', '.join(s.name for s in suites)}"
             )
-        for suite in [s for s in suites if not names or s.name in names]:
+        chosen = [s for s in suites if not names or s.name in names]
+        if reached:
+            return _say_reached(chosen, root)
+        for suite in chosen:
             runs = plan(suite, root, changed)
             if not runs:
                 outcomes.append(f"– {suite.label}: the change does not reach it")
@@ -136,6 +144,18 @@ def run(directory: Path, names: list[str], changed: bool) -> int:
         return 2
     print("\n" + "\n".join(outcomes))
     return 1 if failed else 0
+
+
+def _say_reached(chosen: list[Suite], root: Path) -> int:
+    outputs = []
+    for suite in chosen:
+        runs = bool(plan(suite, root, changed=True))
+        print(f"{suite.label}: " + ("the change reaches it" if runs else "untouched, not run"))
+        outputs.append(f"{suite.name}={'true' if runs else 'false'}\n")
+    if output := os.environ.get("GITHUB_OUTPUT"):
+        with open(output, "a", encoding="utf-8") as handle:
+            handle.write("".join(outputs))
+    return 0
 
 
 def _reached(suite: Suite, root: Path) -> tuple[set[str] | None, list[str]] | None:

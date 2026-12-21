@@ -1,6 +1,6 @@
 ---
 name: sloproof-final-pass
-description: Reviews finished work when the user asks - runs the checks, holds every changed file to each of the repository's AGENTS.md rules and skills, fixes what they find without changing behaviour, runs the tests once at the end, and reports. It edits the working tree only; it never commits, pushes or opens a pull request. Use when the user asks for a final pass, a last review or a cleanup of finished work.
+description: Reviews finished work when the user asks - runs the checks, holds every changed file to each of the repository's AGENTS.md rules and skills, fixes what they find without changing behaviour, and reports; the tests run in CI when review is requested. It edits the working tree only; it never commits, pushes or opens a pull request. Use when the user asks for a final pass, a last review or a cleanup of finished work.
 disable-model-invocation: true
 argument-hint: "[what to review: default, the branch's changes]"
 allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *), Bash(python ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *), Bash(py ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *)
@@ -30,8 +30,7 @@ full: most findings come from how the change sits in its file and its neighbours
 Stay inside the change. A problem already there, or in `.sloproof/debt.toml`, is one line in the
 report, not a fix, unless the change made it worse; a debt entry the change pays is removed.
 
-Every edit comes before anything runs the app or its tests: they run once, in step 5, on the
-finished change.
+Every edit comes before anything runs the app: it runs once, in step 5, on the finished change.
 
 ## 2. Run the checks first
 
@@ -66,9 +65,10 @@ the fixes are done, run `sp check` again: a fix can bring a finding of its own.
 
 ## 5. Verify once, at the end
 
-Run the app's own checks and the tests of the parts the change touches (as its `AGENTS.md`
-lists them) on the local stack, now that every fix is in. When the fixes touched code that runs,
-exercise it.
+Run the app's own checks, now that every fix is in. When the fixes touched code that runs,
+exercise it on the local stack. The test suites are left to CI, which runs those of the parts
+the change touches when review is requested; only for an app with `[ci] workflows = false`, whose
+tests no generated workflow runs, run `sp test <app> --changed`.
 
 ## 6. Report
 

@@ -91,6 +91,12 @@ def main(argv: list[str] | None = None) -> int:
         help="only the suites the change reaches, and of each the tests of the parts it touches "
         "and the test files it changes",
     )
+    testing.add_argument(
+        "--reached",
+        action="store_true",
+        help="run nothing: say which suites the change reaches, and give GitHub Actions "
+        "<suite>=true|false (the tests workflow's first job)",
+    )
 
     resolving = commands.add_parser(
         "resolve", help="merge the baselines a merge or rebase left conflicted, and stage them"
@@ -125,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
             return _files(Path(args.dir).resolve())
         return _changed(Path(args.dir).resolve(), args.parts)
     if args.command == "test":
-        return suites.run(Path(args.dir).resolve(), args.suite, args.changed)
+        return suites.run(Path(args.dir).resolve(), args.suite, args.changed, args.reached)
     if args.command == "resolve":
         return _resolve(Path(args.dir).resolve())
     try:
