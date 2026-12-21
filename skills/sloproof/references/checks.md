@@ -57,11 +57,11 @@ result, so it merges only once review is requested again. An app lists in `[ci] 
 apps and shared code it depends on, so a change to them runs its tests too; a separate suite
 that tests several apps lists them there. With `--parts`, the first job also gives `parts`: the
 names of the parts of the app the change touches (the directories its `features` setting names,
-or for Odoo its addons), or `all` when it touches anything outside them (shared code, a fixture,
-a watched path, a file above the app, or any code of an app with no parts); and `tests`: the
-test files it adds or edits, relative to the app. The tests job runs only those files and the
-tests of those parts, by the folder or tag each part's tests carry; a separate suite runs it on
-each app it tests.
+less its `shared` ones, or for Odoo its addons), or `all` when it touches anything outside them
+(shared code, a fixture, a watched path, a file above the app, or any code of an app with no
+parts); and `tests`: the test files it adds or edits, relative to the app. The tests job runs
+only those files and the tests of those parts, by the folder or tag each part's tests carry; a
+separate suite runs it on each app it tests.
 
 A repository that does not carry the skill can call the root [`action.yml`](../../../action.yml)
 instead, after setting up the app's toolchain:

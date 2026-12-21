@@ -23,6 +23,7 @@ SKIP_DIRS = {  # never source: dependencies, build output, caches
     ".dart_tool",
     "build",
     "dist",
+    ".next",
     "__pycache__",
     ".venv",
     "venv",
@@ -204,6 +205,19 @@ class App:
         """The app directory relative to the repository root, for annotations."""
         rel = self.dir.resolve().relative_to(self.repo_root.resolve()).as_posix()
         return "" if rel == "." else rel + "/"
+
+
+def addon_dirs(app: App) -> list[Path]:
+    """The Odoo addons under the app's `[odoo] addons` roots, anywhere under the app by default:
+    each directory holding a `__manifest__.py`, searched no deeper."""
+    found = []
+    for root in app.section("odoo").get("addons", ["."]):
+        for current, dirs, names in os.walk(app.dir / root):
+            dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
+            if "__manifest__.py" in names:
+                found.append(Path(current))
+                dirs[:] = []
+    return found
 
 
 def tsconfig(app: App) -> str:

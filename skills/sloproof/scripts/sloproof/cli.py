@@ -321,7 +321,7 @@ def _changed(directory: Path, parts: bool = False) -> int:
     print(f"{app.prefix or '.'}: " + ("the change reaches it" if run else "untouched, not checked"))
     outputs = [f"run={'true' if run else 'false'}"]
     if parts:
-        names, tests = changes.parts_of(paths, app.prefix, changes.part_patterns(app))
+        names, tests = changes.parts_of(paths, app.prefix, *changes.part_layout(app))
         tests = [test for test in tests if (app.dir / test).is_file()]
         touched = "all" if names is None else " ".join(names)
         print(f"parts: {touched or 'none'}\ntests: {' '.join(tests) or 'none'}")

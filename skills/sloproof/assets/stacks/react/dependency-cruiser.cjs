@@ -22,39 +22,36 @@
 // name too (`src/features/*/api`).
 const fs = require("node:fs");
 
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const app = JSON.parse(process.env.SLOPROOF_APP || "{}");
 const stack = process.env.SLOPROOF_STACK || "react";
 const vue = stack === "vue";
 const next = stack === "nextjs";
-const src = app.src || "src";
-const features = app.features || `${src}/features`;
-const sharedDirs = {
-  vue: ["components", "composables", "utils", "stores", "plugins", "layouts", "constants", "types"],
-  nextjs: ["components", "hooks", "store", "lib"],
-  node: [],
-}[stack] || ["components", "hooks", "lib", "stores", "constants", "types", "utils"];
-const shared = app.shared || sharedDirs.map((dir) => `${src}/${dir}`);
+// sloproof fills in `src`, `features` (as patterns) and `shared` with the stack's defaults, the
+// same ones `sp changed --parts` reads.
+const src = app.src;
+const patterns = app.features;
+const shared = app.shared;
+const skipDirs = app["skip-dirs"] || [];
 const exceptions = app["feature-imports"] || {};
 const entries = app["feature-entries"] || (next ? ["index.ts", "index.tsx", "server/index.ts", "shared.ts"] : []);
 const roots = app["composition-roots"] || [];
 const seams = app.seams || {};
 const layers = app.layers || [];
+// The source root as a path prefix: an app without a src/ folder keeps its code at the top.
+const inSrc = src === "." ? "" : `${escape(src)}/`;
+// The config files at the top of an app with `src = "."`: the tools they configure import them.
+const configFiles = "^[^/]+\\.config\\.[cm]?[jt]s$";
 const notOrphans = [
   ...(app["not-orphans"] || []),
   ...({
     vue: ["/pages/", "/layouts/"],
-    nextjs: [`^${src}/app/`, `^${src}/(middleware|proxy|instrumentation)\\.[jt]s$`],
+    nextjs: [`^${inSrc}app/`, `^${inSrc}(middleware|proxy|instrumentation)\\.[jt]s$`],
   }[stack] || []),
 ];
 
-const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // A path with `*` standing for one directory name, as a regular expression.
 const glob = (path) => path.split("*").map(escape).join("[^/]+");
-// A pattern names the feature directories ("src/modules/*"); one without `*` names the
-// directory holding them ("src/features" is "src/features/*").
-const patterns = (Array.isArray(features) ? features : [features]).map((p) =>
-  p.includes("*") ? p : `${p}/*`,
-);
 const base = (pattern) => pattern.slice(0, pattern.indexOf("/*"));
 const bases = `(?:${patterns.map((p) => escape(base(p))).join("|")})`;
 const featureRoot = `^${bases}/`;
@@ -119,7 +116,7 @@ const serverFences = next
         comment: "Client code reaches server code through an API route, a server action or a procedure.",
         severity: "error",
         from: {
-          path: `^(?:${anyFeature}/(?!server/|worker/)|${escape(src)}/(?:components|hooks|store)/)`,
+          path: `^(?:${anyFeature}/(?!server/|worker/)|${inSrc}(?:components|hooks|store)/)`,
         },
         to: { path: `^${anyFeature}/(?:server|worker)/` },
       },
@@ -153,7 +150,7 @@ module.exports = {
         orphan: true,
         pathNot: [
           "\\.d\\.ts$", "\\.gen\\.ts$", "(^|/)main\\.[jt]sx?$", "\\.(test|spec|stories)\\.[jt]sx?$",
-          "(^|/)setupTests\\.[jt]s$", "(^|/)App\\.vue$",
+          "(^|/)setupTests\\.[jt]s$", "(^|/)App\\.vue$", configFiles,
           ...notOrphans,
         ],
       },
@@ -170,7 +167,7 @@ module.exports = {
       name: "not-to-dev-dependency",
       comment: "Shipped code imports a devDependency: move it to dependencies.",
       severity: "error",
-      from: { path: `^${escape(src)}/`, pathNot: ["\\.(test|spec|stories)\\.[jt]sx?$", "\\.d\\.ts$"] },
+      from: { path: `^${inSrc}`, pathNot: ["\\.(test|spec|stories)\\.[jt]sx?$", "\\.d\\.ts$", configFiles] },
       to: {
         dependencyTypes: ["npm-dev"],
         dependencyTypesNot: ["type-only", "triple-slash-type-reference"],
@@ -178,8 +175,9 @@ module.exports = {
     },
   ],
   options: {
-    includeOnly: [`^${escape(src)}/`, "^node_modules/"],
+    includeOnly: [`^${inSrc}`, "^node_modules/"],
     doNotFollow: { path: "node_modules" },
+    exclude: skipDirs.length ? { path: `(^|/)(?:${skipDirs.map(escape).join("|")})/` } : undefined,
     tsPreCompilationDeps: true,
     tsConfig: tsConfig ? { fileName: tsConfig } : undefined,
     enhancedResolveOptions: {

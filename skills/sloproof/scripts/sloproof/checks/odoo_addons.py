@@ -24,7 +24,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..context import SKIP_DIRS, App
+from ..context import SKIP_DIRS, App, addon_dirs
 from ..deslop.odoo import class_attr, strings
 from ..diagnostics import Diagnostic, ToolError
 
@@ -122,18 +122,12 @@ def _strings(tree: ast.Module):
 
 
 def discover(app: App) -> dict[str, Addon]:
-    roots = [app.dir / r for r in app.section("odoo").get("addons", ["."])]
     addons: dict[str, Addon] = {}
-    for root in roots:
-        for current, dirs, names in os.walk(root):
-            dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
-            if "__manifest__.py" in names:
-                path = Path(current)
-                manifest = ast.literal_eval((path / "__manifest__.py").read_text(encoding="utf-8"))
-                addon = Addon(path.name, path, list(manifest.get("depends", [])))
-                addon.models = _defined_models(addon)
-                addons[addon.name] = addon
-                dirs[:] = []
+    for path in addon_dirs(app):
+        manifest = ast.literal_eval((path / "__manifest__.py").read_text(encoding="utf-8"))
+        addon = Addon(path.name, path, list(manifest.get("depends", [])))
+        addon.models = _defined_models(addon)
+        addons[addon.name] = addon
     return addons
 
 

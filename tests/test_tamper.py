@@ -602,6 +602,40 @@ class ChangeScopeTest(unittest.TestCase):
         self.write("apps/web/src/modules/billing/b.ts", "y\n")
         self.assertEqual(self.parts(), "billing users | ")
 
+    def test_shared_code_among_the_features_reaches_them_all(self):
+        self.on_base(
+            {
+                "apps/web/.sloproof/config.toml": (
+                    'stack = "react"\n[react]\nfeatures = ["src/management/*", "src/*"]\n'
+                    'shared = ["src/management/shared", "src/layout"]\n'
+                ),
+                "apps/web/src/management/users/a.ts": "x\n",
+                "apps/web/src/management/shared/api.ts": "x\n",
+                "apps/web/src/layout/Shell.tsx": "x\n",
+                "apps/web/src/components/Button.tsx": "x\n",
+            }
+        )
+        self.write("apps/web/src/management/users/a.ts", "y\n")
+        self.assertEqual(self.parts(), "users | ")
+        self.write("apps/web/src/management/shared/api.ts", "y\n")
+        self.assertEqual(self.parts(), "all | ", "shared code inside a features pattern")
+        TamperTest.git(self, "checkout", "-q", "--", "apps/web/src/management/shared/api.ts")
+        self.write("apps/web/src/layout/Shell.tsx", "y\n")
+        self.assertEqual(self.parts(), "all | ")
+
+    def test_the_stacks_shared_code_is_no_feature(self):
+        self.on_base(
+            {
+                "apps/web/.sloproof/config.toml": 'stack = "react"\n[react]\nfeatures = "src"\n',
+                "apps/web/src/orders/a.ts": "x\n",
+                "apps/web/src/components/Button.tsx": "x\n",
+            }
+        )
+        self.write("apps/web/src/orders/a.ts", "y\n")
+        self.assertEqual(self.parts(), "orders | ")
+        self.write("apps/web/src/components/Button.tsx", "y\n")
+        self.assertEqual(self.parts(), "all | ", "src/components is the stack's shared code")
+
     def test_a_changed_test_runs_alone(self):
         self.on_base(
             {
@@ -627,13 +661,32 @@ class ChangeScopeTest(unittest.TestCase):
         self.on_base(
             {
                 "apps/erp/.sloproof/config.toml": 'stack = "odoo"\n[odoo]\naddons = ["addons"]\n',
+                "apps/erp/addons/sale_x/__manifest__.py": "{}\n",
                 "apps/erp/addons/sale_x/models.py": "x\n",
+                "apps/erp/addons/stock_x/__manifest__.py": "{}\n",
                 "apps/erp/addons/stock_x/models.py": "x\n",
+                "apps/erp/addons/scripts/load.py": "x\n",
             }
         )
         self.write("apps/erp/addons/sale_x/models.py", "y\n")
         self.write("apps/erp/addons/stock_x/tests/test_move.py", "y\n")
         self.assertEqual(self.parts("apps/erp"), "sale_x | addons/stock_x/tests/test_move.py")
+        self.write("apps/erp/addons/scripts/load.py", "y\n")
+        self.assertEqual(self.parts("apps/erp"), "all | ", "a directory that is no addon")
+
+    def test_odoo_addons_are_found_anywhere_by_default(self):
+        self.on_base(
+            {
+                "apps/erp/.sloproof/config.toml": 'stack = "odoo"\n',
+                "apps/erp/custom/sale_x/__manifest__.py": "{}\n",
+                "apps/erp/custom/sale_x/models.py": "x\n",
+                "apps/erp/docker/odoo.conf": "x\n",
+            }
+        )
+        self.write("apps/erp/custom/sale_x/models.py", "y\n")
+        self.assertEqual(self.parts("apps/erp"), "sale_x | ")
+        self.write("apps/erp/docker/odoo.conf", "y\n")
+        self.assertEqual(self.parts("apps/erp"), "all | ")
 
     def test_an_app_without_parts_runs_them_all_but_a_changed_test_alone(self):
         self.on_base({"apps/api/.sloproof/config.toml": 'stack = "laravel"\n'})

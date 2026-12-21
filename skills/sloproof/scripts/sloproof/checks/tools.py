@@ -14,7 +14,8 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 from urllib.request import url2pathname
 
-from ..context import CONFIG_DIR, App, checked_project, run, tsconfig
+from .. import init
+from ..context import CONFIG_DIR, SKIP_DIRS, App, checked_project, run, tsconfig
 from ..diagnostics import PHPSTAN_CONTEXT, Diagnostic, ToolError, relative
 from ..toolchain import (
     LARAVEL_DRIVERS,
@@ -296,7 +297,16 @@ def check_layers(layers: list[list[str]]) -> None:
 
 
 def depcruise(app: App) -> list[Diagnostic]:
-    section = {**app.section(app.stack), "tsconfig": tsconfig(app)}
+    own = app.section(app.stack)
+    section = {
+        **own,
+        "tsconfig": tsconfig(app),
+        "src": init.source(own, app.stack),
+        "features": init.features(own, app.stack),
+        "shared": init.shared(own, app.stack),
+        # node_modules stays in: the dependency rules read the packages, without following them.
+        "skip-dirs": sorted(SKIP_DIRS - {"node_modules"}),
+    }
     check_layers(section.get("layers", []))
     env = {
         "SLOPROOF_APP": json.dumps(section),
@@ -304,7 +314,7 @@ def depcruise(app: App) -> list[Diagnostic]:
     }
     cmd = [
         *node_tool("depcruise"),
-        section.get("src", "src"),
+        section["src"],
         "--config",
         str(app.config_file("dependency-cruiser.cjs")),
         "--output-type",
