@@ -34,7 +34,8 @@ from collections import Counter
 from .. import changes
 from ..context import App
 from ..diagnostics import Diagnostic
-from . import configs, layout
+from ..globs import matches
+from . import configs
 
 TEST_PATH = re.compile(
     r"(^|/)(tests?|e2e|integration_test|__tests__)/|" + changes.TEST_FILE.pattern
@@ -106,7 +107,7 @@ COVERAGE = re.compile(r"\bcoverage\s*:\s*\{")
 def is_test(path: str, extra: list[str]) -> bool:
     """A test file by the usual conventions, or by a pattern the repository names in
     `[tamper] tests`."""
-    return bool(TEST_PATH.search(path)) or any(layout.matches(path, p) for p in extra)
+    return bool(TEST_PATH.search(path)) or any(matches(path, p) for p in extra)
 
 
 def check(app: App) -> list[Diagnostic]:

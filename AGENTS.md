@@ -63,8 +63,8 @@ repository that installs them; nothing else is.
   baseline needs a reason in the PR; a rule that conflicts with a framework's idiom does
   not ship (see `UP031` in `stacks/odoo/ruff.toml`).
 - **This repository follows what it sets.** CI runs its own `platform` check, and holds its
-  Python to the limits it sets every stack (ruff's complexity rules, `layout`, `duplication`);
-  keep them at zero findings.
+  Python to the limits it sets every stack (ruff's complexity rules, `layout`, `duplication`, and
+  `deslop` without `field-leak`); keep them at zero findings.
 
 ## The shared AGENTS.md sections
 

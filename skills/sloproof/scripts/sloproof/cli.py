@@ -287,8 +287,7 @@ def _check(apps: list[App], runs: list[tuple[App, str, str]], args) -> int:
             baseline.save(path, lowered)
             report.lowered(label, path)
     for given in sorted(set(args.path) - matched) if args.update else ():
-        report.failed = True
-        print(f"\n✘ --path {given} holds no finding of these checks: paths are relative to the app")
+        report.unmatched(given)
     report.finish()
     return 1 if report.failed else 0
 

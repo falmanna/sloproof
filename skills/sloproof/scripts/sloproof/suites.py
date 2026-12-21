@@ -25,13 +25,12 @@ import subprocess
 import sys
 import tomllib
 from dataclasses import dataclass, field
-from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 
 from . import changes
-from .checks.layout import matches
 from .context import SKIP_DIRS, App, read_config
 from .diagnostics import ToolError
+from .globs import matches
 
 COMPOSE_FILES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
 """The names `docker compose` looks for, upwards from where it runs."""
@@ -77,7 +76,7 @@ class Suite:
         return {
             part
             for part, patterns in self.covers
-            if any(fnmatchcase(path, pattern) for pattern in patterns)
+            if any(matches(path, pattern) for pattern in patterns)
         }
 
 
@@ -337,7 +336,7 @@ def _place(
         return False  # a fixture or config every test reads, or watched or shared from outside
     elif suite.related and changes.in_source(inside, layout) and (root / path).is_file():
         reach.sources.add(posixpath.relpath(path, suite.dir))
-    elif suite.covers and "/" in inside and not any(fnmatchcase(path, p) for p in watched):
+    elif suite.covers and "/" in inside and not any(matches(path, p) for p in watched):
         reach.uncovered.add(path)  # in a folder: the app's manifests and configs sit beside them
     else:
         return False  # shared code, or a part's with no way to pick it
