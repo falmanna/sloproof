@@ -79,6 +79,9 @@ Per kind of finding, the question to answer before writing code:
 | `misconfig` (`DS-…` in Dockerfiles; other Trivy ids in infrastructure files) | Do what the message says, in the file it names; for `DS-0002`, create a user and switch to it after the steps that need root. |
 | `test-not-run` | Which suite runs the test? Add its `paths` to that suite, or declare the suite under `[[tests]]` in the config of the app it tests (the stack's runner, the services it needs: [config.md](config.md)) and run it with `sp test`. A test that no longer fits any flow is the user's to delete. |
 | `test-in-two-suites`, `suite-without-tests` | Narrow or fix the suites' `paths` until each test file sits in exactly one. |
+| `cover-without-files` | Find where the files went (`git log --follow`) and name them there, or remove the pattern if they were deleted. |
+| `cover-without-tests` | Is the part's name spelled as its tests' tag or folder is? Match them. A part whose tests were deleted goes from `covers`. |
+| `test-without-cover` | Which part does the test prove? Give it that part's tag or folder. Where no `features` folder or addon has that name, add the part to `covers` with the files the flow relies on, in every app. |
 | `test-without-assertion` | Assert what the user and the data end up with (the shared rule *A test proves the outcome*); a test that shows only that nothing raises asserts the state after it. |
 | `test-fixed-wait` | Wait for what the user waits for: an `expect` on the text, the role or the URL that shows the step is done. |
 | `test-markup-selector` | Find the element as the user does, with `getByRole`, `getByLabel` or `getByText`; where nothing the user reads tells it apart, give it a `data-testid` and use `getByTestId`. |

@@ -53,19 +53,19 @@ class PicksTest(unittest.TestCase):
     def test_a_path_picks_the_tests_under_it(self):
         vitest = suite(parts=("src/features/{part}",))
         test = suites.TestFile("src/features/auth/login.test.ts", "", "auth")
-        self.assertTrue(suites._picks(vitest, "auth", test))
+        self.assertTrue(suites.picks(vitest, "auth", test))
         elsewhere = suites.TestFile("src/lib/auth/token.test.ts", "auth", None)
-        self.assertFalse(suites._picks(vitest, "auth", elsewhere))
+        self.assertFalse(suites.picks(vitest, "auth", elsewhere))
 
     def test_an_option_picks_by_text_or_by_where_the_test_sits(self):
         odoo = suite(parts=("--test-tags", "/{part}"), join=",")
         test = suites.TestFile("addons/sale_x/tests/test_a.py", "", "sale_x")
-        self.assertTrue(suites._picks(odoo, "sale_x", test))
-        self.assertFalse(suites._picks(odoo, "stock_y", test))
+        self.assertTrue(suites.picks(odoo, "sale_x", test))
+        self.assertFalse(suites.picks(odoo, "stock_y", test))
         grep = suite(parts=("--grep=@{part}",))
         tagged = suites.TestFile("e2e/pay.spec.ts", "test('pays @billing')", None)
-        self.assertTrue(suites._picks(grep, "billing", tagged))
-        self.assertFalse(suites._picks(grep, "orders", tagged))
+        self.assertTrue(suites.picks(grep, "billing", tagged))
+        self.assertFalse(suites.picks(grep, "orders", tagged))
 
 
 class DeclaredTest(unittest.TestCase):
@@ -95,6 +95,16 @@ class DeclaredTest(unittest.TestCase):
     def test_related_needs_a_source_argument(self):
         with self.assertRaisesRegex(ToolError, "holding {source}"):
             self.declare('[[tests]]\nname = "u"\ncommand = ["x"]\npaths = ["t"]\nrelated = ["x"]\n')
+
+    def test_covers_name_files_per_part_and_need_a_way_to_pick_it(self):
+        entry = '[[tests]]\nname = "u"\ncommand = ["x"]\npaths = ["t"]\n'
+        covers = '[tests.covers]\norders = ["apps/api/app/**"]\n'
+        found = self.declare(entry + 'parts = ["{part}"]\n' + covers)
+        self.assertEqual(found[0].covers, (("orders", ("apps/api/app/**",)),))
+        with self.assertRaisesRegex(ToolError, "`covers` needs `parts`"):
+            self.declare(entry + covers)
+        with self.assertRaisesRegex(ToolError, "`orders` is a list of strings"):
+            self.declare(entry + 'parts = ["{part}"]\n[tests.covers]\norders = "x"\n')
 
     def test_a_suite_without_a_command_or_paths_is_refused(self):
         with self.assertRaisesRegex(ToolError, "`command` is required"):
@@ -301,6 +311,77 @@ class ChangedTest(unittest.TestCase):
         self.write("apps/web/vite.config.ts", "x\n")
         self.assertEqual(self.plan(**related), [["run"]], "a config beside the code")
 
+    def covered(self, **given):
+        """What runs of an E2E suite that says which files its flows rely on, and what it said."""
+        keys = {
+            "dir": "e2e",
+            "apps": ("apps/web", "apps/api"),
+            "paths": ("**/*.ts",),
+            "parts": ("--grep", "@{part}"),
+            "join": "|",
+            "covers": (
+                ("orders", ("apps/api/app/*/Order*", "packages/money/**")),
+                ("billing", ("apps/api/app/*/Invoice*", "packages/money/**")),
+            ),
+        }
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            return self.plan(**{**keys, **given}), out.getvalue()
+
+    def test_covers_link_code_anywhere_to_the_tests_of_its_parts(self):
+        self.write("e2e/billing.spec.ts", "// @billing\n")
+        self.on_base()
+        self.write("apps/api/app/Services/OrderService.php", "y\n")
+        self.assertEqual(self.covered()[0], [["run", "--grep", "@orders"]], "a layer's file")
+        self.write("packages/money/round.ts", "y\n")
+        self.assertEqual(
+            self.covered()[0], [["run", "--grep", "@billing|@orders"]], "code of two parts"
+        )
+        self.write("apps/web/src/features/users/form.ts", "y\n")
+        self.write("apps/api/tests/Order/OrderTest.php", "y\n")
+        self.assertEqual(
+            self.covered()[0],
+            [["run", "--grep", "@billing|@orders"]],
+            "a feature with no test, and another suite's test",
+        )
+
+    def test_code_no_part_covers_runs_nothing_and_is_named(self):
+        self.write("apps/web/src/lib/http.ts", "y\n")
+        self.write("apps/api/app/Services/UserService.php", "y\n")
+        runs, said = self.covered()
+        self.assertEqual(runs, [])
+        self.assertIn("apps/api/app/Services/UserService.php, apps/web/src/lib/http.ts", said)
+        self.assertEqual(self.covered(covers=())[0], [["run"]], "without covers, everything")
+        self.assertEqual(
+            self.covered(watch=("apps/web/src/lib/**",))[0], [["run"]], "what every test uses"
+        )
+
+    def test_what_every_test_reads_runs_a_suite_with_covers_whole(self):
+        for path in ("e2e/fixtures.ts", "apps/api/composer.lock", "package-lock.json"):
+            with self.subTest(path):
+                self.write(path, "y\n")
+                self.assertEqual(self.covered()[0], [["run"]])
+                self.git("stash", "-qu")
+
+    def test_a_suite_inside_one_of_its_apps_reads_each_file_by_its_own_app(self):
+        inside = {
+            "dir": "apps/web",
+            "apps": ("apps/web", "apps/api"),
+            "paths": ("e2e/**",),
+            "parts": ("--grep", "@{part}"),
+        }
+        self.write("apps/web/e2e/orders.spec.ts", "// @orders\n")
+        self.on_base()
+        self.write("apps/web/src/features/orders/list.ts", "y\n")
+        self.assertEqual(self.plan(**inside), [["run", "--grep", "@orders"]])
+
+    def test_covers_place_a_flows_own_fixture(self):
+        self.write("e2e/orders/seed.ts", "y\n")
+        self.assertEqual(
+            self.covered(covers=(("orders", ("e2e/orders/**",)),))[0],
+            [["run", "--grep", "@orders"]],
+        )
+
     def test_a_deleted_test_leaves_nothing_to_run(self):
         (self.root / "apps/web/src/features/orders/list.test.ts").unlink()
         self.assertEqual(self.plan(files=("{file}",)), [])
@@ -429,6 +510,36 @@ class CoverageTest(unittest.TestCase):
             [
                 ("apps/web/.sloproof/config.toml", "suite-without-tests"),
                 ("apps/web/src/a.test.ts", "test-in-two-suites"),
+            ],
+        )
+
+    def test_the_links_covers_make_stay_true(self):
+        for app, stack in (("apps/api", "laravel"), ("apps/web", "react")):
+            tests = '[[tests]]\nname = "unit"\ncommand = ["x"]\npaths = ["**"]\n'
+            self.config(app, f'stack = "{stack}"\n{tests}')
+        for path, text in (
+            ("e2e/tests/orders.spec.ts", "@orders"),
+            ("e2e/tests/users.spec.ts", "@users"),
+            ("e2e/tests/login.spec.ts", "untagged"),
+            ("apps/web/src/features/users/form.ts", "x"),
+            ("apps/api/app/Order.php", "x"),
+        ):
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / path).write_text(text, encoding="utf-8")
+        e2e = (
+            '[[tests]]\nname = "e2e"\ndir = "e2e"\napps = ["apps/web", "apps/api"]\n'
+            'command = ["x"]\npaths = ["tests/**"]\nparts = ["--grep", "@{part}"]\n'
+        )
+        self.config(".", e2e)
+        self.assertEqual(self.found(), [], "without covers there is no link to keep")
+        covers = '[tests.covers]\norders = ["apps/api/app/Order*", "apps/api/app/Gone*"]\n'
+        self.config(".", f'{e2e}{covers}stock = ["apps/api/app/Order*"]\n')
+        self.assertEqual(
+            self.found(),
+            [
+                (".sloproof/config.toml", "cover-without-files"),
+                (".sloproof/config.toml", "cover-without-tests"),
+                ("e2e/tests/login.spec.ts", "test-without-cover"),
             ],
         )
 
