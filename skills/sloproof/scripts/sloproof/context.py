@@ -207,6 +207,19 @@ class App:
         return "" if rel == "." else rel + "/"
 
 
+def addon_dirs(app: App) -> list[Path]:
+    """The Odoo addons under the app's `[odoo] addons` roots, anywhere under the app by default:
+    each directory holding a `__manifest__.py`, searched no deeper."""
+    found = []
+    for root in app.section("odoo").get("addons", ["."]):
+        for current, dirs, names in os.walk(app.dir / root):
+            dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
+            if "__manifest__.py" in names:
+                found.append(Path(current))
+                dirs[:] = []
+    return found
+
+
 def tsconfig(app: App) -> str:
     """The TypeScript project depcruise and deslop read: the app's `tsconfig`, else the project a
     solution-style `tsconfig.json` points at, else `tsconfig.json`."""

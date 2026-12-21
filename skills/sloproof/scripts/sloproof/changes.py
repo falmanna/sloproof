@@ -17,9 +17,9 @@ from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 
-from .context import App, stacks
+from . import init
+from .context import App, addon_dirs, stacks
 from .diagnostics import ToolError
-from .init import SOURCE
 
 TEST_FILE = re.compile(
     r"(^|/)test_[^/]+\.py$|_test\.(py|dart)$|Test\.php$|\.(test|spec)\.[cm]?[jt]sx?$"
@@ -218,32 +218,29 @@ def reaching(
     ]
 
 
-def part_patterns(app: App) -> list[str]:
-    """Where the app's parts sit, `*` standing for one directory name: each stack's `features`
-    setting (a directory holding them, or patterns, the first match winning), else
-    `<src>/features`; for Odoo, each addon under its `addons` roots, unless the app is one."""
-    patterns = []
+def part_layout(app: App) -> tuple[list[str], list[str]]:
+    """Where the app's parts sit, as patterns with `*` standing for one directory name, and the
+    directories among them that no part owns: each web or Flutter stack's `features` and `shared`
+    code; for Odoo, each addon, unless the app is one."""
+    patterns, owned_by_none = [], []
     for stack in stacks(app.dir):
-        section = app.config.get(stack, {})
-        if stack == "odoo" and not (app.dir / "__manifest__.py").is_file():
-            found = [f"{root}/*" for root in section.get("addons", ["."])]
-        elif stack in SOURCE:
-            found = section.get("features", f"{section.get('src', SOURCE[stack])}/features")
-        else:
-            continue
-        for pattern in [found] if isinstance(found, str) else found:
-            pattern = posixpath.normpath(pattern).strip("/")
-            patterns.append(pattern if "*" in pattern else f"{pattern}/*")
-    return patterns
+        section = app.section(stack)
+        if stack == "odoo":
+            found = [path.relative_to(app.dir).as_posix() for path in addon_dirs(app)]
+            patterns += [path for path in found if path != "."]
+        elif stack in init.SOURCE:
+            patterns += init.features(section, stack)
+            owned_by_none += init.shared(section, stack)
+    return patterns, owned_by_none
 
 
 def parts_of(
-    paths: list[str] | None, prefix: str, patterns: list[str]
+    paths: list[str] | None, prefix: str, patterns: list[str], shared: list[str]
 ) -> tuple[list[str] | None, list[str]]:
     """The parts the paths fall in, by directory name, and the test files among them, relative to
     the app: a changed test runs alone. The parts are None, meaning all of them, when a path other
-    than a test falls in none (code every part builds on, a fixture or config beside them) or
-    the app has no parts."""
+    than a test falls in none or in `shared` (code every part builds on, a fixture or config beside
+    them) or the app has no parts."""
     if paths is None:
         return None, []
     part = re.compile(
@@ -256,7 +253,7 @@ def parts_of(
             tests.append(inside)
             continue
         match = part.match(inside) if patterns and inside is not None else None
-        if match is None:
+        if match is None or any(inside.startswith(f"{d}/") for d in shared):
             return None, []
         found.add(match.group(1).rsplit("/", 1)[-1])
     return sorted(found), sorted(tests)
