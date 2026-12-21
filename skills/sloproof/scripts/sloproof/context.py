@@ -63,6 +63,7 @@ SKILLS = (
     "sloproof-setup",
     "sloproof-final-pass",
     "sloproof-pr-review",
+    "sloproof-tests",
 )
 """The skills `falmanna/sloproof` ships, installed side by side."""
 

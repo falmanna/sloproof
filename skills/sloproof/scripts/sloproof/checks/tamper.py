@@ -37,8 +37,7 @@ from ..diagnostics import Diagnostic
 from . import configs, layout
 
 TEST_PATH = re.compile(
-    r"(^|/)(tests?|e2e|integration_test|__tests__)/"
-    r"|(^|/)test_[^/]+\.py$|_test\.(py|dart)$|Test\.php$|\.(test|spec)\.[cm]?[jt]sx?$"
+    r"(^|/)(tests?|e2e|integration_test|__tests__)/|" + changes.TEST_FILE.pattern
 )
 WORKFLOW_PATH = re.compile(r"^\.github/workflows/[^/]+\.ya?ml$")
 

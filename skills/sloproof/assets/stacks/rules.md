@@ -36,7 +36,7 @@ what you hand someone must cost them less to take in than it cost you to make.
 - **One task, one branch, one pull request,** small enough to review in one sitting; a larger
   change lands as a series that each works. Never push to `main`.
 - **Run it before handing it over:** before a commit or pull request, run the change on the local
-  stack, the tests of what it touches, and the checks (`{skill}/SKILL.md`).
+  stack and the checks (`{skill}/SKILL.md`).
 - **A mistake seen twice becomes a check or a rule,** in the app's `AGENTS.md`, or proposed in
   `falmanna/sloproof` when every app can make it.
 - **Leave nothing behind:** stop what you started; delete scratch files and build output.
@@ -116,18 +116,25 @@ what you hand someone must cost them less to take in than it cost you to make.
 
 ### Tests
 
-- **E2E tests for the important flows,** run against the local stack and in CI, and updated in
-  the same change as the flow; each creates the data and users it needs, so it passes alone and
-  in any order. Below that, test only an invariant whose failure is costly and
-  silent: money, permissions, data a migration rewrites, a contract another system reads.
+- **Testing is a step of its own:** `{skills}/sloproof-tests/SKILL.md` writes and runs the tests
+  when the user calls for it; until then, the report and the pull request name the invariants
+  the change needs tested and the flows it changed.
+- **E2E tests for the important flows** a developer chooses, run against the local stack and in
+  CI, and updated in the same pull request as their flow; each creates the data and users it
+  needs, so it passes alone and in any order. Below that, test only an invariant whose failure is
+  costly and silent: money, permissions, data a migration rewrites, a contract another system
+  reads.
+- **A test belongs to one part** of the app (a feature, an addon), which its folder or tag names,
+  and gets what other parts own through the fixtures, so a change runs only the tests of the parts
+  it touches and the tests it changes.
 - **A test proves the outcome:** it walks the use case through the inputs that change the result
   (edge cases, roles, failures) and asserts what the user and the data end up with. It drives the
   app only as its user does, through the screen or the public API, never its markup, internal
   calls or timing, and never mocks what it tests, so a change that keeps the behaviour leaves it
   as it is. (`tamper`)
-- **A test exists only while CI runs it and it passes:** fix a broken, skipped or flaky test, or
-  propose deleting it; never disable, delete or weaken it to get green, and change it only with
-  the behaviour it proves. (`tamper`)
+- **A test exists only while CI runs it and it passes:** a broken, skipped or flaky test is
+  reported, to be fixed or deleted; it is never disabled or weakened to get green, and changes only
+  with the behaviour it proves. (`tamper`)
 
 ### Docs
 
@@ -151,7 +158,7 @@ what you hand someone must cost them less to take in than it cost you to make.
 - **Local first:** the compose file runs every app with the cloud's services and versions, and
   changes with the cloud in the same pull request.
 - **The pipeline:** a pull request runs the checks on every push; when its review is requested, it
-  builds the images and runs the E2E tests of the apps it reaches, counting what each lists in
-  `[ci] watch`, kept current with its dependencies (`{skill}/references/checks.md`). `main` deploys
-  stage; prod is a release. Migrations run as a job first and work with both the old and the new
-  code.
+  builds the images and runs the E2E tests of the parts it reaches (`sp changed --parts`),
+  counting what each app lists in `[ci] watch`, kept current with its dependencies
+  (`{skill}/references/checks.md`). `main` deploys stage; prod is a release. Migrations run as a
+  job first and work with both the old and the new code.

@@ -550,6 +550,98 @@ class ChangeScopeTest(unittest.TestCase):
                 self.assertEqual(main(["changed", str(self.root / app)]), 0)
         return self.output.read_text(encoding="utf-8").strip() == "run=true"
 
+    def parts(self, app="apps/web"):
+        """The parts and the tests `sp changed --parts` gives the workflow, as `parts | tests`."""
+        with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(self.output)}):
+            self.output.write_text("", encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(main(["changed", str(self.root / app), "--parts"]), 0)
+        lines = self.output.read_text(encoding="utf-8").splitlines()
+        given = dict(line.split("=", 1) for line in lines)
+        return f"{given['parts']} | {given['tests']}"
+
+    def on_base(self, files):
+        TamperTest.git(self, "checkout", "-q", "main")
+        for path, text in files.items():
+            self.write(path, text)
+        TamperTest.git(self, "add", "-A")
+        TamperTest.git(self, "commit", "-qm", "base")
+        TamperTest.git(self, "checkout", "-qB", "change")
+
+    def test_parts_name_the_features_the_change_touches(self):
+        self.on_base(
+            {
+                "apps/web/.sloproof/config.toml": 'stack = "react"\n',
+                "apps/web/src/features/orders/list.ts": "x\n",
+                "apps/web/src/features/users/form.ts": "x\n",
+            }
+        )
+        self.assertEqual(self.parts(), " | ", "the change does not reach the app")
+        self.write("apps/web/src/features/orders/list.ts", "y\n")
+        self.assertEqual(self.parts(), "orders | ")
+        self.write("apps/web/src/features/users/new.ts", "new\n")
+        self.assertEqual(self.parts(), "orders users | ")
+        self.write("apps/web/src/a.ts", "y\n")
+        self.assertEqual(self.parts(), "all | ", "code every feature builds on")
+        TamperTest.git(self, "checkout", "-q", "--", "apps/web/src/a.ts")
+        self.write("package-lock.json", "{}\n")
+        self.assertEqual(self.parts(), "all | ", "a root lockfile")
+
+    def test_part_patterns_take_the_first_that_matches(self):
+        self.on_base(
+            {
+                "apps/web/.sloproof/config.toml": (
+                    'stack = "react"\n[react]\nfeatures = ["src/modules/admin/*", "src/modules/*"]\n'
+                ),
+                "apps/web/src/modules/admin/users/a.ts": "x\n",
+                "apps/web/src/modules/billing/b.ts": "x\n",
+            }
+        )
+        self.write("apps/web/src/modules/admin/users/a.ts", "y\n")
+        self.assertEqual(self.parts(), "users | ")
+        self.write("apps/web/src/modules/billing/b.ts", "y\n")
+        self.assertEqual(self.parts(), "billing users | ")
+
+    def test_a_changed_test_runs_alone(self):
+        self.on_base(
+            {
+                "apps/web/.sloproof/config.toml": 'stack = "react"\n',
+                "apps/web/e2e/orders.spec.ts": "x\n",
+                "apps/web/e2e/old.spec.ts": "x\n",
+                "apps/web/e2e/fixtures.ts": "x\n",
+                "apps/web/src/features/orders/list.ts": "x\n",
+            }
+        )
+        self.write("apps/web/e2e/orders.spec.ts", "y\n")
+        self.write("apps/web/e2e/new.spec.ts", "y\n")
+        (self.root / "apps/web/e2e/old.spec.ts").unlink()
+        self.assertEqual(
+            self.parts(), " | e2e/new.spec.ts e2e/orders.spec.ts", "a deleted one runs nothing"
+        )
+        self.write("apps/web/src/features/orders/list.ts", "y\n")
+        self.assertEqual(self.parts(), "orders | e2e/new.spec.ts e2e/orders.spec.ts")
+        self.write("apps/web/e2e/fixtures.ts", "y\n")
+        self.assertEqual(self.parts(), "all | ", "a fixture every test may use")
+
+    def test_odoo_parts_are_its_addons(self):
+        self.on_base(
+            {
+                "apps/erp/.sloproof/config.toml": 'stack = "odoo"\n[odoo]\naddons = ["addons"]\n',
+                "apps/erp/addons/sale_x/models.py": "x\n",
+                "apps/erp/addons/stock_x/models.py": "x\n",
+            }
+        )
+        self.write("apps/erp/addons/sale_x/models.py", "y\n")
+        self.write("apps/erp/addons/stock_x/tests/test_move.py", "y\n")
+        self.assertEqual(self.parts("apps/erp"), "sale_x | addons/stock_x/tests/test_move.py")
+
+    def test_an_app_without_parts_runs_them_all_but_a_changed_test_alone(self):
+        self.on_base({"apps/api/.sloproof/config.toml": 'stack = "laravel"\n'})
+        self.write("apps/api/tests/Feature/OrderTest.php", "y\n")
+        self.assertEqual(self.parts("apps/api"), " | tests/Feature/OrderTest.php")
+        self.write("apps/api/main.py", "y\n")
+        self.assertEqual(self.parts("apps/api"), "all | ")
+
     def test_what_reaches_an_app(self):
         self.assertFalse(self.reaches())
         self.write("apps/api/main.py", "y\n")

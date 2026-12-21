@@ -31,8 +31,10 @@ where finished work most often drifts:
   a nearby comment already say is deleted.
 - **Data and types** (the shared *Data and types* rules): types derived, input validated where
   it enters, no error swallowed, every action authorized, safe to run twice.
-- **Tests and enforcement** (the shared *Tests* and *Enforcement* rules): an important flow the
-  change touched has its E2E test updated; each other new test guards a costly, silent
+- **Tests and enforcement** (the shared *Tests* and *Enforcement* rules, and *Write* in
+  [`../../sloproof-tests/SKILL.md`](../../sloproof-tests/SKILL.md)): each test of a flow the
+  change altered is updated; a new E2E test is one a developer asked for; each test belongs to one
+  part; no new test covers what a test in the app or in a suite outside it already covers; each other new test guards a costly, silent
   invariant, asserts what the user and the data end up with, and mocks nothing it tests; each
   new or changed test uses the app only as its user does, never its markup, internal calls or
   timing; each changed or removed test follows a behaviour change made on purpose, never a
