@@ -5,7 +5,7 @@ argument-hint: "[what to test: default, the branch's changes]"
 allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *), Bash(python ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *), Bash(py ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *)
 disable-model-invocation: true
 metadata:
-  version: "0.25.0"
+  version: "0.26.0"
 ---
 
 # Tests: prove the change
