@@ -5,8 +5,7 @@ that a description exists and holds no code; the rest is for the person writing 
 
 ## Before committing
 
-- The final pass has run (`/sloproof-final-pass`), and `sp check` passes on every app the change
-  touches and on the repository. A failure is reported, never committed over.
+- `sp check` passes on every app the change touches and on the repository. A failure is reported, never committed over.
 - Stage the change's files by name; leave out scratch files, build output and unrelated edits.
 - Never commit on `main` or the branch the pull request merges into: propose a branch named for
   the change.
@@ -41,5 +40,5 @@ cannot be explained without it. Never the diff restated, a list of the files, th
 the steps you took. A section with nothing to say is deleted; a one-line fix gets a one-line
 description.
 
-It opens as a draft, and is marked ready for review, when the user asks, once the final pass is
-clean and the checks pass: that runs the E2E tests, so the reviewer never reads a broken change.
+It opens as a draft, and is marked ready for review, when the user asks, once the checks
+pass: that runs the E2E tests, so the reviewer never reads a broken change.

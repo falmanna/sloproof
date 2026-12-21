@@ -1,6 +1,7 @@
 ---
 name: sloproof-final-pass
-description: Reviews finished work before it is handed over - runs the checks, holds every changed file to each of the repository's AGENTS.md rules and skills, fixes what they find without changing behaviour, runs the tests once at the end, and reports. It edits the working tree only; it never commits, pushes or opens a pull request. Use when implementation is done, before a commit or pull request, or when asked for a final pass, a last review or a cleanup of finished work.
+description: Reviews finished work when the user asks - runs the checks, holds every changed file to each of the repository's AGENTS.md rules and skills, fixes what they find without changing behaviour, runs the tests once at the end, and reports. It edits the working tree only; it never commits, pushes or opens a pull request. Use when the user asks for a final pass, a last review or a cleanup of finished work.
+disable-model-invocation: true
 argument-hint: "[what to review: default, the branch's changes]"
 allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *), Bash(python ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *), Bash(py ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *)
 metadata:
