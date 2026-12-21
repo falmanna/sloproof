@@ -598,9 +598,9 @@ class ChangeScopeTest(unittest.TestCase):
             }
         )
         self.write("apps/web/src/modules/admin/users/a.ts", "y\n")
-        self.assertEqual(self.parts(), "users | ")
+        self.assertEqual(self.parts(), "admin/users | ", "named below what the patterns share")
         self.write("apps/web/src/modules/billing/b.ts", "y\n")
-        self.assertEqual(self.parts(), "billing users | ")
+        self.assertEqual(self.parts(), "admin/users billing | ")
 
     def test_shared_code_among_the_features_reaches_them_all(self):
         self.on_base(
@@ -616,7 +616,7 @@ class ChangeScopeTest(unittest.TestCase):
             }
         )
         self.write("apps/web/src/management/users/a.ts", "y\n")
-        self.assertEqual(self.parts(), "users | ")
+        self.assertEqual(self.parts(), "management/users | ")
         self.write("apps/web/src/management/shared/api.ts", "y\n")
         self.assertEqual(self.parts(), "all | ", "shared code inside a features pattern")
         TamperTest.git(self, "checkout", "-q", "--", "apps/web/src/management/shared/api.ts")

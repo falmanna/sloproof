@@ -37,7 +37,8 @@ For each, `sp init <app>` writes `<app>/.sloproof/config.toml` from its files (i
 source root). Read it against the code and add what differs from the defaults: its structure
 (`src`, `features`, `shared`, `layers`, mapped from the code, not its docs; for Node also its
 entry files, from `package.json`'s `main`, `bin` and scripts, as `not-orphans`), its feature
-exceptions, the other apps and shared code it depends on (`[ci] watch`), and the Node, PHP or
+exceptions, the other apps and shared code it depends on (`[ci] watch`, or a suite's `watch`
+when only that suite does), and the Node, PHP or
 Flutter version CI should use. Where apps sit below other folders, list the files directly in
 those folders that the apps' installs and tools read (a workspace's manifest and lockfile, a base
 `tsconfig` or ESLint config) and, when they differ from the default, set `[ci] shared` in the
@@ -58,8 +59,8 @@ to its `depends`):
   shows a place for; ask about the rest (step 2).
 - **Test suites:** every suite of tests in the repository, as `[[tests]]` in the config of the
   app it tests (`sp init` declares those the manifests show): its command, the files it owns, the
-  compose services it needs, and how its runner picks a part's tests, by the folder or tag the
-  tests carry. Odoo's run in its server (`--test-tags`); a suite outside the apps, such as a
+  compose services it needs, how its runner picks a part's tests, by the folder or tag the
+  tests carry, and the tests that import some files (`related`, Vitest and Jest). Odoo's run in its server (`--test-tags`); a suite outside the apps, such as a
   separate E2E folder, names them in `apps`. Run each with `sp test`; ask about one that does not
   run (step 2).
 

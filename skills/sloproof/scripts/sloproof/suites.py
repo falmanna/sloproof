@@ -4,10 +4,12 @@ each suite's command is the app's own, and the services it needs come from the r
 compose file, started as a project of their own with `.env.example`'s values, so no test reads
 the development stack, its data or a secret.
 
-With `--changed`, a suite runs only when the change reaches an app it tests, and then only the
-tests of the parts the change touches and the test files it changes, where the suite's `parts`
-and `files` say how to pick them; whatever they cannot pick runs the whole suite. A part none of
-the suite's tests covers is skipped, as the runner would find nothing to run for it."""
+With `--changed`, a suite runs only when the change reaches an app it tests or what the suite
+watches, and then only the tests of the parts the change touches, the test files it changes and,
+for other code, the tests the runner finds importing it, where the suite's `parts`, `files` and
+`related` say how to pick them; whatever they cannot pick runs the whole suite. A part none of
+the suite's tests covers is skipped, as the runner would find nothing to run for it, and so is a
+change to sloproof's own files, its baselines and config, unless it changes the suite."""
 
 from __future__ import annotations
 
@@ -17,7 +19,8 @@ import re
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass
+import tomllib
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 from . import changes
@@ -46,6 +49,10 @@ class Suite:
     parts: tuple[str, ...] = ()
     join: str | None = None
     files: tuple[str, ...] = ()
+    related: tuple[str, ...] = ()
+    watch: tuple[str, ...] = ()
+    config: str = "."
+    """The directory whose config declares the suite, from the repository root."""
 
     @property
     def label(self) -> str:
@@ -72,6 +79,9 @@ def declared(app_dir: Path, root: Path) -> list[Suite]:
         join = entry.get("join")
         if join is not None and not isinstance(join, str):
             raise ToolError(f"{where}: `join` is a string")
+        related = _strings(entry, "related", where)
+        if related and not any("{source}" in arg for arg in related):
+            raise ToolError(f"{where}: `related` is a command with an argument holding {{source}}")
         found.append(
             Suite(
                 name=entry["name"],
@@ -84,6 +94,9 @@ def declared(app_dir: Path, root: Path) -> list[Suite]:
                 parts=_strings(entry, "parts", where),
                 join=join,
                 files=_strings(entry, "files", where),
+                related=related,
+                watch=_strings(entry, "watch", where),
+                config=prefix or ".",
             )
         )
     return found
@@ -93,15 +106,17 @@ def plan(suite: Suite, root: Path, changed: bool) -> list[list[str]]:
     """The commands that run the suite, none when the change does not reach it."""
     if not changed:
         return [list(suite.command)]
-    reached = _reached(suite, root)
-    if reached is None:
+    reach = _reached(suite, root)
+    if reach is None:
         return []
-    parts, files = reached
+    if reach.whole:
+        return [list(suite.command)]
+    parts = reach.parts
     if parts and suite.parts:
-        parts = _tested(suite, root, parts)
-        if not parts and not files:
-            return []
-    return invocations(suite, parts, files)
+        parts = {part for part in parts if any(_picks(suite, part, test) for test in reach.tests)}
+    if not (parts or reach.files or reach.sources):
+        return []
+    return invocations(suite, parts, sorted(reach.files), sorted(reach.sources))
 
 
 def test_files(app: App) -> list[str]:
@@ -117,17 +132,27 @@ def test_files(app: App) -> list[str]:
     ]
 
 
-def invocations(suite: Suite, parts: set[str] | None, files: list[str]) -> list[list[str]]:
-    """The suite's command for these parts (None: all of them) and test files: one run picking
-    the parts, one picking the files, or the whole suite where it says no way to pick them."""
+def invocations(
+    suite: Suite, parts: set[str] | None, files: list[str], sources: list[str] = ()
+) -> list[list[str]]:
+    """The suite's command for these parts (None: all of them), test files and source files: one
+    run picking the parts, one picking the files, one the tests related to the sources, or the
+    whole suite where it says no way to pick them."""
     command = list(suite.command)
-    if parts is None or (parts and not suite.parts) or (files and not suite.files):
+    if (
+        parts is None
+        or (parts and not suite.parts)
+        or (files and not suite.files)
+        or (sources and not suite.related)
+    ):
         return [command]
     runs = []
     if parts:
         runs.append(command + _expand(suite.parts, "{part}", sorted(parts), suite.join))
     if files:
         runs.append(command + _expand(suite.files, "{file}", sorted(files), None))
+    if sources:
+        runs.append(_expand(suite.related, "{source}", sorted(sources), None))
     return runs
 
 
@@ -182,61 +207,143 @@ def _say_reached(chosen: list[Suite], root: Path) -> int:
     return 0
 
 
-def _tested(suite: Suite, root: Path, parts: set[str]) -> set[str]:
-    """The parts that one of the suite's test files covers: it sits in a folder named after the
-    part, or holds the text its `{part}` argument picks it by (`@{part}` is `@orders`; in
-    `--grep=@{part}`, what follows `=`)."""
-    marks = [
-        arg.split("=", 1)[-1] if arg.startswith("-") else arg
-        for arg in suite.parts
-        if "{part}" in arg
-    ]
-    owned = [
-        own for path in test_files(App(root, "platform")) if (own := suite.owns(path)) is not None
-    ]
-    folders = {name for own in owned for name in PurePosixPath(own).parts[:-1]}
-    texts = [
-        (root / suite.dir / own).read_text(encoding="utf-8", errors="replace") for own in owned
-    ]
-    return {
-        part
-        for part in parts
-        if part in folders
-        or any(mark.replace("{part}", part) in text for mark in marks for text in texts)
-    }
+@dataclass(frozen=True)
+class TestFile:
+    """One of the suite's test files: its path from the suite's directory, its text, and the part
+    of an app it sits in."""
+
+    path: str
+    text: str
+    part: str | None
 
 
-def _reached(suite: Suite, root: Path) -> tuple[set[str] | None, list[str]] | None:
-    """What the change reaches of the suite: the parts it touches, None for all of them, and the
-    suite's test files it changes that no picked part runs; None when it reaches none of it."""
-    also = [] if suite.dir == "." else [f"{suite.dir}/**"]
-    parts: set[str] = set()
-    files: set[str] = set()
-    for name in suite.apps:
-        app = App(root / name, "platform")
-        paths = changes.app_reaching(app, also)
+@dataclass
+class Reach:
+    """What the change reaches of a suite: all of it (`whole`), or the parts it touches, the test
+    files it changes that run alone, and the code outside every part whose related tests run;
+    with the suite's test files, to see which parts they cover."""
+
+    whole: bool = False
+    parts: set[str] = field(default_factory=set)
+    files: set[str] = field(default_factory=set)
+    sources: set[str] = field(default_factory=set)
+    tests: list[TestFile] = field(default_factory=list)
+
+
+def _picks(suite: Suite, part: str, test: TestFile) -> bool:
+    """Whether the suite's run of the part picks the test file: a `{part}` argument names a path
+    the file is in, or an option's `{part}` value (`--grep @{part}`, `--grep=@{part}`) is text the
+    file holds; or that value picks the part's own files (Odoo's `--test-tags /{part}`) and the
+    file sits in the part."""
+    for index, arg in enumerate(suite.parts):
+        if "{part}" not in arg:
+            continue
+        value = arg.replace("{part}", part)
+        if arg.startswith("-"):
+            value = value.split("=", 1)[-1]
+        elif not (index and suite.parts[index - 1].startswith("-")):
+            folder = posixpath.normpath(value)
+            if test.path == folder or test.path.startswith(f"{folder}/"):
+                return True
+            continue
+        if value in test.text or test.part == part:
+            return True
+    return False
+
+
+def _reached(suite: Suite, root: Path) -> Reach | None:
+    """What the change reaches of the suite, or None when it reaches none of it."""
+    config = posixpath.normpath(f"{suite.config}/.sloproof/config.toml")
+    also = [config] + ([] if suite.dir == "." else [f"{suite.dir}/**"])
+    apps = [App(root / name, "platform") for name in suite.apps]
+    layouts = [(app, changes.part_layout(app)) for app in apps]
+    reach, touched = Reach(), False
+    for app, layout in layouts:
+        paths = changes.app_reaching(app, also, suite.watch)
         if paths is None:
-            return None, []
-        layout = changes.part_layout(app)
-        others = []
+            return Reach(whole=True)
         for path in paths:
-            own = suite.owns(path)
-            if own is None:
-                others.append(path)
-                continue
-            if not changes.TEST_FILE.search(own):
-                return None, []  # a fixture, helper or config every test reads
+            if path == config and _entry_changed(suite, root):
+                return Reach(whole=True)
+            if ".sloproof" in PurePosixPath(path).parts:
+                continue  # baselines, debt and config, which no test reads
+            touched = True
+            if not _place(suite, root, reach, path, app, layout):
+                return Reach(whole=True)
+    if not touched:
+        return None
+    if suite.parts:
+        reach.tests = _test_files(suite, root, layouts)
+    for own in sorted(reach.files):
+        test = next((t for t in reach.tests if t.path == own), None)
+        if test and test.part and suite.parts and _picks(suite, test.part, test):
+            reach.files.discard(own)
+            reach.parts.add(test.part)
+    return reach
+
+
+def _place(
+    suite: Suite, root: Path, reach: Reach, path: str, app: App, layout: changes.Layout
+) -> bool:
+    """Adds a changed path to what the change reaches of the suite; False when the suite can
+    pick nothing smaller than all of it for it."""
+    inside = _inside(path, app.prefix.rstrip("/")) if app.prefix else path
+    own = suite.owns(path)
+    if own is not None:
+        if not changes.TEST_FILE.search(own):
+            return False  # a fixture, helper or config every test reads
+        if (root / path).is_file():
+            reach.files.add(own)
+        return True  # a deleted test leaves nothing to run
+    if inside is None:
+        return False  # watched or shared from outside the app
+    if changes.TEST_FILE.search(inside):
+        return True  # another suite's test
+    part = changes.part_of(inside, layout)
+    if part and suite.parts:
+        reach.parts.add(part)
+    elif suite.related and changes.in_source(inside, layout) and (root / path).is_file():
+        reach.sources.add(posixpath.relpath(path, suite.dir))
+    else:
+        return False  # shared code, or a part's with no way to pick it
+    return True
+
+
+def _test_files(
+    suite: Suite, root: Path, layouts: list[tuple[App, changes.Layout]]
+) -> list[TestFile]:
+    """The suite's test files, each with the part of an app it sits in."""
+    found = []
+    for path in test_files(App(root, "platform")):
+        own = suite.owns(path)
+        if own is None:
+            continue
+        part = None
+        for app, layout in layouts:
             inside = _inside(path, app.prefix.rstrip("/")) if app.prefix else path
-            part = changes.part_of(inside, *layout) if inside is not None else None
-            if part and suite.parts:
-                parts.add(part)
-            else:
-                files.add(own)
-        touched, _ = changes.parts_of(others, app.prefix, *layout)
-        if touched is None:
-            return None, []
-        parts.update(touched)
-    return (parts, sorted(files)) if parts or files else None
+            if inside is not None and (part := changes.part_of(inside, layout)):
+                break
+        text = (root / path).read_text(encoding="utf-8", errors="replace")
+        found.append(TestFile(own, text, part))
+    return found
+
+
+def _entry_changed(suite: Suite, root: Path) -> bool:
+    """Whether the change edits the suite's own `[[tests]]` entry."""
+    app = App(root / suite.config, "platform")
+    try:
+        before = tomllib.loads(changes.show(app, changes.merge_base(app), ".sloproof/config.toml"))
+    except (ToolError, tomllib.TOMLDecodeError):
+        return True
+
+    def entry(config: dict) -> list:
+        return [
+            e
+            for e in config.get("tests", [])
+            if isinstance(e, dict) and e.get("name") == suite.name
+        ]
+
+    return entry(before) != entry(read_config(app.dir))
 
 
 def _run_suite(suite: Suite, root: Path, runs: list[list[str]]) -> int:

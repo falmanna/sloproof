@@ -57,10 +57,12 @@ run, and the job summary gets a table per app.
 change that misses the suite skips (a skipped job passes, so each can be required): it sets up the
 toolchain of the directory the suite runs in, and Playwright's browsers when it runs Playwright,
 and runs `sp test <app> --suite <name> --changed`. On a pull request, that is only the tests of the
-parts the change touches and the test files it changes; on `main` and weekly, every suite in full,
+parts the change touches, the test files it changes and, where the suite names its runner's
+`related` command, the tests that import the other code it changes; on `main` and weekly, every suite in full,
 for what choosing the parts missed. A push after review is requested leaves the new commit
 without the required results, so it merges only once review is requested again. An app lists in
-`[ci] watch` the shared code it builds on, so a change there runs its suites. The suites run with
+`[ci] watch` the shared code it builds on, so a change there runs its suites; a suite's own
+`watch` runs that suite alone. The suites run with
 `.env.example`'s values and no secret: an outside system a test reaches is a fake in the compose
 file.
 

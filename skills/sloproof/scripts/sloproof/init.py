@@ -78,14 +78,24 @@ def suggest(app: Path, stacks: list[str]) -> list[str]:
                 lines += ["", f"[{stack}.layout]", f"roots = [{source.removeprefix('src = ')}]"]
             elif source:
                 lines += ["", "[layout]", f"roots = [{source.removeprefix('src = ')}]"]
-    for name, command, paths, files in suites(app, stacks):
+    for name, command, paths, files, related in suites(app, stacks):
         lines += ["", "[[tests]]", f"name = {_toml(name)}", f"command = {_toml(command)}"]
         lines += [f"paths = {_toml(paths)}"] + ([f"files = {_toml(files)}"] if files else [])
+        lines += [f"related = {_toml(related)}"] if related else []
     return lines
 
 
-def suites(app: Path, stacks: list[str]) -> list[tuple[str, list[str], list[str], list[str]]]:
-    """The test suites the app's manifests show, as (name, command, paths, files). Odoo's tests
+RELATED = {
+    "vitest": ["npx", "vitest", "related", "--run", "{source}"],
+    "jest": ["npx", "jest", "--findRelatedTests", "--passWithNoTests", "{source}"],
+}
+"""The runners' own commands that run the tests importing some files."""
+
+
+def suites(
+    app: Path, stacks: list[str]
+) -> list[tuple[str, list[str], list[str], list[str], list[str]]]:
+    """The test suites the app's manifests show, as (name, command, paths, files, related). Odoo's tests
     run inside its server, against a database only the repository's compose file sets up, so
     setup declares them with the user."""
     found = []
@@ -94,23 +104,28 @@ def suites(app: Path, stacks: list[str]) -> list[tuple[str, list[str], list[str]
     node = {**package.get("dependencies", {}), **package.get("devDependencies", {})}
     if "laravel" in stacks and ("pestphp/pest" in composer or "phpunit/phpunit" in composer):
         runner = "pest" if "pestphp/pest" in composer else "phpunit"
-        found.append((runner, [f"vendor/bin/{runner}"], ["tests/**"], ["{file}"]))
+        found.append((runner, [f"vendor/bin/{runner}"], ["tests/**"], ["{file}"], []))
     web = [s for s in stacks if s in ("react", "vue", "nextjs", "node")]
     for runner, command in (("vitest", ["npx", "vitest", "run"]), ("jest", ["npx", "jest"])):
         if web and runner in node:
             under = f"{SOURCE[web[0]]}/" if (app / SOURCE[web[0]]).is_dir() else ""
-            found.append(
-                (runner, command, [f"{under}**/*.test.*", f"{under}**/*.spec.*"], ["{file}"])
-            )
+            paths = [f"{under}**/*.test.*", f"{under}**/*.spec.*"]
+            found.append((runner, command, paths, ["{file}"], RELATED[runner]))
     if web and "@playwright/test" in node:
         folder = _playwright_dir(app)
         paths = ["**/*.spec.*"] if folder == "." else [f"{folder}/**"]
-        found.append(("playwright", ["npx", "playwright", "test"], paths, ["{file}"]))
+        found.append(("playwright", ["npx", "playwright", "test"], paths, ["{file}"], []))
     if "flutter" in stacks and (app / "test").is_dir():
-        found.append(("flutter", ["flutter", "test"], ["test/**"], ["{file}"]))
+        found.append(("flutter", ["flutter", "test"], ["test/**"], ["{file}"], []))
     if "flutter" in stacks and (app / "integration_test").is_dir():
         found.append(
-            ("integration", ["flutter", "test", "integration_test"], ["integration_test/**"], [])
+            (
+                "integration",
+                ["flutter", "test", "integration_test"],
+                ["integration_test/**"],
+                [],
+                [],
+            )
         )
     return found
 
