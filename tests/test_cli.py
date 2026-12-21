@@ -279,6 +279,37 @@ class AnyLayoutTest(unittest.TestCase):
         self.assertIn('[vue.layout]\nroots = ["resources/js"]', config)
         self.assertEqual(config.count("src = "), 1)
 
+    def test_init_declares_the_test_suites_the_manifests_show(self):
+        web = self.root / "web"
+        (web / "src").mkdir(parents=True)
+        (web / "package.json").write_text(
+            '{"dependencies": {"react": "19.0.0"}, '
+            '"devDependencies": {"vitest": "4.0.0", "@playwright/test": "1.57.0"}}',
+            encoding="utf-8",
+        )
+        (web / "playwright.config.ts").write_text(
+            "export default defineConfig({ testDir: './e2e' })\n", encoding="utf-8"
+        )
+        self.assertEqual(self.run_cli("init", str(web))[0], 0)
+        config = (web / ".sloproof" / "config.toml").read_text(encoding="utf-8")
+        self.assertIn(
+            '[[tests]]\nname = "vitest"\ncommand = ["npx", "vitest", "run"]\n'
+            'paths = ["src/**/*.test.*", "src/**/*.spec.*"]\nfiles = ["{file}"]\n',
+            config,
+        )
+        self.assertIn('name = "playwright"\ncommand = ["npx", "playwright", "test"]\n', config)
+        self.assertIn('paths = ["e2e/**"]', config)
+
+        api = self.root / "api"
+        api.mkdir()
+        (api / "composer.json").write_text(
+            '{"require": {"laravel/framework": "^11"}, "require-dev": {"pestphp/pest": "^3"}}',
+            encoding="utf-8",
+        )
+        self.assertEqual(self.run_cli("init", str(api))[0], 0)
+        config = (api / ".sloproof" / "config.toml").read_text(encoding="utf-8")
+        self.assertIn('name = "pest"\ncommand = ["vendor/bin/pest"]\npaths = ["tests/**"]', config)
+
     def test_a_package_json_alone_is_a_node_app_and_beside_another_stack_is_not(self):
         server = self.root / "server"
         (server / "src").mkdir(parents=True)

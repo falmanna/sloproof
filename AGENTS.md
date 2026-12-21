@@ -13,7 +13,7 @@ repository that installs them; nothing else is.
 | `skills/sloproof-setup/`, `sloproof-final-pass/`, `sloproof-tests/`, `sloproof-pr-review/` | the slash commands, each doing only what its name says; they run the CLI from `sloproof/` beside them (`context.SKILLS` lists them) |
 | `skills/sloproof/SKILL.md`, `references/` | the skill, not a command, that runs and fixes the checks: the commands, the CLI and what it needs (`SKILL.md`), what each check finds, fixing a finding, config, reviewing a change against every rule (`review.md`), commits and pull requests (`handover.md`) |
 | `skills/sloproof/scripts/run` | the CLI entry point, runnable with plain `python3` |
-| `skills/sloproof/scripts/sloproof/` | the CLI: `cli.py`, the ratchet (`baseline.py`), the report, the toolchain, `sync` (`agents.py`, `workflows.py`), `hotspots.py`, and `changes.py` (the change's base and files) |
+| `skills/sloproof/scripts/sloproof/` | the CLI: `cli.py`, the ratchet (`baseline.py`), the report, the toolchain, `sync` (`agents.py`, `workflows.py`), `hotspots.py`, `changes.py` (the change's base and files) and `suites.py` (`sp test`) |
 | `skills/sloproof/scripts/sloproof/checks/` | one module per own check or wrapped tool (`security.py` for Trivy, `complexity.py`, `duplication.py`, `opengrep.py`), `tools.py` for the single-linter ones, `__init__.py` for which stack runs which and which checks read only the change |
 | `skills/sloproof/scripts/sloproof/deslop/` | the `deslop` check: the model every stack is read into (`model.py`), the rules over it (`graph.py`, `rules.py`, `report.py`), and one extractor per language (`odoo.py`; `extractors/` for TypeScript, PHP and Dart, run with the app's own toolchain; the Dart package also holds the `complexity` check's program) |
 | `skills/sloproof/assets/tools.toml` | the pinned linter versions, and each binary's sha256 per platform |
@@ -56,7 +56,8 @@ repository that installs them; nothing else is.
   to every app's baseline.
 - **Rule names are stable.** Baselines are keyed by them; renaming one turns every
   baselined finding into a new one.
-- **Static checks only.** Tests stay in each app's own CI.
+- **Checks are static.** `check` never runs an app's tests; `sp test` runs the suites an app
+  declares, with the app's own commands, and decides only which tests run.
 - **Baselines live in the app**, never here.
 - **Stack defaults follow the code we have.** A rule that would put most of an app in its
   baseline needs a reason in the PR; a rule that conflicts with a framework's idiom does

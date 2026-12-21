@@ -104,8 +104,8 @@ def read_config(directory: Path) -> dict[str, Any]:
 def detect(directory: Path) -> list[str]:
     """The stacks a directory's own files show, for an app that names none."""
     found = []
-    composer = _json_file(directory / "composer.json")
-    package = _json_file(directory / "package.json")
+    composer = json_file(directory / "composer.json")
+    package = json_file(directory / "package.json")
     dependencies = {**package.get("dependencies", {}), **package.get("devDependencies", {})}
     pubspec = directory / "pubspec.yaml"
     if any(directory.glob("*/__manifest__.py")) or any(directory.glob("*/*/__manifest__.py")):
@@ -132,7 +132,7 @@ def stacks(directory: Path) -> list[str]:
     return ([named] if isinstance(named, str) else list(named)) or detect(directory)
 
 
-def _json_file(path: Path) -> dict[str, Any]:
+def json_file(path: Path) -> dict[str, Any]:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):

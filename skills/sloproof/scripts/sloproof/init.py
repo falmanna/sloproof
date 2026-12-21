@@ -6,10 +6,11 @@ and the settings that differ from each stack's defaults; every other key keeps i
 from __future__ import annotations
 
 import posixpath
+import re
 from pathlib import Path
 from typing import Any
 
-from .context import CONFIG_DIR, SKIP_DIRS, STACKS, detect
+from .context import CONFIG_DIR, SKIP_DIRS, STACKS, detect, json_file
 
 SOURCE = {"react": "src", "vue": "src", "nextjs": "src", "node": "src", "flutter": "lib"}
 """Where each stack keeps its source by default."""
@@ -77,7 +78,41 @@ def suggest(app: Path, stacks: list[str]) -> list[str]:
                 lines += ["", f"[{stack}.layout]", f"roots = [{source.removeprefix('src = ')}]"]
             elif source:
                 lines += ["", "[layout]", f"roots = [{source.removeprefix('src = ')}]"]
+    for name, command, paths, files in suites(app, stacks):
+        lines += ["", "[[tests]]", f"name = {_toml(name)}", f"command = {_toml(command)}"]
+        lines += [f"paths = {_toml(paths)}"] + ([f"files = {_toml(files)}"] if files else [])
     return lines
+
+
+def suites(app: Path, stacks: list[str]) -> list[tuple[str, list[str], list[str], list[str]]]:
+    """The test suites the app's manifests show, as (name, command, paths, files). Odoo's tests
+    run inside its server, against a database only the repository's compose file sets up, so
+    setup declares them with the user."""
+    found = []
+    composer = json_file(app / "composer.json").get("require-dev", {})
+    package = json_file(app / "package.json")
+    node = {**package.get("dependencies", {}), **package.get("devDependencies", {})}
+    if "laravel" in stacks and ("pestphp/pest" in composer or "phpunit/phpunit" in composer):
+        runner = "pest" if "pestphp/pest" in composer else "phpunit"
+        found.append((runner, [f"vendor/bin/{runner}"], ["tests/**"], ["{file}"]))
+    web = [s for s in stacks if s in ("react", "vue", "nextjs", "node")]
+    for runner, command in (("vitest", ["npx", "vitest", "run"]), ("jest", ["npx", "jest"])):
+        if web and runner in node:
+            under = f"{SOURCE[web[0]]}/" if (app / SOURCE[web[0]]).is_dir() else ""
+            found.append(
+                (runner, command, [f"{under}**/*.test.*", f"{under}**/*.spec.*"], ["{file}"])
+            )
+    if web and "@playwright/test" in node:
+        folder = _playwright_dir(app)
+        paths = ["**/*.spec.*"] if folder == "." else [f"{folder}/**"]
+        found.append(("playwright", ["npx", "playwright", "test"], paths, ["{file}"]))
+    if "flutter" in stacks and (app / "test").is_dir():
+        found.append(("flutter", ["flutter", "test"], ["test/**"], ["{file}"]))
+    if "flutter" in stacks and (app / "integration_test").is_dir():
+        found.append(
+            ("integration", ["flutter", "test", "integration_test"], ["integration_test/**"], [])
+        )
+    return found
 
 
 def run(app: Path, named: list[str]) -> int:
@@ -111,6 +146,16 @@ def _addons_dirs(app: Path) -> list[str]:
             continue
         found.add(Path(*parts[:-2]).as_posix() if len(parts) > 2 else ".")
     return sorted(found)
+
+
+def _playwright_dir(app: Path) -> str:
+    """The `testDir` the app's Playwright config names, else its own folder, Playwright's
+    default."""
+    for config in sorted(app.glob("playwright.config.*")):
+        found = re.search(r"testDir\s*:\s*['\"]([^'\"]+)['\"]", config.read_text(encoding="utf-8"))
+        if found:
+            return posixpath.normpath(found.group(1))
+    return "."
 
 
 def _web_source(app: Path) -> str | None:
