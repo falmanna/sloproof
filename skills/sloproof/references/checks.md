@@ -49,19 +49,24 @@ is edited, and weekly for new advisories. Findings over the baseline are annotat
 in "Files changed" (GitHub shows 10 per step; the log has all), a finding about the whole change on the
 run, and the job summary gets a table per app.
 
-An app's E2E tests stay in its own workflow, which runs once per review request and only for an
-app the change reaches: on `pull_request` of types `ready_for_review` and `review_requested`, a
-first job that runs `sp changed <app>` unless the pull request is a draft, and the tests only when
-its `run` is `true`. A push after the request leaves the new commit without the required E2E
-result, so it merges only once review is requested again. An app lists in `[ci] watch` the other
-apps and shared code it depends on, so a change to them runs its tests too; a separate suite
-that tests several apps lists them there. With `--parts`, the first job also gives `parts`: the
-names of the parts of the app the change touches (the directories its `features` setting names,
-less its `shared` ones, or for Odoo its addons), or `all` when it touches anything outside them
-(shared code, a fixture, a watched path, a file above the app, or any code of an app with no
-parts); and `tests`: the test files it adds or edits, relative to the app. The tests job runs
-only those files and the tests of those parts, by the folder or tag each part's tests carry; a
-separate suite runs it on each app it tests.
+`sync` also writes `sloproof-tests.yml` when an app or the root declares test suites
+(`[[tests]]`). It runs when a pull request's review is requested (`review_requested`,
+`ready_for_review`), never on a draft, on every push to `main`, and weekly. Its first job runs
+`sp test <app> --changed --reached` for each app; each suite then gets a job of its own, which a
+change that misses the suite skips (a skipped job passes, so each can be required): it sets up the
+toolchain of the directory the suite runs in, and Playwright's browsers when it runs Playwright,
+and runs `sp test <app> --suite <name> --changed`. On a pull request, that is only the tests of the
+parts the change touches and the test files it changes; on `main` and weekly, every suite in full,
+for what choosing the parts missed. A push after review is requested leaves the new commit
+without the required results, so it merges only once review is requested again. An app lists in
+`[ci] watch` the shared code it builds on, so a change there runs its suites. The suites run with
+`.env.example`'s values and no secret: an outside system a test reaches is a fake in the compose
+file.
+
+`sp changed <app> --parts` gives a hand-written workflow the same choice: `parts`, the names of
+the parts the change touches (the directories its `features` setting names, less its `shared`
+ones, or for Odoo its addons), or `all` when it touches anything outside them; and `tests`, the
+test files it adds or edits, relative to the app.
 
 A repository that does not carry the skill can call the root [`action.yml`](../../../action.yml)
 instead, after setting up the app's toolchain:

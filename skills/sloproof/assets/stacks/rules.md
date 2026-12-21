@@ -49,7 +49,7 @@ what you hand someone must cost them less to take in than it cost you to make.
   `{skill}/references/handover.md` sets out. (`handover`)
 - **Say what an agent wrote** in what you send a person (a pull request, a review, an issue, a
   message), having checked the parts that matter yourself.
-- **A person reviews every pull request,** after the checks and the E2E tests, as
+- **A person reviews every pull request,** after the checks and the tests, as
   `{skills}/sloproof-pr-review/SKILL.md` sets out; it stays a draft until it is ready for review.
   Whoever answers a review checks each point against the code before acting on it.
 
@@ -158,7 +158,7 @@ what you hand someone must cost them less to take in than it cost you to make.
 - **Local first:** the compose file runs every app with the cloud's services and versions, and
   changes with the cloud in the same pull request.
 - **The pipeline:** a pull request runs the checks on every push; when its review is requested, it
-  builds the images and runs the E2E tests of the parts it reaches (`sp changed --parts`),
-  counting what each app lists in `[ci] watch`, kept current with its dependencies
-  (`{skill}/references/checks.md`). `main` deploys stage; prod is a release. Migrations run as a
+  runs the tests of the parts it reaches (`sp test --changed`), counting what each app lists in
+  `[ci] watch`, kept current with its dependencies (`{skill}/references/checks.md`). Tests run
+  with `.env.example`'s values: an outside system is a fake in the compose file, never a secret. `main` deploys stage; prod is a release. Migrations run as a
   job first and work with both the old and the new code.

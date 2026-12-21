@@ -25,9 +25,9 @@ stack = "react"                       # odoo | laravel | react | vue | nextjs | 
 skip = ["knip"]                       # checks this app does not run
 
 [ci]
-watch = ["packages/ui/**"]            # files outside the app it builds on, from the repository root: any change there, docs too, runs its checks and E2E tests
+watch = ["packages/ui/**"]            # files outside the app it builds on, from the repository root: any change there, docs too, runs its checks and tests
 shared = ["package.json", "pnpm-lock.yaml"]   # files above the app that its checks read: a change to one runs them (the root's for every app; default: `SHARED` in `changes.py`)
-workflows = false                     # no generated workflow for this app (root config: none), when CI runs the checks another way (`sloproof-setup`, step 3)
+workflows = false                     # no generated workflow or test jobs for this app (root config: none), when CI runs them another way (`sloproof-setup`, step 3)
 
 [rules]
 leave-out = ["Every user-visible string is translated"]   # stack rules that do not apply to this app: a rule's bold title or a section's heading
