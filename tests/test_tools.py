@@ -237,6 +237,25 @@ class WebToolsTest(ToolTest):
             found, [("src/services/orders.ts", "layer-direction", "imports src/routes/paths.ts")]
         )
 
+    def test_depcruise_reads_an_app_without_a_src_folder(self):
+        app = self.make_app(
+            {
+                ".sloproof/config.toml": 'stack = "nextjs"\n[nextjs]\nsrc = "."\n',
+                "app/page.tsx": 'import { a } from "../features/orders/a";\nexport default a;\n',
+                "features/orders/a.ts": 'import { b } from "../users/b";\nexport const a = b;\n',
+                "features/users/b.ts": "export const b = 1;\n",
+                "orphan.ts": "export const o = 1;\n",
+                "next.config.mjs": "export default {};\n",
+                ".next/server/chunk.js": "module.exports = 1;\n",
+                "dist/out.js": "module.exports = 1;\n",
+            },
+            "nextjs",
+        )
+        found = [(d.path, d.rule) for d in tools.depcruise(app)]
+        self.assertEqual(
+            found, [("features/orders/a.ts", "no-cross-feature"), ("orphan.ts", "no-orphans")]
+        )
+
     def test_vue(self):
         page = """
         <template>

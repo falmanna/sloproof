@@ -5,12 +5,53 @@ and the settings that differ from each stack's defaults; every other key keeps i
 
 from __future__ import annotations
 
+import posixpath
 from pathlib import Path
+from typing import Any
 
 from .context import CONFIG_DIR, SKIP_DIRS, STACKS, detect
 
 SOURCE = {"react": "src", "vue": "src", "nextjs": "src", "node": "src", "flutter": "lib"}
 """Where each stack keeps its source by default."""
+
+SHARED_DIRS = {
+    "react": ("components", "hooks", "lib", "stores", "constants", "types", "utils"),
+    "vue": (
+        "components",
+        "composables",
+        "utils",
+        "stores",
+        "plugins",
+        "layouts",
+        "constants",
+        "types",
+    ),
+    "nextjs": ("components", "hooks", "store", "lib"),
+}
+"""The directories under a web stack's source root that no feature owns, by default."""
+
+
+def source(section: dict[str, Any], stack: str) -> str:
+    """Where the stack's code is: its `src` setting, else the stack's default; "." is the app."""
+    return posixpath.normpath(section.get("src", SOURCE[stack]))
+
+
+def features(section: dict[str, Any], stack: str) -> list[str]:
+    """Where the stack's features sit, as patterns, `*` standing for one directory name: its
+    `features` setting (a directory holding them, or patterns, the first match winning), else
+    `<src>/features`."""
+    found = section.get("features", posixpath.join(source(section, stack), "features"))
+    patterns = [
+        posixpath.normpath(p).strip("/") for p in ([found] if isinstance(found, str) else found)
+    ]
+    return [pattern if "*" in pattern else f"{pattern}/*" for pattern in patterns]
+
+
+def shared(section: dict[str, Any], stack: str) -> list[str]:
+    """The directories no feature owns, even where a `features` pattern matches them: the
+    `shared` setting, else the stack's under its source root."""
+    defaults = [posixpath.join(source(section, stack), d) for d in SHARED_DIRS.get(stack, ())]
+    return [posixpath.normpath(d).strip("/") for d in section.get("shared", defaults)]
 
 
 def suggest(app: Path, stacks: list[str]) -> list[str]:

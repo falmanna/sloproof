@@ -23,6 +23,7 @@ SKIP_DIRS = {  # never source: dependencies, build output, caches
     ".dart_tool",
     "build",
     "dist",
+    ".next",
     "__pycache__",
     ".venv",
     "venv",
