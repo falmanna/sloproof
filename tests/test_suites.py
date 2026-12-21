@@ -94,9 +94,11 @@ class ChangedTest(unittest.TestCase):
         self.write("apps/web/src/features/orders/list.ts", "x\n")
         self.write("apps/web/src/features/orders/list.test.ts", "x\n")
         self.write("apps/web/src/features/users/form.ts", "x\n")
+        self.write("apps/web/src/features/users/form.test.ts", "x\n")
+        self.write("apps/web/src/features/billing/pay.ts", "x\n")
         self.write("apps/web/src/lib/http.ts", "x\n")
         self.write("apps/api/main.py", "x\n")
-        self.write("e2e/orders.spec.ts", "x\n")
+        self.write("e2e/orders.spec.ts", "// @orders\n")
         self.write("e2e/fixtures.ts", "x\n")
         self.git("init", "-q", "-b", "main")
         self.git("add", "-A")
@@ -168,13 +170,30 @@ class ChangedTest(unittest.TestCase):
         self.write("apps/web/src/features/orders/list.ts", "y\n")
         self.assertEqual(self.plan(**e2e, **picks), [["run", "--grep", "@orders"]])
         self.git("checkout", "-q", "--", ".")
-        self.write("e2e/orders.spec.ts", "y\n")
+        self.write("e2e/orders.spec.ts", "// @orders y\n")
         self.assertEqual(self.plan(**e2e, **picks), [["run", "orders.spec.ts"]])
         self.write("e2e/fixtures.ts", "y\n")
         self.assertEqual(self.plan(**e2e, **picks), [["run"]], "a fixture every test reads")
         self.git("checkout", "-q", "--", ".")
         self.write("apps/api/main.py", "y\n")
         self.assertEqual(self.plan(**e2e, **picks), [["run"]], "an app with no parts")
+
+    def test_a_part_no_test_covers_is_skipped(self):
+        e2e = {"dir": "e2e", "apps": ("apps/web",), "paths": ("**/*.ts",)}
+        self.write("apps/web/src/features/users/form.ts", "y\n")
+        self.write("apps/web/src/features/billing/pay.ts", "y\n")
+        self.assertEqual(self.plan(**e2e, parts=("--grep", "@{part}")), [], "no test is tagged")
+        self.assertEqual(self.plan(parts=("{part}",)), [["run", "users"]], "a folder of tests")
+        self.write("apps/web/src/features/orders/list.ts", "y\n")
+        self.assertEqual(
+            self.plan(**e2e, parts=("--grep=@{part}",)), [["run", "--grep=@orders"]], "tagged"
+        )
+        self.write("e2e/billing.spec.ts", "// @billing\n")
+        self.assertEqual(
+            self.plan(**e2e, parts=("--grep", "@{part}"), join="|", files=("{file}",)),
+            [["run", "--grep", "@billing|@orders"], ["run", "billing.spec.ts"]],
+            "a new test counts",
+        )
 
 
 class RunTest(unittest.TestCase):

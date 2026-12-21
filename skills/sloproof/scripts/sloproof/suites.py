@@ -6,7 +6,8 @@ the development stack, its data or a secret.
 
 With `--changed`, a suite runs only when the change reaches an app it tests, and then only the
 tests of the parts the change touches and the test files it changes, where the suite's `parts`
-and `files` say how to pick them; whatever they cannot pick runs the whole suite."""
+and `files` say how to pick them; whatever they cannot pick runs the whole suite. A part none of
+the suite's tests covers is skipped, as the runner would find nothing to run for it."""
 
 from __future__ import annotations
 
@@ -17,11 +18,11 @@ import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from . import changes
 from .checks.layout import matches
-from .context import App, read_config
+from .context import SKIP_DIRS, App, read_config
 from .diagnostics import ToolError
 
 COMPOSE_FILES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
@@ -93,7 +94,27 @@ def plan(suite: Suite, root: Path, changed: bool) -> list[list[str]]:
     if not changed:
         return [list(suite.command)]
     reached = _reached(suite, root)
-    return [] if reached is None else invocations(suite, *reached)
+    if reached is None:
+        return []
+    parts, files = reached
+    if parts and suite.parts:
+        parts = _tested(suite, root, parts)
+        if not parts and not files:
+            return []
+    return invocations(suite, parts, files)
+
+
+def test_files(app: App) -> list[str]:
+    """The repository's test files, relative to the app at its root: by the usual names
+    (`changes.TEST_FILE`) or a pattern its config adds in `[tamper] tests`."""
+    extra = app.section("tamper").get("tests", [])
+    return [
+        path
+        for path in changes.tracked(app)
+        if (changes.TEST_FILE.search(path) or any(matches(path, p) for p in extra))
+        and not SKIP_DIRS.intersection(PurePosixPath(path).parts)
+        and (app.dir / path).is_file()
+    ]
 
 
 def invocations(suite: Suite, parts: set[str] | None, files: list[str]) -> list[list[str]]:
@@ -133,7 +154,7 @@ def run(directory: Path, names: list[str], changed: bool, reached: bool = False)
         for suite in chosen:
             runs = plan(suite, root, changed)
             if not runs:
-                outcomes.append(f"– {suite.label}: the change does not reach it")
+                outcomes.append(f"– {suite.label}: the change reaches none of its tests")
                 continue
             print(f"\n▶ {suite.label}", flush=True)
             code = _run_suite(suite, root, runs)
@@ -150,12 +171,39 @@ def _say_reached(chosen: list[Suite], root: Path) -> int:
     outputs = []
     for suite in chosen:
         runs = bool(plan(suite, root, changed=True))
-        print(f"{suite.label}: " + ("the change reaches it" if runs else "untouched, not run"))
+        print(
+            f"{suite.label}: "
+            + ("the change reaches it" if runs else "none of its tests reached, not run")
+        )
         outputs.append(f"{suite.name}={'true' if runs else 'false'}\n")
     if output := os.environ.get("GITHUB_OUTPUT"):
         with open(output, "a", encoding="utf-8") as handle:
             handle.write("".join(outputs))
     return 0
+
+
+def _tested(suite: Suite, root: Path, parts: set[str]) -> set[str]:
+    """The parts that one of the suite's test files covers: it sits in a folder named after the
+    part, or holds the text its `{part}` argument picks it by (`@{part}` is `@orders`; in
+    `--grep=@{part}`, what follows `=`)."""
+    marks = [
+        arg.split("=", 1)[-1] if arg.startswith("-") else arg
+        for arg in suite.parts
+        if "{part}" in arg
+    ]
+    owned = [
+        own for path in test_files(App(root, "platform")) if (own := suite.owns(path)) is not None
+    ]
+    folders = {name for own in owned for name in PurePosixPath(own).parts[:-1]}
+    texts = [
+        (root / suite.dir / own).read_text(encoding="utf-8", errors="replace") for own in owned
+    ]
+    return {
+        part
+        for part in parts
+        if part in folders
+        or any(mark.replace("{part}", part) in text for mark in marks for text in texts)
+    }
 
 
 def _reached(suite: Suite, root: Path) -> tuple[set[str] | None, list[str]] | None:

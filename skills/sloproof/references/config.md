@@ -47,6 +47,7 @@ command = ["npx", "playwright", "test"]
 paths = ["tests/**"]
 parts = ["--grep", "@{part}"]         # how to run some parts' tests (features, or Odoo's addons): an argument holding {part} is repeated per part
 join = "|"                            # or joined into one argument with this (Odoo: parts = ["--test-tags", "/{part}"], join = ",")
+                                      # a part runs only when one of the suite's test files sits in a folder of its name or holds the text its argument picks it by (`@orders`)
 services = ["api", "web"]
 
 [deslop]

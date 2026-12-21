@@ -11,12 +11,9 @@ whose `paths` hold it: one an app's or the root's `.sloproof/config.toml` declar
 
 from __future__ import annotations
 
-from pathlib import PurePosixPath
-
-from .. import agents, changes, suites
-from ..context import CONFIG_DIR, SKIP_DIRS, App
+from .. import agents, suites
+from ..context import CONFIG_DIR, App
 from ..diagnostics import Diagnostic
-from . import layout
 
 
 def check(app: App) -> list[Diagnostic]:
@@ -26,14 +23,7 @@ def check(app: App) -> list[Diagnostic]:
         for folder in dict.fromkeys([".", *agents.app_configs(root)])
         for suite in suites.declared(root / folder, root)
     ]
-    extra = app.section("tamper").get("tests", [])
-    tests = [
-        path
-        for path in changes.tracked(app)
-        if (changes.TEST_FILE.search(path) or any(layout.matches(path, p) for p in extra))
-        and not SKIP_DIRS.intersection(PurePosixPath(path).parts)
-        and (root / path).is_file()
-    ]
+    tests = suites.test_files(app)
     found = []
     for path in sorted(tests):
         holding = [suite.label for _, suite in declared if suite.owns(path) is not None]
