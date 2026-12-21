@@ -55,7 +55,11 @@ first job that runs `sp changed <app>` unless the pull request is a draft, and t
 its `run` is `true`. A push after the request leaves the new commit without the required E2E
 result, so it merges only once review is requested again. An app lists in `[ci] watch` the other
 apps and shared code it depends on, so a change to them runs its tests too; a separate suite
-that tests several apps lists them there.
+that tests several apps lists them there. With `--features`, the first job also gives `features`:
+the names of the app's features the change touches (the directories its `features` setting
+names), or `all` when it touches anything outside them (shared code, a watched path, a file
+above the app). The tests job then runs only those features' tests, by the folder or tag each
+feature's tests carry; a separate suite runs it on each app it tests.
 
 A repository that does not carry the skill can call the root [`action.yml`](../../../action.yml)
 instead, after setting up the app's toolchain:

@@ -17,8 +17,9 @@ from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 
-from .context import App
+from .context import App, stacks
 from .diagnostics import ToolError
+from .init import SOURCE
 
 
 def _git(app: App, *args: str) -> subprocess.CompletedProcess[str]:
@@ -174,23 +175,34 @@ the Dart analyzer look for upwards."""
 
 
 def reaches(app: App, also: list[str], watch: list[str], shared: Sequence[str]) -> bool:
-    """Whether the change touches what the app's checks read: a file in the app, one directly in
-    a directory above it whose name `shared` matches (a root lockfile or base config), or one
-    `also` matches, unless it is prose; or one `watch` matches, prose too (globs from the
-    repository root). True on the base branch, or with no base."""
+    """Whether the change touches what the app's checks read. True on the base branch, or with
+    no base."""
+    paths = reaching(app, also, watch, shared)
+    return paths is None or bool(paths)
+
+
+def reaching(
+    app: App, also: list[str], watch: list[str], shared: Sequence[str]
+) -> list[str] | None:
+    """The change's paths, from the repository root, that the app's checks read: a file in the
+    app, one directly in a directory above it whose name `shared` matches (a root lockfile or base
+    config), or one `also` matches, unless it is prose; or one `watch` matches, prose too (globs
+    from the repository root). None on the base branch, or with no base: everything does."""
     try:
         base = merge_base(app)
     except ToolError:
-        return True
+        return None
     if at_base(app, base):
-        return True
+        return None
     root = str(app.repo_root)
     diff = _git(app, "-C", root, "diff", "--name-only", "-z", "--no-renames", base)
     if diff.returncode:
         raise ToolError(f"`git diff` failed: {diff.stderr.strip()[:500]}")
     above = {"" if p == "." else p for p in map(str, PurePosixPath(app.prefix).parents)}
-    return any(
-        any(fnmatchcase(path, pattern) for pattern in watch)
+    return [
+        path
+        for path in [*split_paths(diff.stdout), *untracked(app, "-C", root)]
+        if any(fnmatchcase(path, pattern) for pattern in watch)
         or not any(fnmatchcase(posixpath.basename(path), prose) for prose in PROSE)
         and (
             path.startswith(app.prefix)
@@ -198,8 +210,42 @@ def reaches(app: App, also: list[str], watch: list[str], shared: Sequence[str]) 
             and any(fnmatchcase(posixpath.basename(path), name) for name in shared)
             or any(fnmatchcase(path, pattern) for pattern in also)
         )
-        for path in [*split_paths(diff.stdout), *untracked(app, "-C", root)]
+    ]
+
+
+def feature_patterns(app: App) -> list[str]:
+    """Where the app's features sit, `*` standing for one directory name: each stack's `features`
+    setting (a directory holding them, or patterns, the first match winning), else
+    `<src>/features`."""
+    patterns = []
+    for stack in stacks(app.dir):
+        if stack not in SOURCE:
+            continue
+        section = app.config.get(stack, {})
+        default = posixpath.normpath(f"{section.get('src', SOURCE[stack])}/features")
+        found = section.get("features", default)
+        for pattern in [found] if isinstance(found, str) else found:
+            pattern = pattern.strip("/")
+            patterns.append(pattern if "*" in pattern else f"{pattern}/*")
+    return patterns
+
+
+def features_of(paths: list[str] | None, prefix: str, patterns: list[str]) -> list[str] | None:
+    """The features the paths fall in, by directory name; None, meaning all of them, when a path
+    falls in none (code every feature builds on, a test or config beside them) or there are no
+    features."""
+    if paths is None or not patterns:
+        return None
+    feature = re.compile(
+        "^(" + "|".join("[^/]+".join(map(re.escape, p.split("*"))) for p in patterns) + ")/"
     )
+    found = set()
+    for path in paths:
+        match = feature.match(path[len(prefix) :]) if path.startswith(prefix) else None
+        if match is None:
+            return None
+        found.add(match.group(1).rsplit("/", 1)[-1])
+    return sorted(found)
 
 
 def last_commit(app: App, path: Path) -> str | None:

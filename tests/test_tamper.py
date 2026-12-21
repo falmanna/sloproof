@@ -550,6 +550,61 @@ class ChangeScopeTest(unittest.TestCase):
                 self.assertEqual(main(["changed", str(self.root / app)]), 0)
         return self.output.read_text(encoding="utf-8").strip() == "run=true"
 
+    def features(self, app="apps/web"):
+        with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(self.output)}):
+            self.output.write_text("", encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(main(["changed", str(self.root / app), "--features"]), 0)
+        lines = self.output.read_text(encoding="utf-8").splitlines()
+        return dict(line.split("=", 1) for line in lines)["features"]
+
+    def on_base(self, files):
+        TamperTest.git(self, "checkout", "-q", "main")
+        for path, text in files.items():
+            self.write(path, text)
+        TamperTest.git(self, "add", "-A")
+        TamperTest.git(self, "commit", "-qm", "base")
+        TamperTest.git(self, "checkout", "-qB", "change")
+
+    def test_features_name_the_ones_the_change_touches(self):
+        self.on_base(
+            {
+                "apps/web/.sloproof/config.toml": 'stack = "react"\n',
+                "apps/web/src/features/orders/list.ts": "x\n",
+                "apps/web/src/features/users/form.ts": "x\n",
+            }
+        )
+        self.assertEqual(self.features(), "", "the change does not reach the app")
+        self.write("apps/web/src/features/orders/list.ts", "y\n")
+        self.assertEqual(self.features(), "orders")
+        self.write("apps/web/src/features/users/new.ts", "new\n")
+        self.assertEqual(self.features(), "orders users")
+        self.write("apps/web/src/a.ts", "y\n")
+        self.assertEqual(self.features(), "all", "code every feature builds on")
+        TamperTest.git(self, "checkout", "-q", "--", "apps/web/src/a.ts")
+        self.write("package-lock.json", "{}\n")
+        self.assertEqual(self.features(), "all", "a root lockfile")
+
+    def test_feature_patterns_take_the_first_that_matches(self):
+        self.on_base(
+            {
+                "apps/web/.sloproof/config.toml": (
+                    'stack = "react"\n[react]\nfeatures = ["src/modules/admin/*", "src/modules/*"]\n'
+                ),
+                "apps/web/src/modules/admin/users/a.ts": "x\n",
+                "apps/web/src/modules/billing/b.ts": "x\n",
+            }
+        )
+        self.write("apps/web/src/modules/admin/users/a.ts", "y\n")
+        self.assertEqual(self.features(), "users")
+        self.write("apps/web/src/modules/billing/b.ts", "y\n")
+        self.assertEqual(self.features(), "billing users")
+
+    def test_an_app_without_features_runs_them_all(self):
+        self.on_base({"apps/api/.sloproof/config.toml": 'stack = "laravel"\n'})
+        self.write("apps/api/main.py", "y\n")
+        self.assertEqual(self.features("apps/api"), "all")
+
     def test_what_reaches_an_app(self):
         self.assertFalse(self.reaches())
         self.write("apps/api/main.py", "y\n")

@@ -262,8 +262,8 @@ what you hand someone must cost them less to take in than it cost you to make.
 - **Local first:** the compose file runs every app with the cloud's services and versions, and
   changes with the cloud in the same pull request.
 - **The pipeline:** a pull request runs the checks on every push; when its review is requested, it
-  builds the images and runs the E2E tests of the apps it reaches, counting what each lists in
-  `[ci] watch`, kept current with its dependencies (`skills/sloproof/references/checks.md`). `main` deploys
-  stage; prod is a release. Migrations run as a job first and work with both the old and the new
-  code.
+  builds the images and runs the E2E tests of the features it reaches (`sp changed --features`),
+  counting what each app lists in `[ci] watch`, kept current with its dependencies
+  (`skills/sloproof/references/checks.md`). `main` deploys stage; prod is a release. Migrations run as a
+  job first and work with both the old and the new code.
 <!-- sloproof:end rules -->
