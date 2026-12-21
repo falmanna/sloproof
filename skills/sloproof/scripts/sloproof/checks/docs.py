@@ -30,6 +30,7 @@ from .. import changes
 from ..agents import own
 from ..context import App, installed_skills
 from ..diagnostics import Diagnostic
+from ..globs import matches
 from .tools import _tracked
 
 DOCS = ("*.md", "*.mdx", "*.rst", "*.adoc")
@@ -67,7 +68,7 @@ def _allowed(path: str, keep: list[str]) -> bool:
         or ".github" in parts[:-1]
         or parts[0] == "skills"
         or loaded
-        or any(path == k or fnmatchcase(path, k) for k in keep)
+        or any(matches(path, k) for k in keep)
     )
 
 

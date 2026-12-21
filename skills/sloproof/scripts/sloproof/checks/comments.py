@@ -22,7 +22,7 @@ from pathlib import PurePosixPath
 from .. import changes
 from ..context import SKIP_DIRS, App
 from ..diagnostics import Diagnostic
-from . import layout
+from ..globs import matches
 
 SLASH = {
     ".js",
@@ -155,6 +155,4 @@ def _skipped(app: App, path: str) -> bool:
     parts = PurePosixPath(path).parts
     if any(part in SKIP_DIRS for part in parts):
         return True
-    return any(
-        layout.matches(path, pattern) for pattern in app.section("comments").get("exclude", [])
-    )
+    return any(matches(path, pattern) for pattern in app.section("comments").get("exclude", []))

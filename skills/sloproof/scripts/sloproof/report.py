@@ -85,6 +85,10 @@ class Report:
             "needs; commit it with the change"
         )
 
+    def unmatched(self, given: str) -> None:
+        self.failed = True
+        print(f"\n✘ --path {given} holds no finding of these checks: paths are relative to the app")
+
     def error(self, check: str, message: str) -> None:
         self.failed = True
         print(f"\n✘ {check} could not run: {message}")

@@ -22,10 +22,10 @@ license (`LICENSE-deslop-please`).
 from __future__ import annotations
 
 from dataclasses import replace
-from fnmatch import fnmatchcase
 
 from ..context import App
 from ..diagnostics import Diagnostic, ToolError
+from ..globs import matches
 from . import extract, graph, rules
 from .model import Model
 from .report import RULES
@@ -63,13 +63,13 @@ def findings(model: Model, wanted=RULES) -> list[rules.Finding]:
 def _leave_out(model: Model, exclude: list[str], roots: list[str]) -> None:
     """Drops excluded code, with what it uses and what uses it, and what composition roots use."""
 
-    def matches(path: str | None, patterns: list[str]) -> bool:
-        return bool(path) and any(fnmatchcase(path, p) or path == p for p in patterns)
+    def left_out(path: str | None, patterns: list[str]) -> bool:
+        return bool(path) and any(matches(path, p) for p in patterns)
 
     model.references = [
-        r for r in model.references if not matches(r.file, exclude) and not matches(r.file, roots)
+        r for r in model.references if not left_out(r.file, exclude) and not left_out(r.file, roots)
     ]
-    _drop_items(model, {i for i, item in enumerate(model.items) if matches(item.file, exclude)})
+    _drop_items(model, {i for i, item in enumerate(model.items) if left_out(item.file, exclude)})
 
 
 def _drop_items(model: Model, gone: set[int]) -> None:

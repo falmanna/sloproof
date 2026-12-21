@@ -20,6 +20,7 @@ from pathlib import Path, PurePosixPath
 from . import init
 from .context import App, addon_dirs, read_config, stacks
 from .diagnostics import ToolError
+from .globs import matches
 
 TEST_FILE = re.compile(
     r"(^|/)test_[^/]+\.py$|_test\.(py|dart)$|Test\.php$|\.(test|spec)\.[cm]?[jt]sx?$"
@@ -213,13 +214,13 @@ def reaching(
     return [
         path
         for path in [*split_paths(diff.stdout), *untracked(app, "-C", root)]
-        if any(fnmatchcase(path, pattern) for pattern in watch)
+        if any(matches(path, pattern) for pattern in watch)
         or not any(fnmatchcase(posixpath.basename(path), prose) for prose in PROSE)
         and (
             path.startswith(app.prefix)
             or posixpath.dirname(path) in above
             and any(fnmatchcase(posixpath.basename(path), name) for name in shared)
-            or any(fnmatchcase(path, pattern) for pattern in also)
+            or any(matches(path, pattern) for pattern in also)
         )
     ]
 

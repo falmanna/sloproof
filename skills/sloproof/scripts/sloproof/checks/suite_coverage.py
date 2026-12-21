@@ -17,12 +17,12 @@ In a suite with `covers`, where code no part holds runs no test, the links have 
 
 from __future__ import annotations
 
-from fnmatch import fnmatchcase
 from pathlib import Path
 
 from .. import agents, changes, suites
 from ..context import CONFIG_DIR, App
 from ..diagnostics import Diagnostic
+from ..globs import matches
 
 
 def check(app: App) -> list[Diagnostic]:
@@ -78,7 +78,7 @@ def _links(suite: suites.Suite, root: Path, config: str, tracked: list[str]) -> 
     found = []
     for part, patterns in suite.covers:
         for pattern in patterns:
-            if not any(fnmatchcase(p, pattern) and (root / p).is_file() for p in tracked):
+            if not any(matches(p, pattern) and (root / p).is_file() for p in tracked):
                 message = f"{suite.label}: `{pattern}`, which `{part}` covers, matches no file"
                 found.append(Diagnostic(config, "cover-without-files", message))
         if not any(suites.picks(suite, part, test) for test in tests):

@@ -17,6 +17,7 @@ from urllib.request import url2pathname
 from .. import init
 from ..context import CONFIG_DIR, SKIP_DIRS, App, checked_project, run, tsconfig
 from ..diagnostics import PHPSTAN_CONTEXT, Diagnostic, ToolError, relative
+from ..globs import matches
 from ..toolchain import (
     LARAVEL_DRIVERS,
     app_tool,
@@ -26,7 +27,6 @@ from ..toolchain import (
     python_path,
     python_tool,
 )
-from . import layout
 
 ANY_EXIT = range(256)
 PHPSTAN_LEVEL = 5
@@ -289,7 +289,7 @@ def check_layers(layers: list[list[str]]) -> None:
     dirs = [(level, d.rstrip("/")) for level, names in enumerate(layers) for d in names]
     for level, inner in dirs:
         for other, outer in dirs:
-            if level != other and any(layout.matches(inner, p) for p in (outer, f"{outer}/*")):
+            if level != other and any(matches(inner, p) for p in (outer, f"{outer}/*")):
                 raise ToolError(
                     f"`layers` puts {inner} in two layers, as it is in or under {outer}:"
                     " give each directory one layer"

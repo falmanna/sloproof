@@ -29,7 +29,7 @@ from .. import changes
 from ..agents import BLOCK
 from ..context import App, installed_skills
 from ..diagnostics import Diagnostic
-from . import layout
+from ..globs import matches
 
 TYPES = [
     "feat",
@@ -205,7 +205,7 @@ def _counted(app: App, base: str, section: dict) -> dict[str, int]:
     lines = {
         path: found
         for path, found in changes.added_lines(app, base).items()
-        if not any(layout.matches(path, pattern) for pattern in skipped)
+        if not any(matches(path, pattern) for pattern in skipped)
     }
     generated = _linguist_generated(app, list(lines))
     counted = {}

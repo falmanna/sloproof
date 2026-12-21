@@ -4,12 +4,12 @@ stack only says which files are source and which are generated."""
 
 from __future__ import annotations
 
-import fnmatch
 import os
 from pathlib import Path
 
 from ..context import SKIP_DIRS, App
 from ..diagnostics import Diagnostic, ToolError
+from ..globs import matches
 
 MAX_LINES = 2_000
 """An upper limit with no published basis: twice pylint's default of 1,000 lines a module."""
@@ -145,13 +145,6 @@ def _sources(app_dir: Path, root: Path, extensions: tuple[str, ...], exclude: li
             rel = (Path(current) / name).relative_to(app_dir).as_posix()
             if not any(matches(rel, pattern) for pattern in exclude):
                 yield rel
-
-
-def matches(path: str, pattern: str) -> bool:
-    """A glob where `*` crosses directories and a leading `**/` also matches at the top."""
-    if fnmatch.fnmatchcase(path, pattern):
-        return True
-    return pattern.startswith("**/") and fnmatch.fnmatchcase(path, pattern[3:])
 
 
 def _line_count(path: Path) -> int:
