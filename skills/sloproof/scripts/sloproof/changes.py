@@ -61,9 +61,13 @@ def split_paths(output: str) -> list[str]:
     return [name.strip("\n") for name in output.split("\0") if name.strip("\n")]
 
 
-def tracked(app: App) -> list[str]:
-    """The files git tracks and the new ones it does not ignore, relative to the app."""
-    return split_paths(_git(app, "ls-files", "-z").stdout) + untracked(app)
+def tracked(app: App, *patterns: str) -> list[str]:
+    """The files git tracks and the new ones it does not ignore, relative to the app, less those
+    deleted since; with git `patterns` (`*.md`), only the ones they match."""
+    wanted = ("-z", "--cached", "--others", "--exclude-standard")
+    listed = split_paths(_git(app, "ls-files", *wanted, "--", *patterns).stdout)
+    # A conflicted file is listed once per side.
+    return [path for path in dict.fromkeys(listed) if (app.dir / path).is_file()]
 
 
 def untracked(app: App, *where: str) -> list[str]:

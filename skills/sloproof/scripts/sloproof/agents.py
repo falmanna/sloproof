@@ -59,8 +59,8 @@ class Part:
         )
 
 
-SKILL_HOME = ".agents/skills/sloproof"
-"""Where `npx skills add` puts the skill, for a repository that runs it from elsewhere."""
+SKILL_HOME = "https://github.com/falmanna/sloproof/blob/main/skills/sloproof"
+"""Where to read the skill in a repository that runs it from elsewhere and holds no copy."""
 CLAUDE_MD = "@AGENTS.md\n"
 
 

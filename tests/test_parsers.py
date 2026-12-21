@@ -3,6 +3,7 @@
 import json
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from sloproof.checks import tools
 
@@ -137,6 +138,22 @@ class ParserTest(unittest.TestCase):
             [(x.path, x.rule) for x in found],
             [("src/x.tsx", "max-lines"), ("src/x.tsx", "parse-error")],
         )
+
+    def test_eslint_lints_the_apps_source_unless_told(self):
+        for section, targets in (
+            ({}, ["src"]),
+            ({"src": "."}, ["."]),
+            ({"src": ".", "lint": ["app"]}, ["app"]),
+        ):
+            app = mock.Mock(stack="nextjs", dir=ROOT)
+            app.section.return_value = section
+            with (
+                self.subTest(section),
+                mock.patch.object(tools, "app_tool", return_value=["eslint"]),
+                mock.patch.object(tools, "run", return_value=mock.Mock(stdout="[]")) as ran,
+            ):
+                tools.eslint(app)
+                self.assertEqual(ran.call_args.args[0], ["eslint", "--format", "json", *targets])
 
     def test_tsc(self):
         text = (

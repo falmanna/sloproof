@@ -147,7 +147,6 @@ def test_files(app: App) -> list[str]:
         for path in changes.tracked(app)
         if (changes.TEST_FILE.search(path) or any(matches(path, p) for p in extra))
         and not SKIP_DIRS.intersection(PurePosixPath(path).parts)
-        and (app.dir / path).is_file()
     ]
 
 

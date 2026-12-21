@@ -8,13 +8,12 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import subprocess
 import tempfile
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 from urllib.request import url2pathname
 
-from .. import init
+from .. import changes, init
 from ..context import CONFIG_DIR, SKIP_DIRS, App, checked_project, run, tsconfig
 from ..diagnostics import PHPSTAN_CONTEXT, Diagnostic, ToolError, relative
 from ..globs import matches
@@ -38,18 +37,6 @@ def _json(text: str, tool: str):
         return json.loads(text)
     except json.JSONDecodeError as error:
         raise ToolError(f"{tool} printed no JSON: {text.strip()[:500]}") from error
-
-
-def _tracked(app: App, *patterns: str) -> list[str]:
-    result = subprocess.run(
-        ["git", "-c", "core.quotepath=off", "ls-files", "--", *patterns],
-        cwd=app.dir,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-    return [line for line in result.stdout.splitlines() if line]
 
 
 # Python
@@ -228,7 +215,8 @@ def parse_eslint(text: str, root: Path) -> list[Diagnostic]:
 
 
 def eslint(app: App) -> list[Diagnostic]:
-    targets = app.section(app.stack).get("lint", ["src"])
+    section = app.section(app.stack)
+    targets = section.get("lint", [init.source(section, app.stack)])
     cmd = [*app_tool("eslint", app), "--format", "json", *targets]
     return parse_eslint(run(cmd, app.dir, {0, 1}).stdout, app.dir)
 
@@ -496,7 +484,7 @@ def parse_shellcheck(text: str) -> list[Diagnostic]:
 
 
 def shellcheck(app: App) -> list[Diagnostic]:
-    files = _tracked(app, "*.sh", "*.bash")
+    files = changes.tracked(app, "*.sh", "*.bash")
     if not files:
         return []
     cmd = [*python_tool("shellcheck"), "--format", "json1", *files]
