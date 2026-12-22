@@ -11,8 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.sha }}
 
 jobs:
   scope:
@@ -21,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      test-root-unittest: ${{ steps.root.outputs.unittest }}
+      test-root-unittest: ${{ steps.passed-test-root-unittest.outputs.cache-hit != 'true' && steps.root.outputs.unittest }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -29,6 +28,13 @@ jobs:
           fetch-depth: 0
       - id: root
         run: python3 skills/sloproof/scripts/run test . --changed --reached
+      - id: passed-test-root-unittest
+        if: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/sloproof-passed
+          key: sloproof-passed-test-root-unittest-${{ github.sha }}
+          lookup-only: true
 
   test-root-unittest:
     name: "test unittest"
@@ -42,3 +48,10 @@ jobs:
           persist-credentials: false
           fetch-depth: 0  # the change is read against its base
       - run: python3 skills/sloproof/scripts/run test . --suite unittest --changed
+      - if: ${{ github.event_name == 'pull_request' }}
+        run: mkdir -p ~/.cache && touch ~/.cache/sloproof-passed
+      - if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/sloproof-passed
+          key: sloproof-passed-test-root-unittest-${{ github.sha }}

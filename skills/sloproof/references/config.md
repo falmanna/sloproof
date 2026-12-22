@@ -55,6 +55,8 @@ join = "|"                            # or joined into one argument with this (O
                                       # a part runs only when its argument picks one of the suite's test files: a path the file is in, the text an option's value names (`@orders`), or, for Odoo, the addon the file sits in
                                       # a change to `.sloproof/` runs no suite, unless it edits the suite's own entry
 services = ["api", "web"]
+browsers = ["chromium"]               # the browsers CI installs for Playwright, by the names `playwright install` takes (default: all of its default ones)
+reports = ["playwright-report", "test-results"]   # what CI keeps of a failed run, from `dir` (default: these two for Playwright, else nothing)
 [tests.covers]                        # the files each part's tests rely on, in any app or folder, from the repository root; added to the parts the folders show
 orders = ["apps/api/app/*/Order*", "packages/money/**"]   # the name is what `parts` picks (`@orders`); a file may be in several parts
 billing = ["apps/api/app/*/Invoice*", "packages/money/**"]

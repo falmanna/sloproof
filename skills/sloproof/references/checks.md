@@ -55,16 +55,24 @@ run, and the job summary gets a table per app.
 `ready_for_review`), never on a draft, or when started by hand. Its first job runs
 `sp test <app> --changed --reached` for each app; each suite then gets a job of its own, which a
 change that misses the suite skips (a skipped job passes, so each can be required): it sets up the
-toolchain of the directory the suite runs in, and Playwright's browsers when it runs Playwright,
+toolchain of the directory the suite runs in, and the browsers it names when it runs Playwright,
 and runs `sp test <app> --suite <name> --changed`. On a pull request, that is only the tests of the
 parts the change touches, the test files it changes and, where the suite names its runner's
-`related` command, the tests that import the other code it changes. A push after review
-is requested leaves the new commit without the required results, so it merges only once review is requested again. An app lists in
+`related` command, the tests that import the other code it changes. When the suite fails,
+the run keeps its `reports` for 7 days. A push after review is requested leaves the new commit
+without the required results, so it merges only once review is requested again. Another reviewer
+added to a commit waits for the run under way, then runs only the suites that have not passed on
+it. An app lists in
 `[ci] watch` the shared code it builds on, so a change there runs its suites; a suite's own
 `watch` runs that suite alone. A suite's `covers` links code in any stack or folder to the parts
 whose tests rely on it; with it, code no part holds runs none of the suite, and a notice on the
 run names that code. The suites run with `.env.example`'s values and no secret: an outside system
 a test reaches is a fake in the compose file.
+
+Where an app installs with npm, pnpm, Yarn or Flutter, `sync` writes `sloproof-caches.yml` too: it
+installs the packages on `main` when a lockfile changes there, and runs no check or test. A pull
+request can read the package cache `main` saved, never another pull request's. GitHub deletes a
+cache nothing read for 7 days; start the workflow by hand to save it again.
 
 A hand-written workflow (`[ci] workflows = false`) runs the same command, `sp test <app>
 --changed`, when review is requested. Tests at any other time, such as every suite before a
