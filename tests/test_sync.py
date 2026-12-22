@@ -5,6 +5,7 @@ from unittest import mock
 
 from sloproof import context, sync
 from sloproof.context import App
+from sloproof.diagnostics import ToolError
 
 
 class SyncTest(unittest.TestCase):
@@ -91,6 +92,7 @@ class SyncTest(unittest.TestCase):
                 ".github/workflows/sloproof-app-apps-backend.yml",
                 ".github/workflows/sloproof-app-apps-mobile.yml",
                 ".github/workflows/sloproof-app-apps-web.yml",
+                ".github/workflows/sloproof-caches.yml",
                 ".github/workflows/sloproof.yml",
             ],
         )
@@ -136,6 +138,7 @@ class SyncTest(unittest.TestCase):
             [
                 (".github/workflows/sloproof-app-apps-api.yml", "stale-workflow"),
                 (".github/workflows/sloproof-app-apps-mobile.yml", "orphan-workflow"),
+                (".github/workflows/sloproof-caches.yml", "orphan-workflow"),
             ],
         )
         sync.write(self.root)
@@ -255,8 +258,20 @@ class SyncTest(unittest.TestCase):
         (self.root / "e2e/package.json").write_text("{}", encoding="utf-8")
         self.assertIn(".github/workflows/sloproof-tests.yml", sync.write(self.root))
         tests = (self.root / ".github/workflows/sloproof-tests.yml").read_text(encoding="utf-8")
-        self.assertIn("    types: [ready_for_review, review_requested]\n  push:\n", tests)
-        self.assertIn("      test-apps-web-vitest: ${{ steps.apps-web.outputs.vitest }}\n", tests)
+        self.assertIn(
+            "on:\n  pull_request:\n    types: [ready_for_review, review_requested]\n"
+            "  workflow_dispatch:\n\n",
+            tests,
+            "tests run before a merge, never after one or on a schedule",
+        )
+        self.assertIn(
+            "      test-apps-web-vitest: ${{ steps.passed-test-apps-web-vitest.outputs.cache-hit"
+            " != 'true' && steps.apps-web.outputs.vitest }}\n",
+            tests,
+        )
+        passed = "          key: sloproof-passed-test-apps-web-vitest-${{ github.sha }}\n"
+        self.assertEqual(tests.count(passed), 2, "looked up first, saved once the suite passes")
+        self.assertIn("  group: ${{ github.workflow }}-${{ github.sha }}\n\n", tests)
         self.assertIn("run test apps/web --changed --reached\n", tests)
         self.assertIn(
             '  test-apps-web-vitest:\n    name: "test apps/web: vitest"\n    needs: scope\n'
@@ -269,10 +284,17 @@ class SyncTest(unittest.TestCase):
         self.assertIn(
             "      - run: npm ci\n        working-directory: e2e\n"
             "      - run: npx playwright install --with-deps\n        working-directory: e2e\n"
-            "      - run: python3 .claude/skills/sloproof/scripts/run test . --suite e2e --changed\n",
+            "      - run: python3 .claude/skills/sloproof/scripts/run test . --suite e2e --changed\n"
+            "      - if: ${{ failure() }}\n",
             tests,
             "a suite outside the apps installs where it runs",
         )
+        self.assertIn(
+            "          name: test-root-e2e-${{ github.run_attempt }}\n          path: |\n"
+            "            e2e/playwright-report\n            e2e/test-results\n",
+            tests,
+        )
+        self.assertEqual(tests.count("upload-artifact"), 1, "Vitest names no report")
         self.assertEqual(self.found(), [])
 
         (self.root / "apps/web/.sloproof/config.toml").write_text(
@@ -283,6 +305,46 @@ class SyncTest(unittest.TestCase):
         sync.write(self.root)
         tests = (self.root / ".github/workflows/sloproof-tests.yml").read_text(encoding="utf-8")
         self.assertNotIn("vitest", tests, "an app whose CI runs another way")
+
+    def test_a_suite_names_its_browsers_and_reports(self):
+        config = self.root / "apps/web/.sloproof/config.toml"
+        suite = (
+            '[[tests]]\nname = "e2e"\ncommand = ["npm", "run", "e2e"]\npaths = ["e2e/**"]\n'
+            'browsers = ["chromium", "webkit"]\nreports = ["out/report"]\n'
+        )
+        config.write_text(f'stack = "react"\n{suite}', encoding="utf-8")
+        sync.write(self.root)
+        tests = (self.root / ".github/workflows/sloproof-tests.yml").read_text(encoding="utf-8")
+        self.assertIn("run: npx playwright install --with-deps chromium webkit\n", tests)
+        self.assertIn("          path: |\n            apps/web/out/report\n          ret", tests)
+
+        unsafe = suite.replace("webkit", "x; rm -rf .")
+        config.write_text(f'stack = "react"\n{unsafe}', encoding="utf-8")
+        with self.assertRaisesRegex(ToolError, "`browsers` are names"):
+            sync.write(self.root)
+
+    def test_main_saves_the_packages_of_each_lockfile_once(self):
+        for path in ("package-lock.json", "e2e/package-lock.json", "e2e/package.json"):
+            (self.root / path).parent.mkdir(exist_ok=True)
+            (self.root / path).write_text("{}", encoding="utf-8")
+        (self.root / "apps/shop/.sloproof").mkdir(parents=True)
+        (self.root / "apps/shop/.sloproof/config.toml").write_text(
+            'stack = "vue"\n[[tests]]\nname = "e2e"\ndir = "../../e2e"\n'
+            'command = ["npx", "playwright", "test"]\npaths = ["tests/**"]\n',
+            encoding="utf-8",
+        )
+        sync.write(self.root)
+        path = self.root / ".github/workflows/sloproof-caches.yml"
+        caches = path.read_text(encoding="utf-8")
+        self.assertIn(
+            '    paths:\n      - "apps/mobile/pubspec.lock"\n      - "package-lock.json"\n'
+            '      - "e2e/package-lock.json"\n      - ".github/workflows/sloproof-caches.yml"\n',
+            caches,
+        )
+        self.assertEqual(caches.count("npm ci"), 2, "the web apps share the root's lockfile")
+        self.assertNotIn("scripts/run test", caches)
+        self.assertNotIn("scripts/run check", caches)
+        self.assertEqual(self.found(), [])
 
     def test_no_app_name_takes_another_workflow(self):
         for app in ("platform", "app"):

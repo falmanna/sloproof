@@ -79,7 +79,7 @@ The tool behind them, and what each stack needs installed, are in
 4. **Open a draft pull request.** The checks run on every push.
 5. **Request review.** The tests of the parts the change touches run, and a person reviews it,
    with `/sloproof-pr-review` if they like. A push after that needs review requested again.
-6. **Merge.** `main` runs every suite in full, and deploys stage.
+6. **Merge.** `main` deploys stage.
 
 ## Why the structure is slop
 

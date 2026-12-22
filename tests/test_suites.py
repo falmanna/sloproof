@@ -513,6 +513,12 @@ class RunTest(unittest.TestCase):
         )
         self.assertIn("no suite e2e; the suites are unit", self.run_cli("--suite", "e2e")[1])
 
+    def test_a_failed_run_ends_the_suite_and_leaves_its_report(self):
+        with mock.patch.object(suites, "_call", side_effect=[0, 3, 0]) as call:
+            code = suites._run_suite(suite(), self.root, [["part"], ["file"], ["related"]])
+        self.assertEqual(code, 3)
+        self.assertEqual([c.args[0] for c in call.call_args_list], [["part"], ["file"]])
+
     def test_services_start_in_a_project_of_their_own_and_are_removed(self):
         (self.root / "compose.yaml").write_text("services: {}\n", encoding="utf-8")
         (self.root / ".env.example").write_text("DB_PASSWORD=test\n", encoding="utf-8")

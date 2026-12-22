@@ -58,8 +58,16 @@ class Suite:
     watch: tuple[str, ...] = ()
     covers: tuple[tuple[str, tuple[str, ...]], ...] = ()
     """Each part's name with the files its tests rely on, as globs from the repository root."""
+    browsers: tuple[str, ...] = ()
+    """The browsers CI installs for Playwright; none named: all of its default ones."""
+    reports: tuple[str, ...] = ()
+    """What CI keeps of a failed run, as paths from the repository root."""
     config: str = "."
     """The directory whose config declares the suite, from the repository root."""
+
+    @property
+    def playwright(self) -> bool:
+        return bool(self.browsers) or any("playwright" in arg for arg in self.command)
 
     @property
     def label(self) -> str:
@@ -97,10 +105,15 @@ def declared(app_dir: Path, root: Path) -> list[Suite]:
         related = _strings(entry, "related", where)
         if related and not any("{source}" in arg for arg in related):
             raise ToolError(f"{where}: `related` is a command with an argument holding {{source}}")
+        browsers = _strings(entry, "browsers", where)
+        if not all(NAME.fullmatch(browser) for browser in browsers):
+            raise ToolError(f"{where}: `browsers` are names Playwright installs, such as chromium")
+        folder = _from_root(prefix, entry.get("dir", "."), where)
+        reports = _strings(entry, "reports", where)
         found.append(
             Suite(
                 name=entry["name"],
-                dir=_from_root(prefix, entry.get("dir", "."), where),
+                dir=folder,
                 command=_strings(entry, "command", where, required=True),
                 paths=_strings(entry, "paths", where, required=True),
                 apps=tuple(_from_root(".", app, where) for app in _strings(entry, "apps", where))
@@ -112,6 +125,8 @@ def declared(app_dir: Path, root: Path) -> list[Suite]:
                 related=related,
                 watch=_strings(entry, "watch", where),
                 covers=_covers(entry, where),
+                browsers=browsers,
+                reports=tuple(_from_root(folder, path, where) for path in reports),
                 config=prefix or ".",
             )
         )
@@ -382,8 +397,9 @@ def _entry_changed(suite: Suite, root: Path) -> bool:
 
 
 def _run_suite(suite: Suite, root: Path, runs: list[list[str]]) -> int:
-    """Each run's exit code, the first that fails, between starting the suite's services and
-    removing them with their data."""
+    """The exit code of the first run that fails, else 0, between starting the suite's services
+    and removing them with their data. A failure ends the suite: Playwright empties its results
+    folder when it starts, so a later run would delete what the failed one left to read."""
     folder = root / suite.dir
     compose = _compose_dir(folder, root) if suite.services else None
     project = re.sub(r"[^a-z0-9_-]+", "-", f"{root.name}-sloproof-tests".lower()).strip("-_")
@@ -393,8 +409,7 @@ def _run_suite(suite: Suite, root: Path, runs: list[list[str]]) -> int:
             compose,
         ):
             raise ToolError(f"{suite.label}: its services did not start")
-        codes = [_call(command, folder) for command in runs]
-        return next((code for code in codes if code), 0)
+        return next((code for command in runs if (code := _call(command, folder))), 0)
     finally:
         if compose:
             _call(_compose(compose, project, "down", "--volumes", "--remove-orphans"), compose)

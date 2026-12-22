@@ -52,23 +52,32 @@ run, and the job summary gets a table per app.
 
 `sync` also writes `sloproof-tests.yml` when an app or the root declares test suites
 (`[[tests]]`). It runs when a pull request's review is requested (`review_requested`,
-`ready_for_review`), never on a draft, on every push to `main`, and weekly. Its first job runs
+`ready_for_review`), never on a draft, or when started by hand. Its first job runs
 `sp test <app> --changed --reached` for each app; each suite then gets a job of its own, which a
 change that misses the suite skips (a skipped job passes, so each can be required): it sets up the
-toolchain of the directory the suite runs in, and Playwright's browsers when it runs Playwright,
+toolchain of the directory the suite runs in, and the browsers it names when it runs Playwright,
 and runs `sp test <app> --suite <name> --changed`. On a pull request, that is only the tests of the
 parts the change touches, the test files it changes and, where the suite names its runner's
-`related` command, the tests that import the other code it changes; on `main` and weekly, every suite in full,
-for what choosing the parts missed. A push after review is requested leaves the new commit
-without the required results, so it merges only once review is requested again. An app lists in
+`related` command, the tests that import the other code it changes. When the suite fails,
+the run keeps its `reports` for 7 days. A push after review is requested leaves the new commit
+without the required results, so it merges only once review is requested again. Another reviewer
+added to a commit waits for the run under way, then runs only the suites that have not passed on
+it. An app lists in
 `[ci] watch` the shared code it builds on, so a change there runs its suites; a suite's own
 `watch` runs that suite alone. A suite's `covers` links code in any stack or folder to the parts
 whose tests rely on it; with it, code no part holds runs none of the suite, and a notice on the
 run names that code. The suites run with `.env.example`'s values and no secret: an outside system
 a test reaches is a fake in the compose file.
 
+Where an app installs with npm, pnpm, Yarn or Flutter, `sync` writes `sloproof-caches.yml` too: it
+installs the packages on `main` when a lockfile changes there, and runs no check or test. A pull
+request can read the package cache `main` saved, never another pull request's. GitHub deletes a
+cache nothing read for 7 days; start the workflow by hand to save it again.
+
 A hand-written workflow (`[ci] workflows = false`) runs the same command, `sp test <app>
---changed`, when review is requested.
+--changed`, when review is requested. Tests at any other time, such as every suite before a
+release, are a workflow the repository writes and keeps beside the generated one: `sp test <app>`,
+without `--changed`, runs each suite in full.
 
 A repository that does not carry the skill can call the root [`action.yml`](../../../action.yml)
 instead, after setting up the app's toolchain:
