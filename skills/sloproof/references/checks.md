@@ -43,7 +43,7 @@ come from [deslop-please](https://github.com/deterministic-machines/deslop-pleas
 
 `sync` writes one workflow per app. Its first job runs `sp changed <app>`; when the change
 reaches the app (its files, the lockfiles and base configs above it that `[ci] shared` names, its workflow, the skill, `[ci] watch`), or the first job
-fails, the second job sets up the app's toolchain, caches the pinned linters and runs
+fails, the second job sets up the app's toolchain and runs
 `sp check <app>`; otherwise it is skipped, which counts as passing, so it can be required. The platform
 workflow runs on every pull request with the full history, again when its title or description
 is edited, and weekly for new advisories. Findings over the baseline are annotated on their lines
@@ -68,11 +68,6 @@ it. An app lists in
 whose tests rely on it; with it, code no part holds runs none of the suite, and a notice on the
 run names that code. The suites run with `.env.example`'s values and no secret: an outside system
 a test reaches is a fake in the compose file.
-
-Where an app installs with npm, pnpm, Yarn or Flutter, `sync` writes `sloproof-caches.yml` too: it
-installs the packages on `main` when a lockfile changes there, and runs no check or test. A pull
-request can read the package cache `main` saved, never another pull request's. GitHub deletes a
-cache nothing read for 7 days; start the workflow by hand to save it again.
 
 A hand-written workflow (`[ci] workflows = false`) runs the same command, `sp test <app>
 --changed`, when review is requested. Tests at any other time, such as every suite before a
