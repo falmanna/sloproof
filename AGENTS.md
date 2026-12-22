@@ -32,6 +32,9 @@ repository that installs them; nothing else is.
   config or its files; every convention a check relies on is a default with a config key, and a
   run can override any of them (`--set`). Never name a repository, an app or its folders in the
   skill.
+- **Every stack or none.** What sloproof supports works equally on every stack, each through its own
+  tools; what only some stacks would get, such as caching their packages in CI, is left to each
+  repository.
 - **The same command locally and in CI.** A workflow sets up the app's toolchain and calls
   `sloproof check`; it never runs a check of its own. What fails in CI fails on a
   laptop.
