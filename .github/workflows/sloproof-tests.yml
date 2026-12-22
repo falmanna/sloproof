@@ -5,10 +5,6 @@ name: Sloproof / tests
 on:
   pull_request:
     types: [ready_for_review, review_requested]
-  push:
-    branches: [main]
-  schedule:
-    - cron: "41 2 * * 2"  # every suite in full, for what choosing the parts missed
   workflow_dispatch:
 
 permissions:

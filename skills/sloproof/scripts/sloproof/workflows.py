@@ -137,8 +137,8 @@ def _tests_workflow(
     skill: str, root: Path, found: list[tuple[str, suites.Suite]], configs: dict[str, dict]
 ) -> str:
     """One job per suite, after a first job that says which suites the change reaches. It runs
-    when a pull request's review is requested, never on a draft, and every suite in full on
-    `main` and weekly, where a change's parts could not show a break between them."""
+    before a merge, when a pull request's review is requested, never on a draft; a repository
+    that wants its suites run at another time writes that workflow itself."""
     outputs, jobs = [], []
     for app, suite in found:
         key = f"test-{_dashed(app)}-{suite.name}"
@@ -155,10 +155,6 @@ name: Sloproof / tests
 on:
   pull_request:
     types: [ready_for_review, review_requested]
-  push:
-    branches: [main]
-  schedule:
-    - cron: "41 2 * * 2"  # every suite in full, for what choosing the parts missed
   workflow_dispatch:
 
 permissions:

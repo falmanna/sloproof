@@ -98,7 +98,8 @@ Add the agreed dev dependencies, then run `sp sync`, with `--move-claude-md` whe
 to move `CLAUDE.md` now. It writes the shared `AGENTS.md` sections, a `CLAUDE.md` importing each
 where there is none, and the workflows unless `[ci] workflows` is off. To fold an `AGENTS.md`
 in, cut from its own text what the shared section or a check already says. Delete the
-hand-written workflows and test steps the generated ones replace; `tamper` reports each
+hand-written workflows and test steps the generated ones replace, never one that runs tests at
+another time than before a merge (a release, a schedule); `tamper` reports each
 (`ci-tests-removed`), and the user's CI answer is their yes, so once `tamper` reports
 only those, accept them with `sp check . --only tamper --update`.
 

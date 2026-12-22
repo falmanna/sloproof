@@ -255,7 +255,12 @@ class SyncTest(unittest.TestCase):
         (self.root / "e2e/package.json").write_text("{}", encoding="utf-8")
         self.assertIn(".github/workflows/sloproof-tests.yml", sync.write(self.root))
         tests = (self.root / ".github/workflows/sloproof-tests.yml").read_text(encoding="utf-8")
-        self.assertIn("    types: [ready_for_review, review_requested]\n  push:\n", tests)
+        self.assertIn(
+            "on:\n  pull_request:\n    types: [ready_for_review, review_requested]\n"
+            "  workflow_dispatch:\n\n",
+            tests,
+            "tests run before a merge, never after one or on a schedule",
+        )
         self.assertIn("      test-apps-web-vitest: ${{ steps.apps-web.outputs.vitest }}\n", tests)
         self.assertIn("run test apps/web --changed --reached\n", tests)
         self.assertIn(
