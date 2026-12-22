@@ -92,7 +92,6 @@ class SyncTest(unittest.TestCase):
                 ".github/workflows/sloproof-app-apps-backend.yml",
                 ".github/workflows/sloproof-app-apps-mobile.yml",
                 ".github/workflows/sloproof-app-apps-web.yml",
-                ".github/workflows/sloproof-caches.yml",
                 ".github/workflows/sloproof.yml",
             ],
         )
@@ -114,7 +113,6 @@ class SyncTest(unittest.TestCase):
             "run: python3 .claude/skills/sloproof/scripts/run check apps/web",
             web,
         )
-        self.assertIn("hashFiles('.claude/skills/sloproof/assets/tools.toml')", web)
         mobile = (self.root / ".github/workflows/sloproof-app-apps-mobile.yml").read_text(
             encoding="utf-8"
         )
@@ -138,7 +136,6 @@ class SyncTest(unittest.TestCase):
             [
                 (".github/workflows/sloproof-app-apps-api.yml", "stale-workflow"),
                 (".github/workflows/sloproof-app-apps-mobile.yml", "orphan-workflow"),
-                (".github/workflows/sloproof-caches.yml", "orphan-workflow"),
             ],
         )
         sync.write(self.root)
@@ -178,8 +175,19 @@ class SyncTest(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn("run: pnpm install --frozen-lockfile", workflow)
-        self.assertIn("cache-dependency-path: ./pnpm-lock.yaml", workflow)
         self.assertIn("package_json_file: ./package.json", workflow)
+
+    def test_no_stack_caches_its_packages_or_tools(self):
+        for lock in ("package-lock.json", "apps/web/yarn.lock"):
+            (self.root / lock).write_text("{}", encoding="utf-8")
+        sync.write(self.root)
+        for workflow in (self.root / ".github/workflows").glob("*.yml"):
+            text = workflow.read_text(encoding="utf-8")
+            self.assertNotIn("actions/cache", text, workflow.name)
+            self.assertNotRegex(text, r"\n +cache: ", workflow.name)
+            self.assertEqual(
+                text.count("setup-node@"), text.count("package-manager-cache: false"), workflow.name
+            )
 
     def test_a_root_app_leaves_out_shared_and_stack_rules_in_one_list(self):
         (self.root / ".sloproof").mkdir()
@@ -322,29 +330,6 @@ class SyncTest(unittest.TestCase):
         config.write_text(f'stack = "react"\n{unsafe}', encoding="utf-8")
         with self.assertRaisesRegex(ToolError, "`browsers` are names"):
             sync.write(self.root)
-
-    def test_main_saves_the_packages_of_each_lockfile_once(self):
-        for path in ("package-lock.json", "e2e/package-lock.json", "e2e/package.json"):
-            (self.root / path).parent.mkdir(exist_ok=True)
-            (self.root / path).write_text("{}", encoding="utf-8")
-        (self.root / "apps/shop/.sloproof").mkdir(parents=True)
-        (self.root / "apps/shop/.sloproof/config.toml").write_text(
-            'stack = "vue"\n[[tests]]\nname = "e2e"\ndir = "../../e2e"\n'
-            'command = ["npx", "playwright", "test"]\npaths = ["tests/**"]\n',
-            encoding="utf-8",
-        )
-        sync.write(self.root)
-        path = self.root / ".github/workflows/sloproof-caches.yml"
-        caches = path.read_text(encoding="utf-8")
-        self.assertIn(
-            '    paths:\n      - "apps/mobile/pubspec.lock"\n      - "package-lock.json"\n'
-            '      - "e2e/package-lock.json"\n      - ".github/workflows/sloproof-caches.yml"\n',
-            caches,
-        )
-        self.assertEqual(caches.count("npm ci"), 2, "the web apps share the root's lockfile")
-        self.assertNotIn("scripts/run test", caches)
-        self.assertNotIn("scripts/run check", caches)
-        self.assertEqual(self.found(), [])
 
     def test_no_app_name_takes_another_workflow(self):
         for app in ("platform", "app"):
