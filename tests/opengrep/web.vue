@@ -38,5 +38,18 @@ async function load(url: string, init: RequestInit) {
   await fetch(url, { ...init, method: "POST" });
   // ok: call-without-timeout-vue
   // once fetch(url) resolves, the page shows it
+  // ruleid: call-without-timeout-vue
+  await window.fetch(
+    "https://api.example.com/orders", // every order
+    { method: "POST" },
+  );
+  // ok: call-without-timeout-vue
+  await fetch("https://api.example.com/orders", {
+    signal: AbortSignal.timeout(5000), // five seconds
+  });
+  // ruleid: call-without-timeout-vue
+  const slow = axios.create({ baseURL: path(url) });
+  // ok: call-without-timeout-vue
+  return [slow, axios.create({ baseURL: path(url), timeout: 5000 }), axios.create(config)];
 }
 </script>

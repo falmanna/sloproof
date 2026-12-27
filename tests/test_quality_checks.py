@@ -353,6 +353,28 @@ class OpengrepRulesTest(unittest.TestCase):
         self.assertNotIn(("src/notes/index.ts", "barrel-file"), react)
         self.assertNotIn(("src/features/jobs/server/index.ts", "barrel-file"), react)
 
+    def test_a_call_in_a_test_needs_no_timeout(self):
+        calls = {
+            "odoo": (
+                "sale_x/{}a.py",
+                "import urllib.request\nurllib.request.urlopen(url)\n",
+                "tests/",
+            ),
+            "laravel": ("{}Pay.php", "<?php\n$a = new \\GuzzleHttp\\Client();\n", "tests/"),
+            "node": ("{}pay.ts", "await fetch(url);\n", "tests/"),
+            "flutter": ("{}pay.dart", "final a = await http.get(url);\n", "integration_test/"),
+        }
+        source = {"laravel": "app/", "node": "src/", "flutter": "lib/"}
+        for stack, (path, text, tests) in calls.items():
+            with self.subTest(stack), tempfile.TemporaryDirectory() as tmp:
+                code = path.format(source.get(stack, ""))
+                for file in (code, path.format(tests), "sale_x/__manifest__.py"):
+                    (Path(tmp) / file).parent.mkdir(parents=True, exist_ok=True)
+                    (Path(tmp) / file).write_text(text, encoding="utf-8")
+                (Path(tmp) / "sale_x/__manifest__.py").write_text("{}\n", encoding="utf-8")
+                found = [(d.path, d.rule) for d in opengrep.check(App(Path(tmp), stack))]
+                self.assertEqual(found, [(code, "call-without-timeout")])
+
     def test_each_stack_scans_only_its_own_source(self):
         files = {
             ".sloproof/config.toml": (

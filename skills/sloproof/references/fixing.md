@@ -79,7 +79,7 @@ Per kind of finding, the question to answer before writing code:
 | `vulnerabilities` (an advisory id) | Upgrade the package to the fixed version (or the direct dependency that pulls it in), on a branch of its own, and run the app's E2E tests. |
 | `secrets` | Move the value to an environment variable, listed in `.env.example`, never printing or repeating it, and tell the user to rotate it: it stays in the history. A public client key (Firebase or Maps) goes in the baseline, with the user's approval. |
 | `misconfig` (`DS-…` in Dockerfiles; other Trivy ids in infrastructure files) | Do what the message says, in the file it names; for `DS-0002`, create a user and switch to it after the steps that need root. |
-| `test-not-run` | Which suite runs the test? Add its `paths` to that suite, or declare the suite under `[[tests]]` in the config of the app it tests (the stack's runner, the services it needs: [config.md](config.md)) and run it with `sp test`. A test that no longer fits any flow is the user's to delete. |
+| `test-not-run` | Which suite runs the test? Add its `paths` to that suite, or declare the suite under `[[tests]]` in the config of the app it tests (the stack's runner, the services it needs: [config.md](config.md)) and run it with `sp test`. A test that proves no case of its own is the user's to delete. |
 | `test-in-two-suites`, `suite-without-tests` | Narrow or fix the suites' `paths` until each test file sits in exactly one. |
 | `cover-without-files` | Find where the files went (`git log --follow`) and name them there, or remove the pattern if they were deleted. |
 | `cover-without-tests` | Is the part's name spelled as its tests' tag or folder is? Match them. A part whose tests were deleted goes from `covers`. |

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import re
 
-from .. import agents, changes, suites
+from .. import changes, suites
 from ..context import App
 from ..diagnostics import Diagnostic
 from . import testing
@@ -26,7 +26,7 @@ from . import testing
 INPUT = r"[^)\n]{0,80}\b(?:environ|time|sleep|now|utcnow|today|random|uuid4)\b"
 MOCKS = {
     testing.SCRIPT: r"\b(?:vi|jest)\.(?:do)?[mM]ock\(",
-    testing.PYTHON: rf"(?<![\w.])(?:mock\.|self\.)?patch(?:\.object|\.multiple)?\((?!{INPUT})"
+    testing.PYTHON: rf"(?<![\w.])(?:(?:unittest\.)?mock\.|mocker\.|self\.)?patch(?:\.object|\.multiple)?\((?!{INPUT})"
     r"|\b(?:Magic|Async)?Mock\(",
     testing.PHP: r"\bMockery::(?:mock|spy)\("
     r"|->(?:createMock|createPartialMock|createStub|getMockBuilder|mock|partialMock|spy)\(",
@@ -35,17 +35,14 @@ MOCKS = {
 
 
 def check(app: App) -> list[Diagnostic]:
-    base = changes.merge_base(app)
     extra = app.section("tamper").get("tests", [])
-    read = []
-    for old, new in [*changes.modified(app, base), *((p, p) for p in changes.added(app, base))]:
-        if not any(path and testing.is_test(path, extra) for path in (old, new)):
-            continue
-        if new and not (app.dir / new).is_file():
-            continue  # not a file of the repository's: a submodule, or one deleted since
-        after = (app.dir / new).read_text(encoding="utf-8", errors="replace") if new else ""
-        read.append((new or old, changes.show(app, base, old), after))
-    return tests_grew(read, _declared(app)) + mocks_added(read)
+    read = [
+        (new or old, before, after)
+        for old, new, before, after in changes.texts(app)
+        if any(path and testing.is_test(path, extra) for path in (old, new))
+    ]
+    declared = [suite for _, suite in suites.everywhere(app.dir)]
+    return tests_grew(read, declared) + mocks_added(read)
 
 
 def tests_grew(read: list[tuple[str, str, str]], declared: list[suites.Suite]) -> list[Diagnostic]:
@@ -83,8 +80,3 @@ def _mocks(path: str, text: str) -> int:
 
 def _suite(path: str, declared: list[suites.Suite]) -> str:
     return next((f"`{s.label}`" for s in declared if s.owns(path) is not None), "no suite")
-
-
-def _declared(app: App) -> list[suites.Suite]:
-    folders = dict.fromkeys([".", *agents.app_configs(app.dir)])
-    return [suite for folder in folders for suite in suites.declared(app.dir / folder, app.dir)]

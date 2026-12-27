@@ -40,9 +40,14 @@ name = "pest"                         # unique in the app
 command = ["vendor/bin/pest"]         # the app's own command, run from `dir`
 paths = ["tests/**"]                  # the files it owns, from `dir`: a changed test file runs alone, any other file here (a fixture) runs the whole suite
 files = ["{file}"]                    # how to run some test files: an argument holding {file} is repeated per file
+services = ["db"]                     # compose services started first in a project of their own, with `.env.example`'s values, and removed with their data after
+
+[[tests]]
+name = "unit"
+command = ["npx", "vitest", "run"]
+paths = ["src/**/*.test.*"]
 related = ["npx", "vitest", "related", "--run", "{source}"]   # the runner's own command for the tests that import some files (Jest: ["npx", "jest", "--findRelatedTests", "--passWithNoTests", "{source}"]): code under the source root but outside every part runs it in place of the whole suite
 every-push = true                     # CI runs it with the app's checks on every push (default: once review is requested); for a quick suite that needs no `services`, browser or `dir`
-services = ["db"]                     # compose services started first in a project of their own, with `.env.example`'s values, and removed with their data after
 
 [[tests]]
 name = "e2e"
@@ -149,7 +154,7 @@ severity = ["HIGH", "CRITICAL"]       # vulnerabilities and misconfig at these l
 exclude = ["docs/samples/**"]         # paths Trivy does not read
 
 [tamper]
-tests = ["**/*.cy.ts", "qa/**"]       # test files for tamper, suites and test-code, added to tests/, test_*.py, *Test.php, *.test.*, *.spec.*, *_test.dart, e2e/
+tests = ["**/*.cy.ts", "qa/**"]       # test files for tamper, suites, test-code and test-growth, added to tests/, test_*.py, *Test.php, *.test.*, *.spec.*, *_test.dart, e2e/
 
 [handover]
 merge = "squash"                      # how pull requests merge: squash (only the title lands, so only it is read), merge or rebase (each commit is read)

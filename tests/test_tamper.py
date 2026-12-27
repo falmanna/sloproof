@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from sloproof import changes, hotspots
-from sloproof.checks import STACKS, configs, growth, tamper
+from sloproof.checks import STACKS, configs, tamper
 from sloproof.cli import main
 from sloproof.context import App, stacks_dir
 from sloproof.diagnostics import Diagnostic, ToolError
@@ -107,25 +107,6 @@ class TamperTest(unittest.TestCase):
                 ("tests/Feature/ReportTest.php", "test-focused"),
             ],
         )
-
-    def test_tests_and_mocks_a_change_adds_are_shown(self):
-        self.write(
-            ".sloproof/config.toml",
-            '[[tests]]\nname = "odoo"\ncommand = ["x"]\npaths = ["addons/**"]\n',
-        )
-        # Built from parts, so this file holds no mock for the check to count.
-        mocked = "\n\ndef test_c():\n    with mock." + 'patch("report.total"):\n        assert 1\n'
-        clock = "\n\ndef test_d():\n    with mock." + 'patch("time.time"):\n        assert 1\n'
-        self.write("addons/report/tests/test_totals.py", PYTEST + mocked + clock)
-        found = growth.check(App(self.root, "platform"))
-        self.assertEqual([d.rule for d in found], ["tests-grew", "mocks-added"])
-        self.assertIn("from 2 to 4 tests, in `odoo`", found[0].message)
-        self.assertIn("from 0 to 1 mocks", found[1].message)
-
-    def test_a_moved_test_is_no_growth(self):
-        (self.root / "addons/report/tests/test_other.py").unlink()
-        self.write("addons/report/tests/test_moved.py", PYTEST)
-        self.assertEqual(growth.check(App(self.root, "platform")), [])
 
     def test_a_test_config_that_leaves_tests_out(self):
         self.write(
@@ -497,6 +478,26 @@ class ChangeScopeTest(unittest.TestCase):
         self.assertFalse(self.reaches(), "another app")
         self.write("apps/web/src/b.ts", "new\n")
         self.assertTrue(self.reaches(), "a new file in the app")
+
+    def test_what_reaches_a_suite_that_runs_beside_the_checks_reaches_the_app(self):
+        entry = '\n[[tests]]\nname = "unit"\ncommand = ["x"]\npaths = ["src/**"]\n'
+        links = {
+            "watch": 'watch = ["packages/money/**"]\n',
+            "apps": 'apps = ["apps/web", "packages/money"]\n',
+            "covers": 'parts = ["{part}"]\n[tests.covers]\nsrc = ["packages/money/**"]\n',
+        }
+        for key, link in links.items():
+            for pushed in ("true", "false"):
+                with self.subTest(key, every_push=pushed):
+                    text = f'stack = "react"\n{entry}every-push = {pushed}\n{link}'
+                    self.write("apps/web/.sloproof/config.toml", text)
+                    self.write("apps/web/src/a.test.ts", "test('a', () => {});\n")
+                    TamperTest.git(self, "add", "-A")
+                    TamperTest.git(self, "commit", "-qm", "suite")
+                    TamperTest.git(self, "branch", "-f", "main")
+                    self.assertFalse(self.reaches())
+                    self.write("packages/money/round.ts", f"{key} {pushed}\n")
+                    self.assertEqual(self.reaches(), pushed == "true")
 
     def test_files_above_the_app_its_workflow_and_watched_paths_reach_it(self):
         self.write("README.md", "y\n")

@@ -12,7 +12,7 @@ rules a pattern can see, per language:
 - `test-retry`: a failed test run again until it passes, in the test or in the runner's config,
   which hides that it is flaky;
 - `test-markup-selector`, `test-unretried-assertion`: a Playwright selector that names a class, an
-  id, nesting or XPath, and an assertion on a value read once from the page: they tie the test to
+  id, a child or XPath, and an assertion on a value read once from the page: they tie the test to
   how the screen is built and timed instead of what the user sees.
 
 Unlike `tamper`, which reads what a change does to the tests, it reads them all, so the tests a
@@ -34,30 +34,58 @@ TEST_PATH = re.compile(
     r"(^|/)(tests?|e2e|integration_test|__tests__)/|" + changes.TEST_FILE.pattern
 )
 SCRIPT, PYTHON, PHP, DART = r"\.[cm]?[jt]sx?$", r"\.py$", r"\.php$", r"\.dart$"
-NAMED = r"(?<![\w.$>])(?:it|test)(?:\.(?:only|skip|todo|fixme|each\([^)]*\)))?\(\s*[`'\"]([^`'\"]+)"
+TITLE = r"(?:<[^>(]*>)?\(\s*(?:\"([^\"\n]+)|'([^'\n]+)|`([^`]+))"
+NAMED = (
+    r"(?<![\w.$>])(?:it|test)(?:\.(?:only|skip|todo|fixme|concurrent|sequential|"
+    r"each(?:\s*`[^`]*`|(?:<[^>(]*>)?\((?:[^()]|\((?:[^()]|\([^()]*\))*+\))*+\))))*" + TITLE
+)
 """A test opened by a call that names it, in Pest, Jest, Vitest, Playwright and Dart."""
 TEST_CASES = {
     PYTHON: r"^\s*(?:async\s+)?def\s+(test\w*)",
-    PHP: r"(?:#\[[\w\\]*\bTest\]|\*\s*@test\b)[^{]*?\bfunction\s+(\w+)\s*\("
-    r"|function\s+(test\w*)\s*\(|" + NAMED,
+    PHP: r"(?:#\[(?:[^\]]*[\\,\s])?Test\b[^\]]*\]|\*\s*@test\b)[^{]*?\bfunction\s+(\w+)\s*\("
+    r"|(?<!private )(?<!protected )(?<!private static )(?<!protected static )"
+    r"function\s+(test\w*)\s*\(|" + NAMED,
     SCRIPT: NAMED,
-    DART: NAMED + r"|\b(?:testWidgets|patrolTest)\(\s*['\"]([^'\"]+)",
+    DART: NAMED + r"|\b(?:testWidgets|patrolTest|blocTest)" + TITLE,
 }
+FIXTURE = re.compile(
+    r"@[\w.]*fixture\b(?:\([^)]*\))?[^\n]*\n(?:[ \t]*@[^\n]*\n)*[ \t]*(?:async\s+)?def\s+\w+"
+)
+"""A pytest fixture, which is no test whatever its name."""
 ASSERTION = re.compile(
-    r"\bassert\b|\w*(?i:assert|expect|verify)\w*\s*[(<]|\b(?:raises|warns|fail|start_tour)\s*\("
-    r"|\.should\s*\(|\bshould(?:Not)?(?:Receive|HaveReceived)\s*\("
-    r"|->throws(?:If|Unless)?\("  # Pest
+    r"\bassert\b|(?i:assert|expect|verify)\w*\s*[(<]"
+    r"|\b(?:raises|warns|fail|start_tour|browser_js)\s*\("
+    r"|\.should\s*[(.]|\bshould(?:Not)?(?:Receive|HaveReceived)\s*\("
+    r"|->throws(?:If|Unless|NoExceptions)?\("  # Pest
+    r"|\bcy\.contains\(|\bfind(?:All)?By\w+\("  # Cypress and Testing Library fail without a match
+    r"|\bexpect:"  # Dart's `blocTest`
 )
 HELPERS = {
     PYTHON: r"^[ \t]*(?:async\s+)?def\s+(\w+)",
     PHP: r"\bfunction\s+(\w+)\s*\(",
-    SCRIPT: r"\bfunction\s+(\w+)\s*\("
+    SCRIPT: r"\bfunction\s+(\w+)\s*(?:<[^>(]*>)?\("
+    r"|^[ \t]+(?:async\s+)?(?!(?:if|for|while|switch|catch|function|return)\b)(\w+)"  # a method
+    r"\s*\([^()]*\)\s*(?::[^={\n]+)?\{"
     r"|\bconst\s+(\w+)\s*=\s*(?:async\s*)?(?:\([^()]*\)|\w+)\s*(?::[^=\n]+)?=>",
     DART: r"^[ \t]*[\w<>?, ]+[>?\w]\s+(?!if\b)(\w+)\([^()]*\)\s*(?:async\s*)?(?:\{|=>)",
 }
 
-OVER_30S = r"(?!30_?000\b)(?:[3-9]\d|\d{3,})_?\d{3}\b"
+BLOCK = re.compile(
+    r"^[ \t]*(?:(?:export|default|abstract|final|sealed)\s+)*class\s"
+    r"|^[ \t]*(?:test\.)?(?:describe|context|group)\b[\w.]*\(",
+    re.MULTILINE,
+)
+"""What holds tests, and so ends the test or the function above it."""
+
+OVER_30S = (
+    r"(?:(?!30_?000\b)(?:[3-9]\d_?\d{3}|\d{3}_?\d{3}|\d{1,3}_\d{3}_\d{3}|\d{7,})\b"
+    r"|(?:3[1-9]|[4-9]\d|\d{3,})\s*\*\s*1_?000\b|\d+\s*\*\s*60\s*\*\s*1_?000\b)"
+)
 """More than 30,000 milliseconds, all a Playwright test has by default."""
+WITHIN_30S = r"\(\s*(?:const\s+)?Duration\(\s*seconds:\s*(?:[12]?\d|30)\s*\)"
+"""No more than a Dart test's default."""
+ARGUMENTS = r"(?:[^()]|\([^()]*\))*"
+"""A call's arguments, up to its own closing bracket."""
 MESSAGES = {
     "test-without-assertion": "`{}` asserts nothing: assert what the user and the data end up with",
     "test-fixed-wait": "a fixed wait: wait for what shows the step is done",
@@ -89,12 +117,27 @@ IN_TESTS = [  # the files' language, the rule, and what breaks it in them
     (
         SCRIPT,
         "test-long-timeout",
-        r"\btest\.(?:setTimeout|slow)\(|\bjest\.setTimeout\(|\btimeout:\s*" + OVER_30S,
+        r"\btest\.slow\(|\btimeout:\s*"
+        + OVER_30S
+        + r"|\b(?:test|jest)\.setTimeout\(\s*(?:0\s*\)|[A-Za-z_]|"
+        + OVER_30S
+        + ")",
     ),
-    # Odoo's tours: the default is 60 seconds.
-    (PYTHON, "test-long-timeout", r"\b(?:start_tour|browser_js)\([^)]*\btimeout\s*="),
-    (PHP, "test-long-timeout", r"->waitFor\w*\([^;]*,\s*(?:3[1-9]|[4-9]\d|\d{3,})\s*\)"),  # Dusk
-    (DART, "test-long-timeout", r"@Timeout\(|\btimeout:\s*(?:const\s+)?Timeout\b"),
+    (  # Odoo's tours: the default is 60 seconds
+        PYTHON,
+        "test-long-timeout",
+        rf"\b(?:start_tour|browser_js)\({ARGUMENTS}\btimeout\s*=\s*(?:6[1-9]|[7-9]\d|\d{{3,}})\b",
+    ),
+    (  # Dusk
+        PHP,
+        "test-long-timeout",
+        rf"->waitFor\w*\({ARGUMENTS},\s*(?:3[1-9]|[4-9]\d|\d{{3,}})\s*\)",
+    ),
+    (
+        DART,
+        "test-long-timeout",
+        rf"(?:@|\btimeout:\s*(?:const\s+)?)Timeout\b(?!{WITHIN_30S})",
+    ),
     (
         SCRIPT,
         "test-retry",
@@ -114,23 +157,40 @@ IN_TESTS = [  # the files' language, the rule, and what breaks it in them
         SCRIPT,
         "test-unretried-assertion",
         r"expect\(\s*(?:await\s+[^;\n]*?\.(?:textContent|innerText|innerHTML|inputValue|getAttribute"
-        r"|isVisible|isHidden|isChecked|isEditable|allTextContents|allInnerTexts)\(|await\s+page\.title\("
+        r"|isVisible|isHidden|isChecked|isEditable|isEnabled|isDisabled|allTextContents|allInnerTexts)\(|await\s+page\.title\("
         r"|page\.url\(\))",
     ),
 ]
+PYTEST_CONFIG = r"(^|/)(pytest\.ini|tox\.ini|setup\.cfg|pyproject\.toml)$"
+DART_CONFIG = r"(^|/)dart_test\.yaml$"
 IN_CONFIGS = [  # the same for the runners' config files
     (
-        r"(^|/)(playwright|vitest|jest)\.config\.[cm]?[jt]s$",
+        r"(^|/)(playwright|vitest|vite|jest|cypress)\.config\.[cm]?[jt]s$",
         "test-retry",
-        r"\bretr(?:y|ies):\s*[^,}\n]*[1-9]",
+        r"\bretr(?:y|ies):\s*(?:\{\s*)?[^,}\n]*[1-9]",
     ),
-    (r"(^|/)(pytest\.ini|tox\.ini|setup\.cfg|pyproject\.toml)$", "test-retry", r"--reruns\b"),
-    (r"(^|/)dart_test\.yaml$", "test-retry", r"\bretry:\s*[1-9]"),
+    (
+        r"(^|/)(vitest|vite|jest)\.config\.[cm]?[jt]s$",
+        "test-long-timeout",
+        r"\b(?:testTimeout|hookTimeout):\s*" + OVER_30S,
+    ),
+    (PYTEST_CONFIG, "test-retry", r"--reruns\b"),
+    (DART_CONFIG, "test-retry", r"\bretry:\s*[1-9]"),
+    (
+        DART_CONFIG,
+        "test-long-timeout",
+        r"\btimeout:\s*(?!(?:(?:[12]?\d|30)s|1x|0?\.\d+x)\s*$)\S",
+    ),
 ]
 CONFIG = re.compile("|".join(files for files, *_ in IN_CONFIGS))
 CODE = re.compile("|".join(TEST_CASES))
-COMMENT = re.compile(r"^[ \t]*(?://|#(?!\[)).*$", re.MULTILINE)
-"""A line that is only a comment, in any of the languages; `#[Test]` is a PHP attribute."""
+COMMENT = re.compile(
+    r"^[ \t]*(?:(?://|#(?!\[)).*$|/\*(?!(?:[^*]|\*(?!/))*@test\b)(?:[^*]|\*(?!/))*\*/)",
+    re.MULTILINE,
+)
+"""A line or a block that is only a comment, in any of the languages; `#[Test]` and `@test` mark a
+PHP test."""
+CALL = re.compile(r"\b(\w+)\s*(?:<[^>(]*>)?\(")
 
 
 @dataclass(frozen=True)
@@ -163,12 +223,12 @@ def check(app: App) -> list[Diagnostic]:
 def broken_rules(path: str, text: str) -> list[Diagnostic]:
     """What one test file, or a runner's config, breaks."""
     config = CONFIG.search(path)
-    text = COMMENT.sub("", text)
+    text = _code(text)
     found = [
         Diagnostic(path, rule, MESSAGES[rule], line_of(text, match.start()))
         for files, rule, broken in (IN_CONFIGS if config else IN_TESTS)
         if re.search(files, path)
-        for match in re.finditer(broken, text)
+        for match in re.finditer(broken, text, re.MULTILINE)
     ]
     if not config:
         rule = "test-without-assertion"
@@ -180,33 +240,42 @@ def broken_rules(path: str, text: str) -> list[Diagnostic]:
 
 
 def without_assertion(path: str, text: str) -> list[Case]:
-    """The tests that assert nothing, themselves or through a function of the file that asserts."""
+    """The tests that assert nothing, themselves or through functions of the file that assert."""
     tests, helpers = _read(path, text)
-    asserting = [re.escape(helper.name) for helper in helpers if ASSERTION.search(helper.text)]
-    calls = re.compile(rf"\b(?:{'|'.join(asserting)})\s*\(") if asserting else None
+    asserting = {helper.name for helper in helpers if ASSERTION.search(helper.text)}
+    called = {helper.name: set(CALL.findall(helper.text)) for helper in helpers}
+    while more := {name for name, calls in called.items() if calls & asserting} - asserting:
+        asserting |= more
     return [
         test
         for test in tests
-        if not ASSERTION.search(test.text) and not (calls and calls.search(test.text))
+        if not ASSERTION.search(test.text) and asserting.isdisjoint(CALL.findall(test.text))
     ]
 
 
 def cases(path: str, text: str) -> list[Case]:
     """The file's tests, as its language writes them; one commented out is gone."""
-    return _read(path, COMMENT.sub("", text))[0]
+    return _read(path, _code(text))[0]
 
 
 def _read(path: str, text: str) -> tuple[list[Case], list[Case]]:
-    """The file's tests and its functions, each with its text up to the next one no deeper than
-    it."""
+    """The file's tests and its functions, each with its text up to the next one, or the next
+    class or group of tests, no deeper than it."""
     language = next((files for files in TEST_CASES if re.search(files, path)), None)
     if language is None:
         return [], []
-    tests = list(re.finditer(TEST_CASES[language], text, re.MULTILINE))
+    fixtures = {match.end() for match in FIXTURE.finditer(text)}
+    found = re.finditer(TEST_CASES[language], text, re.MULTILINE)
+    tests = [match for match in found if match.end() not in fixtures]
     helpers = list(re.finditer(HELPERS[language], text, re.MULTILINE))
-    ends = sorted({match.end() for match in (*tests, *helpers)})
+    ends = sorted({match.end() for match in (*tests, *helpers, *BLOCK.finditer(text))})
     starts = [(end, _indent(text, end)) for end in ends]
     return [_case(text, m, starts) for m in tests], [_case(text, m, starts) for m in helpers]
+
+
+def _code(text: str) -> str:
+    """The text without its comments, every line where it was."""
+    return COMMENT.sub(lambda comment: "\n" * comment[0].count("\n"), text)
 
 
 def _case(text: str, match: re.Match[str], starts: list[tuple[int, int]]) -> Case:

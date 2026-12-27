@@ -96,13 +96,12 @@ rules:
           - pattern-not: "axios.create({..., ...$REST, ...})"
 
   - id: call-without-timeout-vue
-    message: "This network call has no limit on how long it waits, so a server that never answers holds this code forever: give `fetch` a `signal` (`AbortSignal.timeout(ms)`)."
+    message: "This network call has no limit on how long it waits, so a server that never answers holds this code forever: give `fetch` a `signal` (`AbortSignal.timeout(ms)`), and an axios client a `timeout`."
     severity: ERROR
     languages: [regex]
     paths:
       include: ["*.vue"]
-    patterns:
-      # What `call-without-timeout` finds elsewhere, in a `<script>` block: a call whose brackets
-      # hold no `signal` and no spread, and whose options are not a variable.
-      - pattern-regex: '(?<![\w$.])(?<!function )fetch(?!\([^;{}]*,\s*[\w$.]+\s*\))(\((?!\s*\))(?:(?!\bsignal\b|\.\.\.)[^()]|(?1))*+\))(?!\s*\{)(?=[\s\S]*</script>)'
-      - pattern-not-regex: '//[^\n]*|/\*[\s\S]*?\*/|<!--[\s\S]*?-->'
+    # What `call-without-timeout` finds elsewhere, in a `<script>` block: a call whose brackets hold
+    # no limit and no spread, and whose options are not a variable. Comments and strings are
+    # stepped over, so neither the `//` of a URL nor a call in a comment counts.
+    pattern-regex: '(?://[^\n]*|/\*[\s\S]*?\*/|<!--[\s\S]*?-->|"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*''|`(?:[^`\\]|\\.)*`)(*SKIP)(*FAIL)|(?:(?<![\w$.])(?<!function )|\b(?:window|globalThis)\.)fetch(?!\([^;{}]*,\s*[\w$.]+\s*,?\s*\))(\((?!\s*\))(?:(?!\bsignal\b|\.\.\.)[^()]|(?1))*+\))(?!\s*\{)(?=[\s\S]*</script>)|\baxios\.create(?!\(\s*[\w$.]+\s*\))(\((?:(?!\btimeout\b|\.\.\.)[^()]|(?2))*+\))(?=[\s\S]*</script>)'

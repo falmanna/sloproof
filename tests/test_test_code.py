@@ -73,6 +73,72 @@ class RulesTest(unittest.TestCase):
             with self.subTest(path):
                 self.assertEqual(broken(path, text), [])
 
+    def test_a_helper_ends_where_the_next_class_or_group_starts(self):
+        samples = [
+            (
+                "src/a.test.ts",
+                "const setup = () => render(App);\n\ndescribe('totals', () => {\n"
+                "  it('opens', () => {\n    setup();\n  });\n"
+                "  it('adds', () => {\n    expect(3).toBe(3);\n  });\n});\n",
+            ),
+            (
+                "tests/test_a.py",
+                "def make():\n    return Order()\n\n\nclass OrderTest(TestCase):\n"
+                "    def test_opens(self):\n        make()\n\n"
+                "    def test_adds(self):\n        self.assertEqual(3, 3)\n",
+            ),
+        ]
+        for path, text in samples:
+            with self.subTest(path):
+                self.assertEqual(broken(path, text), ["test-without-assertion"])
+
+    def test_a_helper_that_calls_one_that_asserts(self):
+        text = (
+            "function check<T>(value: T) {\n  expect(value).toBeTruthy();\n}\n"
+            "class Cart {\n  async paid() {\n    check<number>(this.total);\n  }\n}\n"
+            "test('pays', async () => {\n  await new Cart().paid();\n});\n"
+        )
+        self.assertEqual(broken("src/a.test.ts", text), [])
+
+    def test_what_is_no_test_is_not_read_as_one(self):
+        samples = [
+            (
+                "tests/conftest.py",
+                '@pytest.fixture(scope="session")\ndef test_client(app):\n    x\n',
+            ),
+            (
+                "tests/ATest.php",
+                "    private function testUser(): User\n    {\n        x();\n    }\n",
+            ),
+            ("src/a.test.ts", "/*\ntest('adds', () => {});\n*/\n"),
+        ]
+        for path, text in samples:
+            with self.subTest(path):
+                self.assertEqual(testing.cases(path, text), [])
+
+    def test_a_block_comment_keeps_the_lines_below_it_in_place(self):
+        (found,) = testing.broken_rules("tests/test_a.ts", "/*\n two\n*/\ntest.slow();\n")
+        self.assertEqual(found.line, 4)
+
+    def test_every_form_that_names_a_test(self):
+        forms = [
+            ("src/a.test.ts", "it.each([[sum(1), 2]])('adds', () => {});"),
+            ("src/a.test.ts", "it.each`\n a | b\n`('adds', () => {});"),
+            ("src/a.test.ts", "test.concurrent.each<Row>(rows)('adds', () => {});"),
+            ("test/a_test.dart", "blocTest<Cart, int>('adds', build: Cart.new);"),
+            ("tests/ATest.php", "#[Test, Group('money')]\npublic function adds(): void {}"),
+        ]
+        for path, text in forms:
+            with self.subTest(text):
+                self.assertEqual([case.name for case in testing.cases(path, text)], ["adds"])
+        quoted = testing.cases("src/a.test.ts", "it(\"'x' is kept\", () => {});")
+        self.assertEqual([case.name for case in quoted], ["'x' is kept"])
+
+    def test_a_long_word_is_read_in_no_time(self):
+        """A pattern that retries at every letter takes minutes on this one."""
+        text = "def test_a():\n    x = '" + "ab" * 100_000 + "'\n    assert x\n"
+        self.assertEqual(broken("tests/test_a.py", text), [])
+
     def test_a_commented_out_test_is_gone(self):
         text = "test('adds', () => {\n  expect(3).toBe(3);\n});\n// test('subtracts', () => {\n// });\n"
         self.assertEqual([c.name for c in testing.cases("src/a.test.ts", text)], ["adds"])

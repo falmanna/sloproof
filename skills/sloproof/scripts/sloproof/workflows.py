@@ -1,9 +1,11 @@
 """The GitHub workflows that run the checks on pull requests, generated from each app's
-`.sloproof/config.toml`: one workflow per app, plus one for the repository's `platform` checks.
-An app's workflow runs on every pull request and skips its check when the change does not reach
-the app (`sloproof changed`): a skipped job passes, so the check can be required, which a
-workflow left out by a `paths` filter cannot, since it never reports. They run the copy of the skill inside the repository, so CI and
-the agents always run the same version and need no access to anything outside it.
+`.sloproof/config.toml`: one workflow per app, which also runs its `every-push` suites, one for
+the repository's `platform` checks, and one for the other test suites. An app's workflow runs on
+every pull request and skips its check when the change does not reach the app (`sloproof
+changed`): a skipped job passes, so the check can be required, which a workflow left out by a
+`paths` filter cannot, since it never reports. They run the copy of the skill inside the
+repository, so CI and the agents always run the same version and need no access to anything
+outside it.
 
 A repository that runs the skill from outside (the root `action.yml`, `uvx`) writes its own
 workflow; then nothing here applies.

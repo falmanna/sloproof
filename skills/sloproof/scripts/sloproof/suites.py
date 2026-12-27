@@ -27,7 +27,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
-from . import changes
+from . import agents, changes
 from .context import SKIP_DIRS, App, read_config
 from .diagnostics import ToolError
 from .globs import matches
@@ -142,6 +142,13 @@ def declared(app_dir: Path, root: Path) -> list[Suite]:
                 "`services`, no browser and no `dir` of its own"
             )
     return found
+
+
+def everywhere(root: Path) -> list[tuple[str, Suite]]:
+    """Every suite the repository declares, at its root or in an app, with the directory whose
+    config declares it."""
+    folders = dict.fromkeys([".", *agents.app_configs(root)])
+    return [(folder, suite) for folder in folders for suite in declared(root / folder, root)]
 
 
 def plan(suite: Suite, root: Path, changed: bool) -> list[list[str]]:

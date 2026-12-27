@@ -46,8 +46,11 @@ class ReportService
         curl_setopt($ch, CURLOPT_TIMEOUT, 5);
         // ok: call-without-timeout
         $body = curl_exec($ch);
+        curl_setopt_array($other, [CURLOPT_URL => $url, CURLOPT_TIMEOUT_MS => 500]);
         // ok: call-without-timeout
-        $other = new Client(['name' => 'Ana']);
+        $body = curl_exec($other);
+        // ok: call-without-timeout
+        $person = new Client(['name' => 'Ana']);
         return $rows;
     }
 
