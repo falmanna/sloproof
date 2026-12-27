@@ -86,7 +86,7 @@ Then prove that each test you wrote or changed can fail, one at a time, once it 
 When every test is proven, run `sp test <app> --changed` once without `--suite`: on the restored
 code it passes, apart from the failures you report.
 
-Then run `sp check <app>` for each app and `sp check . --only tamper,suites`, and fix what they
+Then run `sp check <app>` for each app and `sp check . --only tamper,suites,test-code`, and fix what they
 find in the tests and in the suites the configs declare.
 
 ## 5. Report

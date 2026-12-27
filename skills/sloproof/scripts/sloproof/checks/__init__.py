@@ -16,6 +16,7 @@ from . import (
     security,
     suite_coverage,
     tamper,
+    testing,
     tools,
 )
 
@@ -99,6 +100,7 @@ STACKS = {
         "docs": docs.check,
         "debt": debt.check,
         "suites": suite_coverage.check,
+        "test-code": testing.check,
         "doc-growth": docs.growth,
         "actionlint": tools.actionlint,
         "shellcheck": tools.shellcheck,

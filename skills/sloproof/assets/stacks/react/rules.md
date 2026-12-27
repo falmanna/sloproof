@@ -15,4 +15,4 @@
   logical directions (`ms-`/`me-`, `start`/`end`), never left/right.
 - **E2E tests drive the browser** with Playwright, against the local stack: they find elements
   by role, label or text, and check what the user sees with assertions that retry, never
-  after a fixed wait. (`tamper`)
+  after a fixed wait. (`test-code`)
