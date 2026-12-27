@@ -1,0 +1,78 @@
+# Lines of test code per language: what each `test-code` rule finds, and what none finds.
+# A file of its own, as the check would read them in a test file.
+
+[[found]]
+rule = "test-fixed-wait"
+samples = [
+  ["e2e/a.spec.ts", "await page.waitForTimeout(500);"],
+  ["e2e/a.spec.ts", "await new Promise((resolve) => setTimeout(resolve, 2000));"],
+  ["e2e/a.spec.ts", "await new Promise<void>(r => {\n  setTimeout(r, WAIT);\n});"],
+  ["e2e/a.spec.ts", "await sleep(1000);"],
+  ["tests/test_a.py", "time.sleep(2)"],
+  ["tests/test_a.py", "await asyncio.sleep(0.5)"],
+  ["tests/test_a.py", "sleep(1)"],
+  ["tests/Feature/ATest.php", "sleep(2);"],
+  ["tests/Feature/ATest.php", "\\usleep(500);"],
+  ["tests/Browser/ATest.php", "$browser->pause(1000);"],
+  ["integration_test/a_test.dart", "await Future.delayed(const Duration(seconds: 2));"],
+  ["test/a_test.dart", "await Future<void>.delayed(wait);"],
+]
+
+[[found]]
+rule = "test-long-timeout"
+samples = [
+  ["e2e/a.spec.ts", "test.setTimeout(120_000);"],
+  ["e2e/a.spec.ts", "test.slow();"],
+  ["e2e/a.spec.ts", "await row.waitFor({ timeout: 60000 });"],
+  ["e2e/a.spec.ts", "await row.waitFor({ timeout: 45_000 });"],
+  ["e2e/a.spec.ts", "await row.waitFor({ timeout: 120_000 });"],
+  ["addons/sale/tests/test_a.py", "self.start_tour(\"/web\", \"sale\", timeout=180)"],
+  ["tests/Browser/ATest.php", "$browser->waitForText('Paid', 60);"],
+  ["test/a_test.dart", "timeout: const Timeout(Duration(minutes: 5)),"],
+]
+
+[[found]]
+rule = "test-retry"
+samples = [
+  ["src/a.test.ts", "jest.retryTimes(3);"],
+  ["e2e/a.spec.ts", "test.describe.configure({ mode: 'parallel', retries: 2 });"],
+  ["src/a.test.ts", "describe('totals', { retry: 2 }, () => {});"],
+  ["playwright.config.ts", "retries: process.env.CI ? 2 : 0,"],
+  ["web/vitest.config.ts", "test: { retry: 3 }"],
+  ["tests/test_a.py", "@pytest.mark.flaky(reruns=2)"],
+  ["pytest.ini", "addopts = --reruns 2"],
+  ["test/a_test.dart", "retry: 2,"],
+  ["dart_test.yaml", "retry: 2"],
+]
+
+[[found]]
+rule = "test-markup-selector"
+samples = [
+  ["e2e/a.spec.ts", "await page.locator('.order-row > .pay').click();"],
+  ["e2e/a.spec.ts", "await page.click('#save');"],
+]
+
+[[found]]
+rule = "test-unretried-assertion"
+samples = [
+  ["e2e/a.spec.ts", "expect(await page.getByTestId('total').textContent()).toBe('0.00');"],
+  ["e2e/a.spec.ts", "expect(page.url()).toBe('/orders');"],
+]
+
+[left-alone]
+samples = [
+  ["e2e/a.spec.ts", "await new Promise((resolve) => setTimeout(resolve, 0));"],
+  ["e2e/a.spec.ts", "await row.waitFor({ timeout: 30_000 });"],
+  ["e2e/a.spec.ts", "await row.waitFor({ timeout: 5000 });"],
+  ["e2e/a.spec.ts", "await page.getByRole('button', { name: 'Refund' }).click();"],
+  ["e2e/a.spec.ts", "expect(await (await request.get('/api/orders/1')).json()).toEqual({});"],
+  ["src/a.test.ts", "new QueryClient({ defaultOptions: { queries: { retry: false } } });"],
+  ["src/a.test.ts", "expect(job).toEqual({ id: 1, retries: 3 });"],
+  ["playwright.config.ts", "retries: 0,\nwebServer: { command: 'x', timeout: 120_000 },"],
+  ["tests/test_a.py", "await asyncio.sleep(0)"],
+  ["tests/test_a.py", "with patch(\"time.sleep\") as sleep:\n    sleep.assert_called_once()"],
+  ["tests/test_a.py", "requests.get(url, timeout=5)"],
+  ["tests/Feature/ATest.php", "Sleep::fake();\n$job->sleep(3);\nfunction sleep(int $n) {}"],
+  ["tests/Browser/ATest.php", "$browser->waitForText('Paid', 10);"],
+  ["test/a_test.dart", "await Future<void>.delayed(Duration.zero);"],
+]

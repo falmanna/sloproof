@@ -131,10 +131,10 @@ what you hand someone must cost them less to take in than it cost you to make.
   (edge cases, roles, failures) and asserts what the user and the data end up with. It drives the
   app only as its user does, through the screen or the public API, never its markup, internal
   calls or timing, and never mocks what it tests, so a change that keeps the behaviour leaves it
-  as it is. (`tamper`)
+  as it is. (`test-code`)
 - **A test exists only while CI runs it and it passes:** a broken, skipped or flaky test is
-  reported, to be fixed or deleted; it is never disabled or weakened to get green, and changes only
-  with the behaviour it proves. (`suites`, `tamper`)
+  reported, to be fixed or deleted; it is never disabled, weakened, retried or given more time to
+  get green, and changes only with the behaviour it proves. (`suites`, `tamper`, `test-code`)
 
 ### Docs
 

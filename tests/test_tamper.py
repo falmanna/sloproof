@@ -32,23 +32,6 @@ PYTEST = """def test_totals():
 def test_rounding():
     assert True
 """
-HELPERS = """
-
-def _check_total(value):
-    assert value == 3
-
-
-def test_through_a_helper():
-    _check_total(3)
-
-
-def test_an_error_or_a_failure():
-    try:
-        int("x")
-    except ValueError:
-        return
-    fail("no error")
-"""
 WORKFLOW = """on: pull_request
 jobs:
   test:
@@ -125,37 +108,6 @@ class TamperTest(unittest.TestCase):
             ],
         )
 
-    def test_playwright_waits_and_selectors_the_change_adds(self):
-        self.write(
-            "e2e/orders.spec.ts",
-            "test('pays an order', async ({ page }) => {\n"
-            "  await page.locator('.order-row > .pay').click();\n"
-            "  await expect(page.getByText('Paid')).toBeVisible();\n"
-            "});\n",
-        )
-        self.git("add", "-A")
-        self.git("commit", "-qm", "e2e")
-        self.git("branch", "-f", "main")
-        self.write(
-            "e2e/orders.spec.ts",
-            "test('pays an order', async ({ page }) => {\n"
-            "  await page.locator('.order-row > .pay').click();\n"
-            "  await page.waitForTimeout(500);\n"
-            "  await page.getByRole('button', { name: 'Refund' }).click();\n"
-            "  await expect(page.locator('#status')).toHaveText('Refunded');\n"
-            "  expect(await page.getByTestId('total').textContent()).toBe('0.00');\n"
-            "  expect(await (await request.get('/api/orders/1')).json()).toMatchObject({});\n"
-            "});\n",
-        )
-        self.assertEqual(
-            self.found(),
-            [
-                ("e2e/orders.spec.ts", "test-fixed-wait"),
-                ("e2e/orders.spec.ts", "test-markup-selector"),
-                ("e2e/orders.spec.ts", "test-unretried-assertion"),
-            ],
-        )
-
     def test_a_test_config_that_leaves_tests_out(self):
         self.write(
             "phpunit.xml",
@@ -229,45 +181,15 @@ class TamperTest(unittest.TestCase):
         )
         self.assertEqual(self.found(), [])
 
-    def test_tests_added_or_changed_that_assert_nothing(self):
-        self.write(
-            "addons/report/tests/test_totals.py",
-            PYTEST.replace("test_rounding():\n    assert True", "test_rounding():\n    pass")
-            + HELPERS,
-        )
-        self.write(
-            "tests/Feature/ExportTest.php",
-            "<?php\n\nclass ExportTest extends TestCase\n{\n    public function test_export(): void\n"
-            "    {\n        // TODO: Implement test.\n    }\n}\n",
-        )
-        found = tamper.check(App(self.root, "platform"))
-        self.assertEqual(
-            sorted((d.path, d.rule, d.message.rsplit(": ", 1)[1]) for d in found),
-            [
-                ("addons/report/tests/test_totals.py", "test-without-assertion", "test_rounding"),
-                ("tests/Feature/ExportTest.php", "test-without-assertion", "test_export"),
-            ],
-        )
-
-    def test_php_test_forms_queries_and_coverage_are_read_for_what_they_are(self):
-        marked = (
-            "<?php\nclass RefundTest extends TestCase\n{\n    #[Test]\n"
-            "    public function it_refunds(): void\n    {\n        $this->assertTrue(true);\n    }\n\n"
-            "    /** @test */\n    public function it_voids(): void\n    {\n        $this->assertTrue(true);\n    }\n}\n"
-        )
-        self.assertEqual(tamper._cases(marked), ["it_refunds", "it_voids"])
-        pest = (
-            "it('rejects a negative amount', function () {\n    Money::of(-1);\n})"
-            "->throws(InvalidArgumentException::class);\n"
-            "it('pages', function () {\n    expect(User::query()->skip(10)->take(10)->get())->toBeEmpty();\n});\n"
-        )
-        self.assertEqual(tamper.compare_tests("tests/Unit/MoneyTest.php", "", pest), [])
+    def test_skips_and_coverage_are_read_for_what_they_are(self):
         # Built from parts, so this file holds no skip marker for tamper to find.
         skipped = "it('pages', function () {\n    expect(1)->toBe(1);\n})->" + "skip('flaky');\n"
         self.assertEqual(
             [d.rule for d in tamper.compare_tests("tests/Unit/PageTest.php", "", skipped)],
             ["test-skipped"],
         )
+        paged = "it('pages', function () {\n    expect(User::query()->skip(10)->get())->toBeEmpty();\n});\n"
+        self.assertEqual(tamper.compare_tests("tests/Unit/PageTest.php", "", paged), [])
         config = (
             "export default defineConfig({ test: { coverage: { exclude: ['src/gen/**'] } } });\n"
         )
