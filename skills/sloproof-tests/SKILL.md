@@ -13,8 +13,8 @@ metadata:
 It edits tests and reports.
 
 Development is done. This step proves the change the way its user meets it, and finds where it
-breaks. The code under test is not this step's to change: what a test shows wrong in it goes in
-the report, with the test as evidence.
+breaks. The code under test is not this step's to change, except for the breaks step 4 makes and
+undoes: what a test shows wrong in it goes in the report, with the test as evidence.
 
 ## 1. Scope
 
@@ -67,8 +67,24 @@ test holds to the shared *Tests* rules, its stack's E2E rule, and these:
 Run the tests with `sp test <app> --changed`: it runs the suites the app declares, against
 services of their own, never the development stack and its data, and only the tests of the parts
 the change touches and the test files it changes. While writing, `--suite <name>` narrows it to
-the suite at hand; once every test is written, run it once without `--suite`. For each failure, read its trace
-first, then find why: a wrong test is fixed; wrong code is reported with the test that shows it. A test that failed before the change is reported, not fixed here.
+the suite at hand. For each failure, read its trace first, then find why: a wrong test is fixed;
+wrong code is reported with the test that shows it. A test that failed before the change is
+reported, not fixed here.
+
+Then prove that each test you wrote or changed can fail, one at a time, once it passes:
+
+1. Copy the file you will break to a place outside the repository.
+2. Break the behaviour the test proves with one small mistake a person could make (a condition
+   reversed, a permission check left out, a field not saved), in the app's code, never in the
+   test or its fixtures.
+3. Run the test's suite. The test must fail on its assertion about that behaviour, not on an
+   error elsewhere. If it passes, make it assert what the break changed and run it again. A new
+   test that no break can fail is deleted; an older one is reported.
+4. Put the copy back, even when the run was cut short, and delete it once the two files match.
+   Never restore with git: the change under test may not be committed.
+
+When every test is proven, run `sp test <app> --changed` once without `--suite`: on the restored
+code it passes, apart from the failures you report.
 
 Then run `sp check <app>` for each app and `sp check . --only tamper,suites`, and fix what they
 find in the tests and in the suites the configs declare.
@@ -76,7 +92,8 @@ find in the tests and in the suites the configs declare.
 ## 5. Report
 
 Lead with whether the change does what it should. Then the tests written or changed (one line
-each: the flow or invariant, and what it proves), each fault found in the code with the test that
-shows it, what needs a test and has none (with the reason), the flows the change altered that no
-E2E test covers, for the user to choose from, and what was run and what was not.
+each: the flow or invariant, what it proves, and the break that made it fail), each fault found
+in the code with the test that shows it, what needs a test and has none (with the reason), the
+flows the change altered that no E2E test covers, for the user to choose from, and what was run
+and what was not.
 The tests stay uncommitted for the user to read.
