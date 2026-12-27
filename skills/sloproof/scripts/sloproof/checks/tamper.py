@@ -49,7 +49,7 @@ LOOSE = re.compile(
 TEST_CONFIGS = [  # a runner's config file, and what in it leaves tests out
     (re.compile(r"(^|/)phpunit\.xml(\.dist)?$"), re.compile(r"<exclude>")),
     (
-        re.compile(r"(^|/)(pytest\.ini|tox\.ini|setup\.cfg|pyproject\.toml)$"),
+        re.compile(testing.PYTEST_CONFIG),
         re.compile(r"--ignore|--deselect|\bnorecursedirs\b|-k\s+['\"]?not\b"),
     ),
     (
@@ -58,7 +58,7 @@ TEST_CONFIGS = [  # a runner's config file, and what in it leaves tests out
             r"testIgnore|testPathIgnorePatterns|modulePathIgnorePatterns|\bexclude\s*:|passWithNoTests|grepInvert"
         ),
     ),
-    (re.compile(r"(^|/)dart_test\.yaml$"), re.compile(r"\bskip\s*:")),
+    (re.compile(testing.DART_CONFIG), re.compile(r"\bskip\s*:")),
 ]
 RUN = re.compile(r"^([ \t]*)(?:-[ \t]*)?run:[ \t]*(.*)$", re.MULTILINE)
 TEST_COMMAND = re.compile(
@@ -68,14 +68,9 @@ COVERAGE = re.compile(r"\bcoverage\s*:\s*\{")
 
 
 def check(app: App) -> list[Diagnostic]:
-    base = changes.merge_base(app)
     extra = app.section("tamper").get("tests", [])
     diagnostics, tests = [], []
-    for old, new in [*changes.modified(app, base), *((p, p) for p in changes.added(app, base))]:
-        if new and not (app.dir / new).is_file():
-            continue  # not a file of the repository's: a submodule, or one deleted since
-        before = changes.show(app, base, old)
-        after = (app.dir / new).read_text(encoding="utf-8", errors="replace") if new else ""
+    for old, new, before, after in changes.texts(app):
         path = new or old
         if testing.is_test(path, extra) or testing.is_test(old, extra):
             tests.append((path, before, after, new is None))

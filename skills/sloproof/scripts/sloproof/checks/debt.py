@@ -64,8 +64,9 @@ def _header(data: dict) -> list[str]:
 
 def _outdated(data: dict) -> list[Diagnostic]:
     judged = data.get("rules", 0)
-    if type(judged) is not int:
-        return [_invalid("`rules` is not a number: the last upgrade the survey judged by")]
+    last = upgrades()[-1]["id"]
+    if type(judged) is not int or not 0 <= judged <= last:
+        return [_invalid(f"`rules` is not a number up to {last}, the last upgrade there is")]
     return [
         Diagnostic(
             FILE,

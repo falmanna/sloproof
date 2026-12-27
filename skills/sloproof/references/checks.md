@@ -19,7 +19,7 @@ come from [deslop-please](https://github.com/deterministic-machines/deslop-pleas
 | `knip` | knip; a Vue app with no knip config gets `pages/` and `layouts/` as entries | unused files, exports, types and dependencies: an interface wider than its users need |
 | `complexity` | ruff (Odoo), our pinned ESLint with only its size rules (React, Vue, Next.js and Node, `.vue` included), PHPMD (Laravel), our Dart program on the Dart analyzer's parser (Flutter) | functions over the same limits in every stack: 15 branches, 10 parameters, 100 statements (Laravel: 200 lines); set in `[complexity]`. Dart counts positional parameters only and does not count `??` as a branch, its idioms |
 | `duplication` | jscpd | code repeated across the app's source (`duplicate-code`), a finding on each copy; tests and generated files left out |
-| `opengrep` | Opengrep with [`assets/opengrep/`](../assets/opengrep/) and the app's `.sloproof/opengrep.yml`, over each stack's source roots and test folders; a `nosemgrep` comment silences nothing | the written rules no linter checks: a comment that silences a finding (`ignore-comment`: `# noqa`, `# fmt: off`, `# isort: skip`, `eslint-disable`, knip's `@public` and `@beta` tags, `@phpstan-ignore`, `@SuppressWarnings`, `// ignore:`, `jscpd:ignore`) and a network call with no timeout (`call-without-timeout`), in every stack; `any`, `@ts-ignore` and `@ts-nocheck`, raw HTML, TLS verification off (TypeScript), barrel files (React), `process.env` outside the env modules and server files without `server-only` (Next.js), `env()` outside `config/`, SQL built from variables, TLS verification off (Laravel) |
+| `opengrep` | Opengrep with [`assets/opengrep/`](../assets/opengrep/) and the app's `.sloproof/opengrep.yml`, over each stack's source roots and test folders; a `nosemgrep` comment silences nothing | the written rules no linter checks: a comment that silences a finding (`ignore-comment`: `# noqa`, `# fmt: off`, `# isort: skip`, `eslint-disable`, knip's `@public` and `@beta` tags, `@phpstan-ignore`, `@SuppressWarnings`, `// ignore:`, `jscpd:ignore`) and a network call with no timeout (`call-without-timeout`: `fetch` and axios clients, Guzzle and curl, `urlopen` beside ruff's `S113`, Dio and `http`; a call on axios itself is not read, as its defaults may set the limit), in every stack; `any`, `@ts-ignore` and `@ts-nocheck`, raw HTML, TLS verification off (TypeScript), barrel files (React), `process.env` outside the env modules and server files without `server-only` (Next.js), `env()` outside `config/`, SQL built from variables, TLS verification off (Laravel) |
 | `dart-format` | the app's `dart format` | unformatted files |
 | `dart-analyze` | the app's `dart analyze` and `analysis_options.yaml` | analyzer errors, warnings and lints |
 | `flutter-layers` | this tool | `core/`/`shared/` importing features, one feature importing another, `ui → cubit → data` broken, widgets importing repositories, cubits importing Flutter, a package outside its one wrapper |
@@ -28,7 +28,7 @@ come from [deslop-please](https://github.com/deterministic-machines/deslop-pleas
 | `docs` | this tool | a tracked doc outside a fact's homes (`stray-doc`): anything but an `AGENTS.md`, `CLAUDE.md`, `README.md`, `LICENSE.md` or `SECURITY.md`, a file under `.github/`, or the skills, subagents, commands and path-scoped rules an agent loads, unless the root config keeps it under `[docs] keep`; a skill the repository wrote that an agent cannot load: a `name` other than its folder's, or a `description` missing or over the Agent Skills limit (`skill-invalid`) |
 | `debt` | this tool | in `.sloproof/debt.toml`, a malformed entry (`debt-invalid`) or one naming a path that is gone (`debt-gone`); a rule that changed since the survey judged the code (`debt-outdated`) |
 | `suites` | this tool, over the `[[tests]]` of every app and the root | a test file, by the usual names or `[tamper] tests`, that no declared suite holds (`test-not-run`), so no workflow runs it; one two suites hold (`test-in-two-suites`); a suite whose `paths` hold no test file (`suite-without-tests`); in a suite with `covers`, a pattern that matches no file (`cover-without-files`), a part that picks no test (`cover-without-tests`), a test no part picks, so no change to its code runs it (`test-without-cover`) |
-| `test-code` | this tool, over every test file, in an app or outside them | how the tests are written: one that asserts nothing (`test-without-assertion`), a wait for a fixed time (`test-fixed-wait`), a test or step given more time than the runner's default (`test-long-timeout`) and a retry, in the test or the runner's config (`test-retry`), in each stack's own test tools; PHPUnit and Pest have no retry or time limit of their own, so there only Dusk's waits are read. In Playwright, also a selector naming a class, an id, nesting or XPath (`test-markup-selector`) and an assertion on a value read once from the page (`test-unretried-assertion`) |
+| `test-code` | this tool, over every test file, in an app or outside them | how the tests are written: one that asserts nothing (`test-without-assertion`), a wait for a fixed time (`test-fixed-wait`), a time limit raised by hand (`test-long-timeout`: a JavaScript, Dart or Dusk one above 30 seconds, a tour's above 60; a Playwright config's own `timeout` is not read) and a retry, in the test or the runner's config (`test-retry`), in each stack's own test tools; PHPUnit and Pest have no retry or time limit of their own, so there only Dusk's waits are read. In Playwright, also a selector naming a class, an id, a child or XPath (`test-markup-selector`) and an assertion on a value read once from the page (`test-unretried-assertion`) |
 | `test-growth` | this tool, against the change's base | a test file that holds more tests than it did, with the suite that runs it (`tests-grew`), when the change adds tests in all, and one that holds more mocks (`mocks-added`), shown for the reviewer to weigh and never failing the run |
 | `doc-growth` | this tool, against the change's base | an edited doc that ends with more words of the repository's own than it had (`doc-grew`), shown for the reviewer to weigh and never failing the run; installed skills are left out |
 | `actionlint` | actionlint | workflow errors, script injection |
@@ -52,8 +52,8 @@ is edited, and weekly for new advisories. Findings over the baseline are annotat
 in "Files changed" (GitHub shows 10 per step; the log has all), a finding about the whole change on the
 run, and the job summary gets a table per app.
 
-A suite with `every-push = true` runs in its app's workflow, after the checks: `sp test <app> --suite
-<name> --changed`, on every push. The others wait for a review:
+A suite with `every-push = true` runs on every push, in its app's workflow, after the checks:
+`sp test <app> --suite <name> --changed`. The others run when review is requested.
 
 `sync` also writes `sloproof-tests.yml` when an app or the root declares other test suites
 (`[[tests]]`). It runs when a pull request's review is requested (`review_requested`,
@@ -74,8 +74,9 @@ whose tests rely on it; with it, code no part holds runs none of the suite, and 
 run names that code. The suites run with `.env.example`'s values and no secret: an outside system
 a test reaches is a fake in the compose file.
 
-A hand-written workflow (`[ci] workflows = false`) runs the same command, `sp test <app>
---changed`, when review is requested. Tests at any other time, such as every suite before a
+A hand-written workflow (`[ci] workflows = false`) runs the same commands: `sp test <app> --suite
+<name> --changed` on every push for each suite with `every-push`, and `sp test <app> --changed`
+when review is requested. Tests at any other time, such as every suite before a
 release, are a workflow the repository writes and keeps beside the generated one: `sp test <app>`,
 without `--changed`, runs each suite in full.
 

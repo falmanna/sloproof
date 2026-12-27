@@ -429,6 +429,19 @@ def resolved(app: App, path: str) -> None:
         raise ToolError(f"`git add` failed: {result.stderr.strip()[:500]}")
 
 
+def texts(app: App) -> list[tuple[str, str | None, str, str]]:
+    """Every file the change adds, edits, renames or deletes: its path on the base, its path now
+    (None when it is deleted), and its text on each side."""
+    base = merge_base(app)
+    found = []
+    for old, new in [*modified(app, base), *((path, path) for path in added(app, base))]:
+        if new and not (app.dir / new).is_file():
+            continue  # not a file of the repository's: a submodule, or one deleted since
+        after = (app.dir / new).read_text(encoding="utf-8", errors="replace") if new else ""
+        found.append((old, new, show(app, base, old), after))
+    return found
+
+
 def show(app: App, base: str, path: str) -> str:
     """The file's text on the base (`path` relative to the app), or "" when it did not exist
     there."""

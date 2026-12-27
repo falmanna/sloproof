@@ -68,8 +68,8 @@ class DebtTest(unittest.TestCase):
             self.assertIn(upgrade["judge"], message)
         self.assertEqual(len(self.found(f"{SURVEYED}rules = {LAST - 1}\n")), 1)
 
-    def test_rules_that_are_no_number_are_invalid(self):
-        for value in ('"1"', "true"):
+    def test_rules_that_name_no_upgrade_are_invalid(self):
+        for value in ('"1"', "true", "-1", str(LAST + 1)):
             with self.subTest(value):
                 found = self.found(f"{SURVEYED}rules = {value}\n")
                 self.assertEqual([rule for rule, _ in found], ["debt-invalid"])

@@ -23,6 +23,10 @@ rule = "test-long-timeout"
 samples = [
   ["e2e/a.spec.ts", "test.setTimeout(120_000);"],
   ["e2e/a.spec.ts", "test.slow();"],
+  ["src/a.test.ts", "jest.setTimeout(60 * 1000);"],
+  ["e2e/a.spec.ts", "await row.waitFor({ timeout: 1_200_000 });"],
+  ["web/vitest.config.ts", "test: { testTimeout: 60_000 }"],
+  ["dart_test.yaml", "timeout: 5m"],
   ["e2e/a.spec.ts", "await row.waitFor({ timeout: 60000 });"],
   ["e2e/a.spec.ts", "await row.waitFor({ timeout: 45_000 });"],
   ["e2e/a.spec.ts", "await row.waitFor({ timeout: 120_000 });"],
@@ -39,6 +43,8 @@ samples = [
   ["src/a.test.ts", "describe('totals', { retry: 2 }, () => {});"],
   ["playwright.config.ts", "retries: process.env.CI ? 2 : 0,"],
   ["web/vitest.config.ts", "test: { retry: 3 }"],
+  ["web/vite.config.ts", "test: { retry: 3 }"],
+  ["cypress.config.ts", "retries: {\n  runMode: 2,"],
   ["tests/test_a.py", "@pytest.mark.flaky(reruns=2)"],
   ["pytest.ini", "addopts = --reruns 2"],
   ["test/a_test.dart", "retry: 2,"],
@@ -57,6 +63,7 @@ rule = "test-unretried-assertion"
 samples = [
   ["e2e/a.spec.ts", "expect(await page.getByTestId('total').textContent()).toBe('0.00');"],
   ["e2e/a.spec.ts", "expect(page.url()).toBe('/orders');"],
+  ["e2e/a.spec.ts", "expect(await pay.isEnabled()).toBe(true);"],
 ]
 
 [left-alone]
@@ -64,6 +71,10 @@ samples = [
   ["e2e/a.spec.ts", "await new Promise((resolve) => setTimeout(resolve, 0));"],
   ["e2e/a.spec.ts", "await row.waitFor({ timeout: 30_000 });"],
   ["e2e/a.spec.ts", "await row.waitFor({ timeout: 5000 });"],
+  ["e2e/a.spec.ts", "test.setTimeout(10_000);"],
+  ["addons/sale/tests/test_a.py", "self.start_tour(\"/web\", \"sale\", timeout=20)"],
+  ["test/a_test.dart", "timeout: const Timeout(Duration(seconds: 5)),"],
+  ["dart_test.yaml", "timeout: 30s"],
   ["e2e/a.spec.ts", "await page.getByRole('button', { name: 'Refund' }).click();"],
   ["e2e/a.spec.ts", "expect(await (await request.get('/api/orders/1')).json()).toEqual({});"],
   ["src/a.test.ts", "new QueryClient({ defaultOptions: { queries: { retry: false } } });"],
@@ -74,5 +85,6 @@ samples = [
   ["tests/test_a.py", "requests.get(url, timeout=5)"],
   ["tests/Feature/ATest.php", "Sleep::fake();\n$job->sleep(3);\nfunction sleep(int $n) {}"],
   ["tests/Browser/ATest.php", "$browser->waitForText('Paid', 10);"],
+  ["tests/Browser/ATest.php", "$browser->waitFor('@form')->type('amount', 100);"],
   ["test/a_test.dart", "await Future<void>.delayed(Duration.zero);"],
 ]

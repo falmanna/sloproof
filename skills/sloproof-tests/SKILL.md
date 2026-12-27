@@ -12,9 +12,10 @@ metadata:
 
 It edits tests and reports.
 
-Development is done. This step proves the change the way its user meets it, and finds where it
-breaks. The code under test is not this step's to change, except for the breaks step 3 makes and
-undoes: what a test shows wrong in it goes in the report, with the test as evidence.
+Development is done. This step proves what the change decides and the flows its user meets, and
+finds where it breaks. The code under test is not this step's to change, except for the breaks
+step 3 makes and undoes: what a test shows wrong in it goes in the report, with the test as
+evidence.
 
 ## 1. Scope
 
@@ -48,19 +49,19 @@ goes in the report too, for the user to confirm.
 Take the cases one at a time, the simplest first. Breaking the code shows whether a test already
 proves the case, and that the test you write can fail:
 
-1. Copy the file you will break to a place outside the repository, once for all its cases.
+1. Copy each file you will break to a place outside the repository, once for all its cases.
 2. Break the case with the one small mistake that would get this case wrong and leave the others
    right (a condition reversed, a permission check left out, a field not saved), in the app's
    code, never in a test or its fixtures. For a bug, undo its fix.
-3. Run the tests the app has for that part: the quick suites, and the E2E tests only where reading
-   them shows that they reach the case. If one fails on an assertion about the case, the case is
-   covered: write no test for it.
+3. Run the tests the app has for that part: its small tests, whatever services they need, and the
+   E2E tests only where reading them shows that they reach the case. If one fails on an assertion
+   about the case, the case is covered: write no test for it.
 4. Otherwise write the test and run it. It must fail on its assertion about the case, not on an
    error elsewhere; if it passes, make it assert what the break changed. A new test that no break
    can fail is deleted; an older one is reported.
 5. Put the copy back, even when the run was cut short. Never restore with git: the change under
    test may not be committed. The test now passes, or shows a fault in the change. After the last
-   case, check that the file matches its copy and delete the copy.
+   case, check that each file matches its copy and delete the copies.
 
 An updated test goes through the same steps, less the third.
 
@@ -80,9 +81,9 @@ test holds to the shared *Tests* rules, its stack's E2E rule, and these:
   fixtures, with unique values; only the seed the app cannot start without is shared. It asserts
   only on its own records, never on totals, counts or empty states other tests change, and its
   dates are relative to now unless the app's clock can be set.
-- **The user's view:** in an E2E test, the API only sets data up. The result is read where the
-  user reads it (the screen, a downloaded file) and in the records the flow left, never from the
-  app's own requests.
+- **The user's view:** an E2E test of a screen uses the API only to set data up. The result is read
+  where the user reads it (the screen, a downloaded file; for an API, its response) and in the
+  records the flow left, never from the requests a screen makes.
 - **Shared state** the whole app needs is set once before the suite (in Playwright, a setup
   project) and only read; no serial mode, and nothing kept between tests.
 - **Its part** is on it, as the suite's `parts` picks it (a tag, a folder); where the suite has

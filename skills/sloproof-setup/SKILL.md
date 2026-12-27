@@ -22,21 +22,23 @@ asks it again.
 
 To **update** after the user pulled a new version: remove any `sloproof-*` skill it no longer ships
 (its folder and its `skills-lock.json` entry), run `sp sync`, `sp check` on every app and
-`sp check .`. Then handle what the new rules make of the old code:
+`sp check .`. Then:
 
 - Each `debt-outdated` finding is a rule that changed since the survey. Judge all the code it
   names by it, as step 5 does, unchanged code included: add the entries it calls for, and correct
   or remove those the old rule wrote and the new one does not. Then set `rules` to the last
   finding's number.
-- Ask only what is new: a new app (steps 1–2), a tool or a setting a new check needs (mapped as
-  step 1 maps it, such as the test suites), a new shared rule that may not fit, and the baseline
-  for new findings (step 6).
+- With no debt file, nothing has judged the old code: propose the survey (step 5) on all of it.
+- Ask only what is new: a new app (steps 1–2), a tool or a setting a new check or rule needs
+  (mapped as step 1 maps it, such as the test suites and their `every-push`), a new shared rule
+  that may not fit, and the baseline for new findings (step 6).
 
 Report what changed, and the debt the new rules added.
 
 To **survey** again: rerun step 5, and step 1's seams and coverage, on what changed since the
 debt file's `commit` (`git diff --stat`) and on entries with no `path`, then update `surveyed`
-and `commit`. Report what was paid and what is new.
+and `commit`, never `rules`: only an update judges all the code by a changed rule. With no debt
+file, survey all of it. Report what was paid and what is new.
 
 ## 1. Detect, then confirm
 
@@ -73,8 +75,8 @@ to its `depends`):
   `covers` the files each flow relies on that no feature folder of its name holds (a backend in
   layers, shared code), and in its `watch` the folders every flow does. A quick suite that needs no
   service or browser gets `every-push`. Odoo's run in its server (`--test-tags`); a suite outside
-  the apps, such as a separate E2E folder, names them in `apps`. Run each with `sp test`; ask about one that does not
-  run (step 2).
+  the apps, such as a separate E2E folder, names them in `apps`. Run each with `sp test`; ask about
+  one that does not run (step 2).
 
 Note what the repository has: `AGENTS.md` and `CLAUDE.md` files with instructions of their own,
 its CI (GitHub workflows, or elsewhere), its pull request template, how it
@@ -116,7 +118,8 @@ only those, accept them with `sp check . --only tamper --update`.
 Add steps only to the workflows the user names: after the app's
 toolchain, `python3 <skill>/scripts/run check <app>` on every pull request, with no `paths`
 filter (required checks must report); in one, `check . --stack platform`. A first step
-running `changed <app>` sets the output `run` to skip an app the change misses. When review is
+running `changed <app>` sets the output `run` to skip an app the change misses, and one after the
+check runs `test <app> --suite <name> --changed` for each suite with `every-push`. When review is
 requested, a step runs `test <app> --changed` for each app that declares suites. The checkout
 needs `fetch-depth: 0`, and the platform job `edited` among its `pull_request` types.
 
@@ -201,7 +204,7 @@ Then propose two cleanups, each on its own branch:
    the fixing guide says, and the lines debt entries of kind `docs` name, cut (a `README.md`
    line for whoever changes the code moves to an `AGENTS.md`). It only moves, merges and deletes.
 2. **Tests**, per app, from the `test` and `e2e` entries: the E2E tests of the flows the user
-   chose and the small tests, then deleting the tests they replace, so no case goes unproven; the user accepts each
-   deletion's `tamper` finding in its pull request.
+   chose and the small tests, then deleting the tests they replace, so no case goes unproven; the
+   user accepts each deletion's `tamper` finding in its pull request.
 
 Each pull request removes the debt entries it pays.

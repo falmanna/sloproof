@@ -15,8 +15,7 @@ rules:
     paths:
       include: ["*.dart"]
       exclude: ["/test/**", "/integration_test/**"]
-    patterns:
-      # A Dio with no options, unless its file sets the limit later; options with no limit; and a
-      # call of the `http` package, under the name its documentation imports it by.
-      - pattern-regex: '\bDio\(\s*\)(?![\s\S]*\bconnectTimeout\b)|\bBaseOptions(\((?:(?!\bconnectTimeout\b)[^()]|(?1))*+\))|(?<![\w.])http\s*\.(?:get|post|put|patch|delete|head|read|readBytes)(\((?:[^()]|(?2))*+\))(?!\s*\.timeout\b)'
-      - pattern-not-regex: '//[^\n]*|/\*[\s\S]*?\*/'
+    # A Dio with no options, unless its file sets the limits later; options without both limits (one
+    # on connecting still waits forever for the answer); and a call of the `http` package, under
+    # the name its documentation imports it by. Comments and strings are stepped over.
+    pattern-regex: '(?://[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*'')(*SKIP)(*FAIL)|\bDio\(\s*\)(?![\s\S]*\breceiveTimeout\b)|\bBaseOptions(?:(\((?:(?!\bconnectTimeout\b)[^()]|(?1))*+\))|(\((?:(?!\breceiveTimeout\b)[^()]|(?2))*+\)))|(?<![\w.])http\s*\.(?:get|post|put|patch|delete|head|read|readBytes)(\((?:[^()]|(?3))*+\))(?!\s*\.timeout\b)'

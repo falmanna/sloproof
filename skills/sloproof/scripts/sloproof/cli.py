@@ -317,8 +317,8 @@ def _resolve(directory: Path) -> int:
 
 def _changed(directory: Path) -> int:
     """Prints whether the change touches what the app's checks read: the app, the shared files
-    above it, the skill, its workflow and `[ci] watch`; and gives GitHub Actions
-    `run=true|false`."""
+    above it, the skill, its workflow and `[ci] watch`; or a suite that runs beside the checks
+    (`every-push`); and gives GitHub Actions `run=true|false`."""
     app = App(directory, "platform")
     own = workflows.workflow_path(app.prefix.rstrip("/") or ".")
     also = [own]
@@ -326,10 +326,13 @@ def _changed(directory: Path) -> int:
         also.append(f"{skill}/**")
     try:
         paths = changes.app_reaching(app, also)
+        pushed = [s for s in suites.declared(directory, app.repo_root) if s.every_push]
+        run = (
+            paths is None or bool(paths) or any(suites.plan(s, app.repo_root, True) for s in pushed)
+        )
     except ToolError as error:
         print(f"sloproof: {error}", file=sys.stderr)
         return 2
-    run = paths is None or bool(paths)
     print(f"{app.prefix or '.'}: " + ("the change reaches it" if run else "untouched, not checked"))
     if output := os.environ.get("GITHUB_OUTPUT"):
         with open(output, "a", encoding="utf-8") as handle:

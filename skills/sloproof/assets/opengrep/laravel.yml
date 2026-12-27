@@ -80,6 +80,17 @@ rules:
                   - pattern-inside: |
                       use GuzzleHttp\Client;
                       ...
+                  # Guzzle's client goes by another name, and this one is the app's.
+                  - pattern-not-inside: |
+                      use GuzzleHttp\Client as $ALIAS;
+                      ...
+              - patterns:
+                  - pattern-either:
+                      - pattern: new $ALIAS()
+                      - pattern: new $ALIAS([...])
+                  - pattern-inside: |
+                      use GuzzleHttp\Client as $ALIAS;
+                      ...
               - pattern: new \GuzzleHttp\Client()
               - pattern: new \GuzzleHttp\Client([...])
           - pattern-not: "new $CLIENT([..., 'timeout' => $T, ...])"

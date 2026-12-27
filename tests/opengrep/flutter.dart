@@ -19,8 +19,23 @@ int total(List<int> values) {
 Future<void> load(Uri url) async {
   // ruleid: call-without-timeout
   final bare = Dio(BaseOptions(baseUrl: url.toString()));
+  // ruleid: call-without-timeout
+  final half = Dio(BaseOptions(baseUrl: '$url', connectTimeout: const Duration(seconds: 5)));
+  final dio = Dio(
+    // ok: call-without-timeout
+    BaseOptions(
+      baseUrl: 'https://api.example.com',
+      connectTimeout: const Duration(seconds: 5),
+      receiveTimeout: const Duration(seconds: 5),
+    ),
+  );
+  // ruleid: call-without-timeout
+  await http.post(
+    Uri.parse('https://api.example.com/orders'),
+    headers: headers(), // the user's token
+  );
   // ok: call-without-timeout
-  final dio = Dio(BaseOptions(baseUrl: '$url', connectTimeout: const Duration(seconds: 5)));
+  // the old client called http.get(url) here
   // ruleid: call-without-timeout
   await http.get(url);
   // ok: call-without-timeout

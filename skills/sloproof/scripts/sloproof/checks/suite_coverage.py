@@ -1,8 +1,8 @@
 """`suites`: every test in the repository runs in one declared suite, so none sits where no
-workflow runs it. A test file, by the usual names (`changes.TEST_FILE`) or a pattern the root config adds in
-`[tamper] tests`, belongs to the suite
-whose `paths` hold it: one an app's or the root's `.sloproof/config.toml` declares under
-`[[tests]]`, which `sp test` runs and the generated tests workflow runs in CI.
+workflow runs it. A test file, by the usual names (`changes.TEST_FILE`) or a pattern the root
+config adds in `[tamper] tests`, belongs to the suite whose `paths` hold it: one an app's or the
+root's `.sloproof/config.toml` declares under `[[tests]]`, which `sp test` runs and the generated
+workflows run in CI.
 
 - `test-not-run`: a test file no suite holds.
 - `test-in-two-suites`: a test file two suites hold, which would run twice.
@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .. import agents, changes, suites
+from .. import changes, suites
 from ..context import CONFIG_DIR, App
 from ..diagnostics import Diagnostic
 from ..globs import matches
@@ -27,11 +27,7 @@ from ..globs import matches
 
 def check(app: App) -> list[Diagnostic]:
     root = app.dir
-    declared = [
-        (folder, suite)
-        for folder in dict.fromkeys([".", *agents.app_configs(root)])
-        for suite in suites.declared(root / folder, root)
-    ]
+    declared = suites.everywhere(root)
     tests = suites.test_files(app)
     found = []
     for path in sorted(tests):
