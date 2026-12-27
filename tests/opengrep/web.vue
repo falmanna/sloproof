@@ -24,4 +24,19 @@ function show(el: HTMLElement) {
   // ok: unsafe-html-vue
   return el.innerHTML === props.body;
 }
+
+async function load(url: string, init: RequestInit) {
+  // ruleid: call-without-timeout-vue
+  await fetch(path(url));
+  // ruleid: call-without-timeout-vue
+  await fetch(url, { method: "POST" });
+  // ok: call-without-timeout-vue
+  await fetch(path(url), { signal: AbortSignal.timeout(5000) });
+  // ok: call-without-timeout-vue
+  await fetch(url, init);
+  // ok: call-without-timeout-vue
+  await fetch(url, { ...init, method: "POST" });
+  // ok: call-without-timeout-vue
+  // once fetch(url) resolves, the page shows it
+}
 </script>

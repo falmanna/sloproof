@@ -332,6 +332,7 @@ class OpengrepRulesTest(unittest.TestCase):
             "src/ui/index.tsx": '"use client";\nimport Dialog from "./Dialog";\nexport default Dialog;\n',
             "src/notes/index.ts": "// the notes feature: its pages import from each file\n",
             "src/features/mail/server/send.ts": 'import "server-only"; // never in a client bundle\n',
+            "tests/server/api.spec.ts": 'await fetch("/api/jobs");\n',
             "tests/server/jobs.spec.ts": "const url = process.env.BASE_URL;\n",
         }
         with tempfile.TemporaryDirectory() as tmp:

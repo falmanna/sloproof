@@ -211,6 +211,7 @@ what you hand someone must cost them less to take in than it cost you to make.
 - **Idempotency:** a job, a handler, a migration or a deploy gives the same result when it runs
   twice, at the same time or out of order. No transaction stays open across a network call, every
   call has a timeout, retries are limited, and a failure that outlasts its retries is reported.
+  (`opengrep`: timeouts)
 - **Bounded work:** a list that grows is paginated, and data is read in batches, never with one
   query per item.
 - **Secure by default:** the server authorizes every action; secrets come from the environment,

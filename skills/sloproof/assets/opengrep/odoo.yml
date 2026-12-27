@@ -11,3 +11,15 @@ rules:
       # Strings, matched whole: a `# noqa` in one is text. A comment is stepped over, so a quote
       # in it opens no string.
       - pattern-not-regex: '#[^\n]*(*SKIP)(*FAIL)|"""[\s\S]*?"""|''''''[\s\S]*?''''''|"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*'''
+
+  # `requests` and `httpx` are ruff's `S113`.
+  - id: call-without-timeout
+    message: "`urlopen` has no limit on how long it waits, so a server that never answers holds this code forever: pass it a `timeout`."
+    severity: ERROR
+    languages: [python]
+    paths:
+      exclude: ["**/tests/**"]
+    patterns:
+      - pattern: urllib.request.urlopen(...)
+      - pattern-not: urllib.request.urlopen(..., timeout=$T, ...)
+      - pattern-not: urllib.request.urlopen($URL, $DATA, $T, ...)

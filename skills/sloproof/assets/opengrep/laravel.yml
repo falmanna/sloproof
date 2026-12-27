@@ -63,3 +63,37 @@ rules:
     paths:
       include: ["*.php"]
     pattern-regex: '@phpstan-ignore|@SuppressWarnings\s*\(|jscpd:ignore-start'
+
+  - id: call-without-timeout
+    message: "This network call has no limit on how long it waits, so a server that never answers holds this code forever: use the `Http` client, which gives up after 30 seconds, or set Guzzle's `timeout` or `CURLOPT_TIMEOUT`."
+    severity: ERROR
+    languages: [php]
+    paths:
+      exclude: ["/tests/**"]
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - patterns:
+                  - pattern-either:
+                      - pattern: new Client()
+                      - pattern: new Client([...])
+                  - pattern-inside: |
+                      use GuzzleHttp\Client;
+                      ...
+              - pattern: new \GuzzleHttp\Client()
+              - pattern: new \GuzzleHttp\Client([...])
+          - pattern-not: "new $CLIENT([..., 'timeout' => $T, ...])"
+      - patterns:
+          - pattern: curl_exec($C)
+          - pattern-not-inside: |
+              curl_setopt($C, CURLOPT_TIMEOUT, ...);
+              ...
+          - pattern-not-inside: |
+              curl_setopt($C, CURLOPT_TIMEOUT_MS, ...);
+              ...
+          - pattern-not-inside: |
+              curl_setopt_array($C, [..., CURLOPT_TIMEOUT => $T, ...]);
+              ...
+          - pattern-not-inside: |
+              curl_setopt_array($C, [..., CURLOPT_TIMEOUT_MS => $T, ...]);
+              ...

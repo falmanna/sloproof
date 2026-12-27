@@ -26,3 +26,12 @@ MATRIX = [
 # jscpd:ignore-start
 COPIED = [1, 2, 3]
 # jscpd:ignore-end
+
+
+def load(url):
+    # ruleid: call-without-timeout
+    urllib.request.urlopen(url)
+    # ok: call-without-timeout
+    urllib.request.urlopen(url, timeout=5)
+    # ok: call-without-timeout
+    urllib.request.urlopen(url, None, 5)

@@ -37,6 +37,17 @@ class ReportService
         Http::get('https://example.test');
         // ok: tls-verification-off
         $flags = ['verify' => false, 'notify' => true];
+        // ruleid: call-without-timeout
+        $client = new \GuzzleHttp\Client(['base_uri' => 'https://example.test']);
+        // ok: call-without-timeout
+        $client = new \GuzzleHttp\Client(['base_uri' => 'https://example.test', 'timeout' => 5]);
+        // ruleid: call-without-timeout
+        $body = curl_exec($ch);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 5);
+        // ok: call-without-timeout
+        $body = curl_exec($ch);
+        // ok: call-without-timeout
+        $other = new Client(['name' => 'Ana']);
         return $rows;
     }
 

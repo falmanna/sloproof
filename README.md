@@ -22,7 +22,7 @@ hand someone must cost them less to take in than it cost you to make.
 |---|---|---|
 | Structure | import cycles, modules that know each other in a circle, a class's fields used outside it, shallow modules, a layer importing one above it, a feature reaching into another, a library used outside its wrapper | `deslop`, `depcruise`, `laravel-layers`, `flutter-layers`, `odoo-addons` |
 | Size | long files, crowded directories, functions with too many branches, parameters or statements, duplicated code | `layout`, `complexity`, `duplication` |
-| Code | type errors, lint, formatting, unused code, comments that silence a finding, `any` (TypeScript) | each stack's linters, `knip`, `opengrep` |
+| Code | type errors, lint, formatting, unused code, comments that silence a finding, network calls with no timeout, `any` (TypeScript) | each stack's linters, `knip`, `opengrep` |
 | Security | committed secrets, packages with a high or critical advisory that a newer version fixes, containers running as root, unsafe workflows | `secrets`, `vulnerabilities`, `misconfig`, `zizmor`, `actionlint`, `shellcheck` |
 | Tampering | tests deleted or skipped; CI steps made unable to fail; linter or sloproof configs that turn a rule off, leave code out or raise a limit | `tamper` |
 | Tests | test files no declared suite runs, so no workflow runs them; tests that assert nothing, wait a fixed time, need more time or a retry to pass, or name the markup; how many tests and mocks a change adds, shown to the reviewer and never failing | `suites`, `test-code`, `test-growth` |

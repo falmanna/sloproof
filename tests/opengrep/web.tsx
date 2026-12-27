@@ -71,3 +71,22 @@ export function agent(https: { Agent: new (options: object) => object }) {
   // ok: tls-verification-off
   return [insecure, new https.Agent({ rejectUnauthorized: true })];
 }
+
+export async function load(url: string, init: RequestInit, signal: AbortSignal) {
+  // ruleid: call-without-timeout
+  await fetch(url);
+  // ruleid: call-without-timeout
+  await window.fetch(url, { method: "POST" });
+  // ok: call-without-timeout
+  await fetch(url, { method: "POST", signal: AbortSignal.timeout(5000) });
+  // ok: call-without-timeout
+  await fetch(url, { signal });
+  // ok: call-without-timeout
+  await fetch(url, init);
+  // ok: call-without-timeout
+  await fetch(url, { ...init, method: "POST" });
+  // ruleid: call-without-timeout
+  const slow = axios.create({ baseURL: url });
+  // ok: call-without-timeout
+  return [slow, axios.create({ baseURL: url, timeout: 5000 })];
+}
