@@ -29,6 +29,7 @@ come from [deslop-please](https://github.com/deterministic-machines/deslop-pleas
 | `debt` | this tool | in `.sloproof/debt.toml`, a malformed entry (`debt-invalid`) or one naming a path that is gone (`debt-gone`); a rule that changed since the survey judged the code (`debt-outdated`) |
 | `suites` | this tool, over the `[[tests]]` of every app and the root | a test file, by the usual names or `[tamper] tests`, that no declared suite holds (`test-not-run`), so no workflow runs it; one two suites hold (`test-in-two-suites`); a suite whose `paths` hold no test file (`suite-without-tests`); in a suite with `covers`, a pattern that matches no file (`cover-without-files`), a part that picks no test (`cover-without-tests`), a test no part picks, so no change to its code runs it (`test-without-cover`) |
 | `test-code` | this tool, over every test file, in an app or outside them | how the tests are written: one that asserts nothing (`test-without-assertion`), a wait for a fixed time (`test-fixed-wait`), a test or step given more time than the runner's default (`test-long-timeout`) and a retry, in the test or the runner's config (`test-retry`), in each stack's own test tools; PHPUnit and Pest have no retry or time limit of their own, so there only Dusk's waits are read. In Playwright, also a selector naming a class, an id, nesting or XPath (`test-markup-selector`) and an assertion on a value read once from the page (`test-unretried-assertion`) |
+| `test-growth` | this tool, against the change's base | a test file that holds more tests than it did, with the suite that runs it (`tests-grew`), when the change adds tests in all, and one that holds more mocks (`mocks-added`), shown for the reviewer to weigh and never failing the run |
 | `doc-growth` | this tool, against the change's base | an edited doc that ends with more words of the repository's own than it had (`doc-grew`), shown for the reviewer to weigh and never failing the run; installed skills are left out |
 | `actionlint` | actionlint | workflow errors, script injection |
 | `zizmor` | zizmor (offline) | workflow security: unpinned actions, credential leaks, injection |
@@ -51,7 +52,10 @@ is edited, and weekly for new advisories. Findings over the baseline are annotat
 in "Files changed" (GitHub shows 10 per step; the log has all), a finding about the whole change on the
 run, and the job summary gets a table per app.
 
-`sync` also writes `sloproof-tests.yml` when an app or the root declares test suites
+A suite with `every-push = true` runs in its app's workflow, after the checks: `sp test <app> --suite
+<name> --changed`, on every push. The others wait for a review:
+
+`sync` also writes `sloproof-tests.yml` when an app or the root declares other test suites
 (`[[tests]]`). It runs when a pull request's review is requested (`review_requested`,
 `ready_for_review`), never on a draft, or when started by hand. Its first job runs
 `sp test <app> --changed --reached` for each app; each suite then gets a job of its own, which a

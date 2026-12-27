@@ -1,6 +1,6 @@
 ---
 name: sloproof-tests
-description: Writes and runs the tests a change needs, as a step of its own after development - tests below E2E for the costly invariants it touches, updates to the tests of the parts it changed, and E2E tests only for the flows the user names, held to the repository's test rules - and reports what they find wrong in the code. Use when the user asks to test a change or write its tests.
+description: Writes and runs the tests a change needs, as a step of its own after development - small tests for the decisions it changes and the bugs it fixes, E2E tests only for the flows the user names, and none for a case a test already proves - and reports what they find wrong in the code. Use when the user asks to test a change or write its tests.
 argument-hint: "[what to test: default, the branch's changes]"
 allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *), Bash(python ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *), Bash(py ${CLAUDE_SKILL_DIR}/../sloproof/scripts/run *)
 disable-model-invocation: true
@@ -13,7 +13,7 @@ metadata:
 It edits tests and reports.
 
 Development is done. This step proves the change the way its user meets it, and finds where it
-breaks. The code under test is not this step's to change, except for the breaks step 4 makes and
+breaks. The code under test is not this step's to change, except for the breaks step 3 makes and
 undoes: what a test shows wrong in it goes in the report, with the test as evidence.
 
 ## 1. Scope
@@ -27,35 +27,62 @@ tools.
 
 ## 2. Decide what needs a test
 
-List, from the change:
+List the cases the change could get wrong, each with the lowest level that shows it fail:
 
-- each costly, silent invariant it touches (money, permissions, data a migration rewrites, a
-  contract another system reads) that no E2E test reaches: it gets a test below E2E;
-- each existing test of a part it touches, E2E included, whose behaviour the change altered on
-  purpose: it is updated;
-- each flow the user names: it gets an E2E test, new or extended.
+- **a small test**, which gives the code that decides its values: each case of a decision the
+  change adds or alters (a price, a permission, a date, a status), data a migration rewrites, a
+  contract another system reads, and each bug it fixes. Where only an E2E test could show the case,
+  because the logic is tied to its side effects, report that instead of writing one;
+- **an E2E test**, new or extended: each flow the user names, once, for the outcome its user
+  comes for;
+- **an update**: each existing test of a part it touches, E2E included, whose behaviour the change
+  altered on purpose.
 
-Nothing else gets a test. An E2E test is a developer's choice: every other flow the change adds or
-alters goes in the report, never into a new E2E test. A flow or invariant that a test in the app
-or in a suite outside it already covers, and that still holds, needs nothing.
+Nothing else gets a test: not code that only passes data along, nor what the framework or the
+types already guarantee. An E2E test is a developer's choice: every other flow the change adds or
+alters goes in the report, never into a new E2E test. What the code decides and nobody asked for
+goes in the report too, for the user to confirm.
 
-## 3. Write
+## 3. Break first, then write
+
+Take the cases one at a time, the simplest first. Breaking the code shows whether a test already
+proves the case, and that the test you write can fail:
+
+1. Copy the file you will break to a place outside the repository, once for all its cases.
+2. Break the case with the one small mistake that would get this case wrong and leave the others
+   right (a condition reversed, a permission check left out, a field not saved), in the app's
+   code, never in a test or its fixtures. For a bug, undo its fix.
+3. Run the tests the app has for that part: the quick suites, and the E2E tests only where reading
+   them shows that they reach the case. If one fails on an assertion about the case, the case is
+   covered: write no test for it.
+4. Otherwise write the test and run it. It must fail on its assertion about the case, not on an
+   error elsewhere; if it passes, make it assert what the break changed. A new test that no break
+   can fail is deleted; an older one is reported.
+5. Put the copy back, even when the run was cut short. Never restore with git: the change under
+   test may not be committed. The test now passes, or shows a fault in the change. After the last
+   case, check that the file matches its copy and delete the copy.
+
+An updated test goes through the same steps, less the third.
 
 Build each test where the app's tests of that kind already are, and the way they are built:
 their fixtures, helpers and page objects. Extend the test of a flow before adding another. Each
 test holds to the shared *Tests* rules, its stack's E2E rule, and these:
 
-- **One flow, one test:** a lower test of a flow an E2E test covers, in the app or a suite
-  outside it, is proposed for deletion; deleting it is the user's call (`tamper`).
-- **Its title** says who does what and what they end up with.
-- **The real role:** it signs in as the role that does the flow in real life, never an owner or
-  admin who can do everything.
+- **One case, one test:** where existing tests prove a case twice, propose deleting the one at the
+  higher level; an E2E test that is its flow's only proof stays, less the inputs that small tests
+  cover. Deleting is the user's call (`tamper`).
+- **One table per decision:** its cases are rows of inputs and the outcome expected, in the test
+  tool's own form (`test.each`, a dataset, `subTest`), never a test per row.
+- **Its title** says who does what and what they end up with, or which case gives which outcome.
+- **The real role:** an E2E test signs in as the role that does the flow in real life, never an
+  owner or admin who can do everything.
 - **Its data is its own:** it creates the users and records it needs through the shared
   fixtures, with unique values; only the seed the app cannot start without is shared. It asserts
   only on its own records, never on totals, counts or empty states other tests change, and its
   dates are relative to now unless the app's clock can be set.
-- **The user's view:** the API only sets data up. The result is read where the user reads it (the
-  screen, a downloaded file) and in the records the flow left, never from the app's own requests.
+- **The user's view:** in an E2E test, the API only sets data up. The result is read where the
+  user reads it (the screen, a downloaded file) and in the records the flow left, never from the
+  app's own requests.
 - **Shared state** the whole app needs is set once before the suite (in Playwright, a setup
   project) and only read; no serial mode, and nothing kept between tests.
 - **Its part** is on it, as the suite's `parts` picks it (a tag, a folder); where the suite has
@@ -71,29 +98,18 @@ the suite at hand. For each failure, read its trace first, then find why: a wron
 wrong code is reported with the test that shows it. A test that failed before the change is
 reported, not fixed here.
 
-Then prove that each test you wrote or changed can fail, one at a time, once it passes:
+When every case is done, run it once without `--suite`: on the restored code it passes, apart from
+the failures you report.
 
-1. Copy the file you will break to a place outside the repository.
-2. Break the behaviour the test proves with one small mistake a person could make (a condition
-   reversed, a permission check left out, a field not saved), in the app's code, never in the
-   test or its fixtures.
-3. Run the test's suite. The test must fail on its assertion about that behaviour, not on an
-   error elsewhere. If it passes, make it assert what the break changed and run it again. A new
-   test that no break can fail is deleted; an older one is reported.
-4. Put the copy back, even when the run was cut short, and delete it once the two files match.
-   Never restore with git: the change under test may not be committed.
-
-When every test is proven, run `sp test <app> --changed` once without `--suite`: on the restored
-code it passes, apart from the failures you report.
-
-Then run `sp check <app>` for each app and `sp check . --only tamper,suites,test-code`, and fix what they
-find in the tests and in the suites the configs declare.
+Then run `sp check <app>` for each app and `sp check . --only tamper,suites,test-code,test-growth`,
+fix what they find in the tests you wrote and in the suites the configs declare, and report what
+was there before.
 
 ## 5. Report
 
 Lead with whether the change does what it should. Then the tests written or changed (one line
-each: the flow or invariant, what it proves, and the break that made it fail), each fault found
-in the code with the test that shows it, what needs a test and has none (with the reason), the
-flows the change altered that no E2E test covers, for the user to choose from, and what was run
-and what was not.
+each, and one per row of a table: its level, the case it alone proves, and the break that made it
+fail), the cases a test already covered, each fault found in the code with the test or the request
+that shows it, what needs a test and has none (with the reason), the flows the change altered that
+no E2E test covers, for the user to choose from, and what was run and what was not.
 The tests stay uncommitted for the user to read.

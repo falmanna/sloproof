@@ -22,7 +22,7 @@ from ..diagnostics import Diagnostic
 
 FILE = f"{CONFIG_DIR}/debt.toml"
 KINDS = {"test", "e2e", "delivery", "review", "skills", "docs", "structure"}
-VERDICTS = {"fix", "replace", "delete"}
+VERDICTS = {"add", "fix", "replace", "delete"}
 
 
 def check(app: App) -> list[Diagnostic]:

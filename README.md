@@ -25,7 +25,7 @@ hand someone must cost them less to take in than it cost you to make.
 | Code | type errors, lint, formatting, unused code, comments that silence a finding, `any` (TypeScript) | each stack's linters, `knip`, `opengrep` |
 | Security | committed secrets, packages with a high or critical advisory that a newer version fixes, containers running as root, unsafe workflows | `secrets`, `vulnerabilities`, `misconfig`, `zizmor`, `actionlint`, `shellcheck` |
 | Tampering | tests deleted or skipped; CI steps made unable to fail; linter or sloproof configs that turn a rule off, leave code out or raise a limit | `tamper` |
-| Tests | test files no declared suite runs, so no workflow runs them; tests that assert nothing, wait a fixed time, need more time or a retry to pass, or name the markup | `suites`, `test-code` |
+| Tests | test files no declared suite runs, so no workflow runs them; tests that assert nothing, wait a fixed time, need more time or a retry to pass, or name the markup; how many tests and mocks a change adds, shown to the reviewer and never failing | `suites`, `test-code`, `test-growth` |
 | Handover | comments narrating the edit, placeholders, commented-out code; commit and pull request messages; docs outside their homes, repeated, stale or linking to nothing; how much a doc grew, shown to the reviewer and never failing | `comments`, `handover`, `sync`, `docs`, `doc-growth` |
 
 Layers on the TypeScript stacks, and wrappers on every stack but Odoo, are checked once the app
@@ -77,7 +77,8 @@ The tool behind them, and what each stack needs installed, are in
    the fixes.
 3. Run `/sloproof-tests` for the tests the change needs.
 4. **Open a draft pull request.** The checks run on every push.
-5. **Request review.** The tests of the parts the change touches run, and a person reviews it,
+5. **Request review.** The tests of the parts the change touches run (the quick suites ran on every
+   push), and a person reviews it,
    with `/sloproof-pr-review` if they like. A push after that needs review requested again.
 6. **Merge.** `main` deploys stage.
 

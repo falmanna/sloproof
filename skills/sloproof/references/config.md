@@ -41,6 +41,7 @@ command = ["vendor/bin/pest"]         # the app's own command, run from `dir`
 paths = ["tests/**"]                  # the files it owns, from `dir`: a changed test file runs alone, any other file here (a fixture) runs the whole suite
 files = ["{file}"]                    # how to run some test files: an argument holding {file} is repeated per file
 related = ["npx", "vitest", "related", "--run", "{source}"]   # the runner's own command for the tests that import some files (Jest: ["npx", "jest", "--findRelatedTests", "--passWithNoTests", "{source}"]): code under the source root but outside every part runs it in place of the whole suite
+every-push = true                     # CI runs it with the app's checks on every push (default: once review is requested); for a quick suite that needs no `services`, browser or `dir`
 services = ["db"]                     # compose services started first in a project of their own, with `.env.example`'s values, and removed with their data after
 
 [[tests]]
@@ -164,7 +165,7 @@ exclude = ["**/fixtures/**"]          # paths whose added comments are not read
 ```
 
 An app adds rules of its own to the stack's Opengrep rules in `.sloproof/opengrep.yml`.
-`tamper`, `comments`, `handover`, `doc-growth` and, on a branch, `vulnerabilities` compare the
+`tamper`, `comments`, `handover`, `doc-growth`, `test-growth` and, on a branch, `vulnerabilities` compare the
 change with `SLOPROOF_BASE`, else the pull request's base, else `main`, so their workflow
 needs `fetch-depth: 0`. `handover` reads the title and description from the GitHub Actions
 event, so the platform workflow reruns when they are edited.

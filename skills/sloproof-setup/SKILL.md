@@ -71,8 +71,9 @@ to its `depends`):
   tests carry, the tests that import some files (`related`, Vitest and Jest), and for Playwright
   the `browsers` its config's projects use. For an E2E suite whose tests are tagged by flow, map in
   `covers` the files each flow relies on that no feature folder of its name holds (a backend in
-  layers, shared code), and in its `watch` the folders every flow does. Odoo's run in its server (`--test-tags`); a suite outside the apps, such as a
-  separate E2E folder, names them in `apps`. Run each with `sp test`; ask about one that does not
+  layers, shared code), and in its `watch` the folders every flow does. A quick suite that needs no
+  service or browser gets `every-push`. Odoo's run in its server (`--test-tags`); a suite outside
+  the apps, such as a separate E2E folder, names them in `apps`. Run each with `sp test`; ask about one that does not
   run (step 2).
 
 Note what the repository has: `AGENTS.md` and `CLAUDE.md` files with instructions of their own,
@@ -138,21 +139,25 @@ schedules. Kept tests are not debt.
 # changes: rerun /sloproof-setup survey. A change that pays an entry removes it.
 surveyed = 2026-01-31
 commit = "<the base branch's commit it judged>"
-rules = 1                           # the last upgrade it judged by: the highest `id` in the skill's assets/upgrades.toml
+rules = 2                           # the last upgrade it judged by: the highest `id` in the skill's assets/upgrades.toml
 
 [[debt]]
 kind = "test"                       # test, e2e, delivery, review, skills, docs or structure
 path = "api/tests/test_totals.py"   # from the root
-verdict = "replace"                 # a test's: fix, replace or delete
+verdict = "replace"                 # a test's: fix, replace or delete; or add, for the code at `path`
 what = "mocks the tax service it tests"
 ```
 
 - **Tests:** per app, whether its suites pass (the `suites` check sees that every test file is in
   one), and the important flows with no E2E test, each an `e2e` entry for the user to choose
-  which get one. Sort the tests by suite or file: **keep** what guards a costly, silent
-  invariant; **fix** the broken or skipped, and a suite that reaches a real outside system or
-  needs a secret (a fake in the compose file takes its place); **replace** with an E2E test of its flow; **delete** what restates the code, mocks what
-  it tests, asserts what it was told, or tests a flow the other suite covers.
+  which get one. Sort the tests by suite or file: **keep** what proves a case that no other test
+  does, at the lowest level that shows it fail; **fix** the broken or skipped, and a suite that
+  reaches a real outside system or needs a secret (a fake in the compose file takes its place);
+  **replace** a test at the wrong level: E2E tests that walk the inputs of a decision, by a small
+  test of that decision, or a test that mocks how a flow is wired, by an E2E test of the flow;
+  **delete** what restates the code, asserts what it was told, tests code that only passes data
+  along, or proves a case another test does; **add** a small test for code that decides about
+  money, permissions or migrated data and has none.
 - **Structure:** per app, what the structure checks cannot read: lists a lower module keeps of
   the modules built on it (in its tests, tools or config), code other modules share that lives in
   a product module instead of a generic one, and each source directory the user chose not to map
@@ -196,7 +201,7 @@ Then propose two cleanups, each on its own branch:
    the fixing guide says, and the lines debt entries of kind `docs` name, cut (a `README.md`
    line for whoever changes the code moves to an `AGENTS.md`). It only moves, merges and deletes.
 2. **Tests**, per app, from the `test` and `e2e` entries: the E2E tests of the flows the user
-   chose, then deleting the tests they replace, so no flow goes uncovered; the user accepts each
+   chose and the small tests, then deleting the tests they replace, so no case goes unproven; the user accepts each
    deletion's `tamper` finding in its pull request.
 
 Each pull request removes the debt entries it pays.

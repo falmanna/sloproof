@@ -39,7 +39,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/run     # Windows: py instead of python3
 |---|---|
 | `sp init <app>` | writes the app's `.sloproof/config.toml` from what its files show |
 | `sp check <app>` | the app's checks, held to its baselines in `<app>/.sloproof/`; outside CI it also lowers each baseline to what the code still needs (findings fixed, files moved), to commit with the change |
-| `sp check .` | the `platform` checks (secrets, vulnerable packages, Dockerfiles, workflows, `AGENTS.md` files, docs, the debt file, the test suites, how the tests are written) and, against the change's base, `tamper`, `comments`, `doc-growth`, `handover`; plus the root app's checks if the root is an app |
+| `sp check .` | the `platform` checks (secrets, vulnerable packages, Dockerfiles, workflows, `AGENTS.md` files, docs, the debt file, the test suites, how the tests are written) and, against the change's base, `tamper`, `comments`, `doc-growth`, `test-growth`, `handover`; plus the root app's checks if the root is an app |
 | `sp check <app> --only <check> --update` | accepts every current finding of that check into its baseline, or with `--path <file>` (relative to the app) only that file's: **only when the user chose it** ([references/fixing.md](references/fixing.md), *Ask the user*) |
 | `sp resolve` | merges and stages the baselines a merge or rebase left conflicted; `sp check <app>` then lowers them |
 | `sp changed <app>` | whether the change reaches the app (its files, the lockfiles and base configs above it that `[ci] shared` names, its workflow, the skill, `[ci] watch`), and `run=true\|false` for GitHub Actions |
