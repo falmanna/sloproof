@@ -17,6 +17,7 @@ repository that installs them; nothing else is.
 | `skills/sloproof/scripts/sloproof/checks/` | one module per own check or wrapped tool (`security.py` for Trivy, `complexity.py`, `duplication.py`, `opengrep.py`), `tools.py` for the single-linter ones, `__init__.py` for which stack runs which and which checks read only the change |
 | `skills/sloproof/scripts/sloproof/deslop/` | the `deslop` check: the model every stack is read into (`model.py`), the rules over it (`graph.py`, `rules.py`, `report.py`), and one extractor per language (`odoo.py`; `extractors/` for TypeScript, PHP and Dart, run with the app's own toolchain; the Dart package also holds the `complexity` check's program) |
 | `skills/sloproof/assets/tools.toml` | the pinned linter versions, and each binary's sha256 per platform |
+| `skills/sloproof/assets/upgrades.toml` | the rule changes a repository's old code has to be judged by, which `/sloproof-setup update` follows |
 | `skills/sloproof/assets/opengrep/` | the Opengrep rules per stack; their annotated cases are in `tests/opengrep/` |
 | `skills/sloproof/assets/complexity/` | the complexity check's ESLint config and PHPMD ruleset |
 | `skills/sloproof/assets/pull_request_template.md` | the template setup copies into a repository that has none |
@@ -59,6 +60,9 @@ repository that installs them; nothing else is.
   to every app's baseline.
 - **Rule names are stable.** Baselines are keyed by them; renaming one turns every
   baselined finding into a new one.
+- **A changed rule reaches old code.** A change that makes code the survey found right into debt no
+  check sees adds an entry to `assets/upgrades.toml`; what a check sees reaches it through the
+  baselines.
 - **Checks are static.** `check` never runs an app's tests; `sp test` runs the suites an app
   declares, with the app's own commands, and decides only which tests run.
 - **Baselines live in the app**, never here.

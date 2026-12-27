@@ -22,9 +22,17 @@ asks it again.
 
 To **update** after the user pulled a new version: remove any `sloproof-*` skill it no longer ships
 (its folder and its `skills-lock.json` entry), run `sp sync`, `sp check` on every app and
-`sp check .`. Ask only what is new: a new app (steps 1–2), a tool or a setting a new check needs
-(mapped as step 1 maps it, such as the test suites), a new shared rule that may not fit, and the
-baseline for new findings (step 6). Report what changed.
+`sp check .`. Then handle what the new rules make of the old code:
+
+- Each `debt-outdated` finding is a rule that changed since the survey. Judge all the code it
+  names by it, as step 5 does, unchanged code included: add the entries it calls for, and correct
+  or remove those the old rule wrote and the new one does not. Then set `rules` to the last
+  finding's number.
+- Ask only what is new: a new app (steps 1–2), a tool or a setting a new check needs (mapped as
+  step 1 maps it, such as the test suites), a new shared rule that may not fit, and the baseline
+  for new findings (step 6).
+
+Report what changed, and the debt the new rules added.
 
 To **survey** again: rerun step 5, and step 1's seams and coverage, on what changed since the
 debt file's `commit` (`git diff --stat`) and on entries with no `path`, then update `surveyed`
@@ -130,6 +138,7 @@ schedules. Kept tests are not debt.
 # changes: rerun /sloproof-setup survey. A change that pays an entry removes it.
 surveyed = 2026-01-31
 commit = "<the base branch's commit it judged>"
+rules = 1                           # the last upgrade it judged by: the highest `id` in the skill's assets/upgrades.toml
 
 [[debt]]
 kind = "test"                       # test, e2e, delivery, review, skills, docs or structure
