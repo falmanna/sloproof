@@ -8,6 +8,7 @@ from . import (
     docs,
     duplication,
     flutter_layers,
+    growth,
     handover,
     laravel_layers,
     layout,
@@ -101,6 +102,7 @@ STACKS = {
         "debt": debt.check,
         "suites": suite_coverage.check,
         "test-code": testing.check,
+        "test-growth": growth.check,
         "doc-growth": docs.growth,
         "actionlint": tools.actionlint,
         "shellcheck": tools.shellcheck,
@@ -118,11 +120,11 @@ SCOPES = {"vulnerabilities": security.vulnerability_scope}
 """Checks that hold a change only to the files it touches, when it touches any: the paths in
 scope, or None for all. `--update` always sees everything."""
 
-CHANGES = {"tamper", "comments", "handover", "doc-growth"}
+CHANGES = {"tamper", "comments", "handover", "doc-growth", "test-growth"}
 """Checks that read only the change against its base. What the user accepts in one holds only in
 the change that commits the baseline: an allowance left from an earlier change counts for
 nothing, so no later change inherits it."""
 
-NOTICES = {"doc-growth"}
+NOTICES = {"doc-growth", "test-growth"}
 """Checks whose findings a reviewer weighs rather than a rule settles: they are shown, never fail
 the run and have no baseline."""

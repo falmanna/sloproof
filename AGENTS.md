@@ -228,21 +228,26 @@ what you hand someone must cost them less to take in than it cost you to make.
 ### Tests
 
 - **Testing is a step of its own:** `skills/sloproof-tests/SKILL.md` writes and runs the tests
-  when the user calls for it; until then, the report and the pull request name the invariants
-  the change needs tested and the flows it changed.
+  when the user calls for it; until then, the report and the pull request name the decisions,
+  the fixed bugs and the flows the change needs tested.
 - **E2E tests for the important flows** a developer chooses, run against the local stack and in
-  CI, and updated in the same pull request as their flow; each creates the data and users it
-  needs, so it passes alone and in any order. Below that, test only an invariant whose failure is
-  costly and silent: money, permissions, data a migration rewrites, a contract another system
-  reads.
+  CI, and updated in the same pull request as their flow; each proves that its flow works, not each
+  input it takes, and creates the data and users it needs, so it passes alone and in any order.
+- **Small tests only for what decides:** logic that picks an outcome (a price, a permission, a
+  date, a status), data a migration rewrites, a contract another system reads, and every fixed
+  bug. A small test gives that code its values, with no mocks, and lists the cases of one decision
+  in one table. Code that only passes data along gets none.
+- **One case, one test:** a case is proven once, at the lowest level that shows it fail. No small
+  test repeats what an E2E test proves, and no E2E test walks the inputs a small test covers.
+  (`test-growth` shows the tests a change adds)
 - **A test belongs to one part** of the app (a feature, an addon), which its folder or tag names,
   and gets what other parts own through the fixtures, so a change runs only the tests of the parts
   it touches and the tests it changes.
-- **A test proves the outcome:** it walks the use case through the inputs that change the result
-  (edge cases, roles, failures) and asserts what the user and the data end up with. It drives the
-  app only as its user does, through the screen or the public API, never its markup, internal
-  calls or timing, and never mocks what it tests, so a change that keeps the behaviour leaves it
-  as it is. (`test-code`)
+- **A test proves the outcome:** it asserts what the user and the data end up with, or what the
+  code decided, when things fail too. An E2E test drives the app only as its user does, through the
+  screen or the public API; a small test calls the code that decides as the app does. Neither
+  touches markup, internal calls or timing, nor mocks what it tests, so a change that keeps the
+  behaviour leaves it as it is. (`test-code`)
 - **A test exists only while CI runs it and it passes:** a broken, skipped or flaky test is
   reported, to be fixed or deleted; it is never disabled, weakened, retried or given more time to
   get green, and changes only with the behaviour it proves. (`suites`, `tamper`, `test-code`)
@@ -268,8 +273,9 @@ what you hand someone must cost them less to take in than it cost you to make.
   at start from `/config.js`, never baked in; prod promotes the image stage runs.
 - **Local first:** the compose file runs every app with the cloud's services and versions, and
   changes with the cloud in the same pull request.
-- **The pipeline:** a pull request runs the checks on every push; when its review is requested, it
-  runs the tests of the parts it reaches (`sp test --changed`), counting what each app lists in
+- **The pipeline:** a pull request runs the checks, and the suites that need no service, on
+  every push; when its review is requested, it runs the other tests of the parts it reaches
+  (`sp test --changed`), counting what each app lists in
   `[ci] watch`, kept current with its dependencies (`skills/sloproof/references/checks.md`). Tests run
   with `.env.example`'s values: an outside system is a fake in the compose file, never a secret. `main` deploys stage; prod is a release. Migrations run as a
   job first and work with both the old and the new code.

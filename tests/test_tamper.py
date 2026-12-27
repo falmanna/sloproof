@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from sloproof import changes, hotspots
-from sloproof.checks import STACKS, configs, tamper
+from sloproof.checks import STACKS, configs, growth, tamper
 from sloproof.cli import main
 from sloproof.context import App, stacks_dir
 from sloproof.diagnostics import Diagnostic, ToolError
@@ -107,6 +107,25 @@ class TamperTest(unittest.TestCase):
                 ("tests/Feature/ReportTest.php", "test-focused"),
             ],
         )
+
+    def test_tests_and_mocks_a_change_adds_are_shown(self):
+        self.write(
+            ".sloproof/config.toml",
+            '[[tests]]\nname = "odoo"\ncommand = ["x"]\npaths = ["addons/**"]\n',
+        )
+        # Built from parts, so this file holds no mock for the check to count.
+        mocked = "\n\ndef test_c():\n    with mock." + 'patch("report.total"):\n        assert 1\n'
+        clock = "\n\ndef test_d():\n    with mock." + 'patch("time.time"):\n        assert 1\n'
+        self.write("addons/report/tests/test_totals.py", PYTEST + mocked + clock)
+        found = growth.check(App(self.root, "platform"))
+        self.assertEqual([d.rule for d in found], ["tests-grew", "mocks-added"])
+        self.assertIn("from 2 to 4 tests, in `odoo`", found[0].message)
+        self.assertIn("from 0 to 1 mocks", found[1].message)
+
+    def test_a_moved_test_is_no_growth(self):
+        (self.root / "addons/report/tests/test_other.py").unlink()
+        self.write("addons/report/tests/test_moved.py", PYTEST)
+        self.assertEqual(growth.check(App(self.root, "platform")), [])
 
     def test_a_test_config_that_leaves_tests_out(self):
         self.write(
