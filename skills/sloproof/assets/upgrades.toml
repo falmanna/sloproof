@@ -1,0 +1,8 @@
+# The rule changes that can turn code an earlier survey found right into debt, oldest first. The
+# `debt` check reports those after the `rules` a repository's `.sloproof/debt.toml` records, and
+# `/sloproof-setup update` judges the code by them. Numbered in order; an entry never changes once
+# merged, as a repository may already have been judged by it.
+
+[[upgrade]]
+id = 1
+judge = "every test: it is debt when it is tied to the app's markup, internal calls or timing, relies on data another test left, or needs a real outside system or a secret"

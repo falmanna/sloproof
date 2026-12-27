@@ -6,6 +6,10 @@ ran (`surveyed`) and the commit it judged (`commit`); rerunning the survey re-ju
 since that commit. Nothing re-finds these entries, so the check holds the file to what it can
 verify: its shape, and that each path it names is still there. A change that pays an entry
 removes it.
+
+The rules change too, and code the survey found right may be debt by the new ones. `rules` is the
+last entry of `assets/upgrades.toml` the survey judged by; each later one is a `debt-outdated`
+finding until `/sloproof-setup update` judges the code by it.
 """
 
 from __future__ import annotations
@@ -13,7 +17,7 @@ from __future__ import annotations
 import datetime
 import tomllib
 
-from ..context import CONFIG_DIR, App
+from ..context import CONFIG_DIR, App, assets_dir
 from ..diagnostics import Diagnostic
 
 FILE = f"{CONFIG_DIR}/debt.toml"
@@ -29,7 +33,7 @@ def check(app: App) -> list[Diagnostic]:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as error:
         return [_invalid(f"not TOML the check can read: {error}")]
-    found = [_invalid(problem) for problem in _header(data)]
+    found = [_invalid(problem) for problem in _header(data)] + _outdated(data)
     entries = data.get("debt", [])
     if not isinstance(entries, list):
         return [*found, _invalid("`debt` is not a list of [[debt]] entries")]
@@ -56,6 +60,28 @@ def _header(data: dict) -> list[str]:
     if not isinstance(data.get("commit"), str) or not data["commit"].strip():
         problems.append("no `commit`: the commit on the base branch the survey judged")
     return problems
+
+
+def _outdated(data: dict) -> list[Diagnostic]:
+    judged = data.get("rules", 0)
+    if type(judged) is not int:
+        return [_invalid("`rules` is not a number: the last upgrade the survey judged by")]
+    return [
+        Diagnostic(
+            FILE,
+            "debt-outdated",
+            f"the rules changed since the survey (upgrade {upgrade['id']}): run "
+            f"`/sloproof-setup update`, which judges {upgrade['judge']}",
+        )
+        for upgrade in upgrades()
+        if upgrade["id"] > judged
+    ]
+
+
+def upgrades() -> list[dict]:
+    """The rule changes old code has to be judged by, oldest first."""
+    text = (assets_dir() / "upgrades.toml").read_text(encoding="utf-8")
+    return tomllib.loads(text)["upgrade"]
 
 
 def _entry(app: App, n: int, entry: object) -> list[Diagnostic]:
