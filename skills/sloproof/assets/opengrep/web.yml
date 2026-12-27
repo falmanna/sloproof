@@ -67,3 +67,42 @@ rules:
       - pattern: "{..., rejectUnauthorized: false, ...}"
       - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = $VALUE
       - pattern: process.env["NODE_TLS_REJECT_UNAUTHORIZED"] = $VALUE
+
+  - id: call-without-timeout
+    message: "This network call has no limit on how long it waits, so a server that never answers holds this code forever: give `fetch` a `signal` (`AbortSignal.timeout(ms)`), and an axios client a `timeout`."
+    severity: ERROR
+    languages: [typescript, javascript]
+    paths:
+      exclude: ["/tests/**", "/test/**", "/e2e/**", "/__tests__/**", "*.test.*", "*.spec.*"]
+    # Options built elsewhere (a variable, a spread) may hold the limit, so they are no finding.
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: fetch($URL)
+              - pattern: fetch($URL, {...})
+              - pattern: window.fetch($URL)
+              - pattern: window.fetch($URL, {...})
+              - pattern: globalThis.fetch($URL)
+              - pattern: globalThis.fetch($URL, {...})
+          - pattern-not: "$FETCH($URL, {..., signal: $S, ...})"
+          - pattern-not: "$FETCH($URL, {..., signal, ...})"
+          - pattern-not: "$FETCH($URL, {..., ...$REST, ...})"
+      - patterns:
+          - pattern-either:
+              - pattern: axios.create()
+              - pattern: axios.create({...})
+          - pattern-not: "axios.create({..., timeout: $T, ...})"
+          - pattern-not: "axios.create({..., timeout, ...})"
+          - pattern-not: "axios.create({..., ...$REST, ...})"
+
+  - id: call-without-timeout-vue
+    message: "This network call has no limit on how long it waits, so a server that never answers holds this code forever: give `fetch` a `signal` (`AbortSignal.timeout(ms)`)."
+    severity: ERROR
+    languages: [regex]
+    paths:
+      include: ["*.vue"]
+    patterns:
+      # What `call-without-timeout` finds elsewhere, in a `<script>` block: a call whose brackets
+      # hold no `signal` and no spread, and whose options are not a variable.
+      - pattern-regex: '(?<![\w$.])(?<!function )fetch(?!\([^;{}]*,\s*[\w$.]+\s*\))(\((?!\s*\))(?:(?!\bsignal\b|\.\.\.)[^()]|(?1))*+\))(?!\s*\{)(?=[\s\S]*</script>)'
+      - pattern-not-regex: '//[^\n]*|/\*[\s\S]*?\*/|<!--[\s\S]*?-->'

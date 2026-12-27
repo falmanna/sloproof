@@ -7,3 +7,16 @@ rules:
     paths:
       include: ["*.dart"]
     pattern-regex: '//\s*(?:ignore(?:_for_file)?\s*:|dart\s+format\s+off\b)|jscpd:ignore-start'
+
+  - id: call-without-timeout
+    message: "This network call has no limit on how long it waits, so a server that never answers holds this code forever: give Dio's `BaseOptions` a `connectTimeout` and a `receiveTimeout`, and an `http` call `.timeout(...)`."
+    severity: ERROR
+    languages: [regex]
+    paths:
+      include: ["*.dart"]
+      exclude: ["/test/**", "/integration_test/**"]
+    patterns:
+      # A Dio with no options, unless its file sets the limit later; options with no limit; and a
+      # call of the `http` package, under the name its documentation imports it by.
+      - pattern-regex: '\bDio\(\s*\)(?![\s\S]*\bconnectTimeout\b)|\bBaseOptions(\((?:(?!\bconnectTimeout\b)[^()]|(?1))*+\))|(?<![\w.])http\s*\.(?:get|post|put|patch|delete|head|read|readBytes)(\((?:[^()]|(?2))*+\))(?!\s*\.timeout\b)'
+      - pattern-not-regex: '//[^\n]*|/\*[\s\S]*?\*/'

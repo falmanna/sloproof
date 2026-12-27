@@ -15,3 +15,16 @@ int total(List<int> values) {
   }
   return sum;
 }
+
+Future<void> load(Uri url) async {
+  // ruleid: call-without-timeout
+  final bare = Dio(BaseOptions(baseUrl: url.toString()));
+  // ok: call-without-timeout
+  final dio = Dio(BaseOptions(baseUrl: '$url', connectTimeout: const Duration(seconds: 5)));
+  // ruleid: call-without-timeout
+  await http.get(url);
+  // ok: call-without-timeout
+  await http.get(url, headers: headers()).timeout(const Duration(seconds: 5));
+  // ruleid: call-without-timeout
+  final late = Dio();
+}
