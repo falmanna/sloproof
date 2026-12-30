@@ -42,7 +42,7 @@ hold several apps of different stacks.
 |---|---|---|
 | Odoo (Python) | ruff | `odoo-addons` |
 | Laravel (PHP) | Pint, PHPStan with Larastan, PHPMD | `laravel-layers` |
-| React, Vue, Next.js, Node (TypeScript) | `tsc` or `vue-tsc`, ESLint, dependency-cruiser, knip | |
+| React, Vue, Next.js, Node (TypeScript) | `tsc` or `vue-tsc`, ESLint, Oxlint or Biome, dependency-cruiser, knip | |
 | Flutter (Dart) | `dart format`, `dart analyze` | `flutter-layers` |
 
 Every stack also runs `deslop`, `layout`, `complexity`, `duplication` and `opengrep`, and every

@@ -41,7 +41,7 @@ repository that installs them; nothing else is.
   laptop.
 - **Standard library only** in `scripts/`, so the skill runs with plain `python3` wherever it is
   copied. Linters are pinned in `assets/tools.toml` and fetched by `toolchain.py`, or come from the
-  app (`eslint`, `tsc`, `dart`).
+  app (`eslint`, `oxlint`, `biome`, `tsc`, `dart`).
 - **A check returns `Diagnostic`s** with paths relative to the app; the ratchet, the report
   and the annotations are shared. A check that cannot run raises `ToolError`, which fails
   the run: a missing tool never passes silently.

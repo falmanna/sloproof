@@ -14,7 +14,16 @@ from urllib.parse import unquote, urlparse
 from urllib.request import url2pathname
 
 from .. import changes, init, pages
-from ..context import CONFIG_DIR, SKIP_DIRS, App, checked_project, run, tsconfig
+from ..context import (
+    CONFIG_DIR,
+    SKIP_DIRS,
+    App,
+    checked_project,
+    json_file,
+    read_jsonc,
+    run,
+    tsconfig,
+)
 from ..diagnostics import PHPSTAN_CONTEXT, Diagnostic, ToolError, relative
 from ..globs import matches
 from ..toolchain import (
@@ -214,11 +223,84 @@ def parse_eslint(text: str, root: Path) -> list[Diagnostic]:
     ]
 
 
-def eslint(app: App) -> list[Diagnostic]:
+LINTERS = {
+    "eslint": ("eslint", ("eslint.config.*", ".eslintrc*")),
+    "oxlint": ("oxlint", (".oxlintrc.json*", "oxlint.config.*")),
+    "biome": ("@biomejs/biome", ("biome.json*", ".biome.json*")),
+}
+"""The linters a TypeScript app may choose, one or several: the package that installs each, and
+the configs it reads."""
+
+
+def _uses(app: App, linter: str) -> bool:
+    """Whether the app's `package.json` names the linter or the app holds its config. A Biome whose
+    config turns the linter off only formats."""
+    package, configs = LINTERS[linter]
+    manifest = json_file(app.dir / "package.json")
+    named = {**manifest.get("dependencies", {}), **manifest.get("devDependencies", {})}
+    if package not in named and not any(any(app.dir.glob(config)) for config in configs):
+        return False
+    return linter != "biome" or _biome_config(app).get("linter", {}).get("enabled") is not False
+
+
+def _biome_config(app: App) -> dict:
+    """The nearest Biome config, in the app or above it in the repository."""
+    root = app.repo_root.resolve()
+    for directory in (app.dir.resolve(), *app.dir.resolve().parents):
+        for config in LINTERS["biome"][1]:
+            for path in sorted(directory.glob(config)):
+                return read_jsonc(path)
+        if directory == root:
+            break
+    return {}
+
+
+def _lint_targets(app: App) -> list[str]:
     section = app.section(app.stack)
-    targets = section.get("lint", [init.source(section, app.stack)])
-    cmd = [*app_tool("eslint", app), "--format", "json", *targets]
+    return section.get("lint", [init.source(section, app.stack)])
+
+
+def eslint(app: App) -> list[Diagnostic]:
+    """An app that uses neither Oxlint nor Biome needs ESLint, so that none goes unlinted."""
+    if not _uses(app, "eslint") and (_uses(app, "oxlint") or _uses(app, "biome")):
+        return []
+    cmd = [*app_tool("eslint", app), "--format", "json", *_lint_targets(app)]
     return parse_eslint(run(cmd, app.dir, {0, 1}).stdout, app.dir)
+
+
+def parse_oxlint(text: str, root: Path) -> list[Diagnostic]:
+    diagnostics = []
+    for item in _json(text, "oxlint")["diagnostics"]:
+        span = (item.get("labels") or [{}])[0].get("span", {})
+        diagnostics.append(
+            Diagnostic(
+                relative(item["filename"], root),
+                item.get("code") or "parse-error",
+                item["message"],
+                span.get("line"),
+                span.get("column"),
+            )
+        )
+    return diagnostics
+
+
+def oxlint(app: App) -> list[Diagnostic]:
+    if not _uses(app, "oxlint"):
+        return []
+    cmd = [*app_tool("oxlint", app), "--format", "json", *_lint_targets(app)]
+    return parse_oxlint(run(cmd, app.dir, {0, 1}).stdout, app.dir)
+
+
+def biome(app: App) -> list[Diagnostic]:
+    """Biome's linter alone; its JSON output may change in any release, its SARIF is a standard."""
+    if not _uses(app, "biome"):
+        return []
+    options = ["--reporter=sarif", "--max-diagnostics=none"]
+    result = run([*app_tool("biome", app), "lint", *options, *_lint_targets(app)], app.dir, {0, 1})
+    found = parse_sarif(result.stdout, app.dir)
+    if result.returncode and all(d.rule.startswith("fs/") for d in found):
+        raise ToolError(f"biome linted nothing:\n{result.stderr.strip()[-2000:]}")
+    return found
 
 
 TSC_LINE = re.compile(

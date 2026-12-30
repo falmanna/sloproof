@@ -9,6 +9,6 @@
 - **Runtime imports are dependencies, not devDependencies**, so a production install has them.
   (`depcruise`)
 - **Types are strict:** no `any`, no `@ts-ignore` or `@ts-expect-error` (`opengrep`). The app's
-  ESLint config is clean. (`eslint`)
+  own linter is clean. (`eslint`, `oxlint` or `biome`)
 - **E2E tests drive the app through its entry point** (the HTTP API, the queue, the command
   line) against the local stack.

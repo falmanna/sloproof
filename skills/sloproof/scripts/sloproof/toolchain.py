@@ -6,7 +6,7 @@
 - Composer ones into one directory of their own, apart from the app.
 - Standalone binaries (Trivy, Opengrep) downloaded from their releases into a directory per
   version, each checked against the sha256 pinned for its platform.
-- The app's own toolchain (`tsc`, `eslint`, `vue-tsc`, `dart`, `phpstan` with Larastan) is never
+- The app's own toolchain (`tsc`, `eslint`, `oxlint`, `biome`, `vue-tsc`, `dart`, `phpstan` with Larastan) is never
   installed: it must be the app's.
 """
 

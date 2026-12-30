@@ -26,13 +26,13 @@ rules:
     pattern-regex: '@ts-(?:ignore|expect-error|nocheck)\b'
 
   - id: ignore-comment
-    message: "An `eslint-disable` or `/* eslint */` comment, or a `jscpd:ignore` block, silences a finding instead of fixing it."
+    message: "An `eslint-disable`, `oxlint-disable`, `biome-ignore` or `/* eslint */` comment, or a `jscpd:ignore` block, silences a finding instead of fixing it."
     severity: ERROR
     languages: [regex]
     paths:
       include: ["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mjs", "*.cjs", "*.vue"]
     # knip leaves an export tagged `@public` or `@beta` unreported.
-    pattern-regex: '(?://|/\*|<!--)\s*(?:eslint-disable|jscpd:ignore-start)|/\*\s*eslint\s+["\w@/-]+\s*:|/\*\*(?:(?!\*/)[\s\S])*?(?<![\w.])@(?:public|beta)\b'
+    pattern-regex: '(?://|/\*|<!--)\s*(?:(?:es|ox)lint-disable|biome-ignore|jscpd:ignore-start)|/\*\s*eslint\s+["\w@/-]+\s*:|/\*\*(?:(?!\*/)[\s\S])*?(?<![\w.])@(?:public|beta)\b'
 
   - id: unsafe-html
     message: "Raw HTML is rendered: render text, or sanitise the HTML where it enters the app."

@@ -52,7 +52,7 @@ exceptions, the other apps and shared code it depends on (`[ci] watch`, or a sui
 when only that suite does), and the Node, PHP or
 Flutter version CI should use. Where apps sit below other folders, list the files directly in
 those folders that the apps' installs and tools read (a workspace's manifest and lockfile, a base
-`tsconfig` or ESLint config) and, when they differ from the default, set `[ci] shared` in the
+`tsconfig` or linter config) and, when they differ from the default, set `[ci] shared` in the
 root config, or in an app's when only it differs: `[]` when each app owns its own. A server beside a front end in one package adds the `node` stack,
 with its own `src` and `[node.layout] roots`. An app on a stack the standard does not have gets
 no config.
