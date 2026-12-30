@@ -17,7 +17,7 @@ come from [deslop-please](https://github.com/deterministic-machines/deslop-pleas
 | `eslint` | the app's ESLint and its own config; an app that uses Oxlint or Biome instead needs none | whatever the app's config enforces |
 | `oxlint` | the app's Oxlint and its own config, where its `package.json` names Oxlint or it holds its config | whatever the app's config enforces, the type-aware rules where it turns them on |
 | `biome` | the app's Biome and its own config, found the same way, unless that config turns the linter off; its formatter is not run | whatever the app's config enforces |
-| `depcruise` | dependency-cruiser, [`stacks/react/dependency-cruiser.cjs`](../assets/stacks/react/dependency-cruiser.cjs) (Vue, Next.js and Node too) | one feature importing another or anything but its public files, shared code importing a feature, a layer importing one above it (`layer-direction`, the app's `layers`), client code importing server code (Next.js), a package used outside its wrapper (`seam`), modules that nothing imports and no HTML page of the app loads, unresolvable imports, devDependencies in shipped code |
+| `depcruise` | dependency-cruiser, [`stacks/react/dependency-cruiser.cjs`](../assets/stacks/react/dependency-cruiser.cjs) (Vue, Next.js and Node too) | a feature importing another beyond its public files (`feature-entries`), shared code importing a feature, a layer importing one above it (`layer-direction`, the app's `layers`), client code importing server code (Next.js), a package used outside its wrapper (`seam`), modules that nothing imports and no HTML page of the app loads, unresolvable imports, devDependencies in shipped code |
 | `knip` | knip; an app with no knip config gets the scripts its HTML pages load as entries, and a Vue app `pages/` and `layouts/` | unused files, exports, types and dependencies: an interface wider than its users need |
 | `complexity` | ruff (Odoo), our pinned ESLint with only its size rules (React, Vue, Next.js and Node, `.vue` included), PHPMD (Laravel), our Dart program on the Dart analyzer's parser (Flutter) | functions over the same limits in every stack: 15 branches, 10 parameters, 100 statements (Laravel: 200 lines); set in `[complexity]`. Dart counts positional parameters only and does not count `??` as a branch, its idioms |
 | `duplication` | jscpd | code repeated across the app's source (`duplicate-code`), a finding on each copy; tests and generated files left out |
@@ -78,7 +78,7 @@ test <app> --changed`. Tests at any other time, such as every suite before a rel
 the repository writes and keeps beside the generated one: `sp test <app>`, without `--changed`, runs
 each suite in full.
 
-A repository that does not carry the skill can call the root [`action.yml`](../../../action.yml)
+A repository that does not carry the skill can call the root [`action.yml`](https://github.com/falmanna/sloproof/blob/main/action.yml)
 instead, after setting up the app's toolchain:
 
 ```yaml

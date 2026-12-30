@@ -57,8 +57,8 @@ repository that installs them; nothing else is.
   `rules.md` names `opengrep`, the fixing guide has its row, and `tests/opengrep/` has a case that
   fires and one that does not, or `test_path_rules` for a rule whose paths its test mode cannot
   see (`SLOPROOF_TOOL_TESTS=1` runs them).
-- **Every tool version is pinned**, in `assets/tools.toml`, and every action in `workflows.py` and
-  `action.yml` by commit. Bump them in a PR of their own: a new linter version can add findings
+- **Every tool version is pinned**, in `assets/tools.toml`, and every action in `workflows.py`,
+  `action.yml` and `.github/workflows/` by commit. Bump them in a PR of their own: a new linter version can add findings
   to every app's baseline.
 - **Rule names are stable.** Baselines are keyed by them; renaming one turns every
   baselined finding into a new one.
@@ -172,7 +172,7 @@ what you hand someone must cost them less to take in than it cost you to make.
   or tangles between modules. (`deslop`, and each stack's layer check)
 - **Isolation:** each module owns one concern behind one narrow interface: a class's fields
   worked on by its own code, directories that hide more than they show, each library wrapped
-  only by its one seam. (`deslop`, `layout`)
+  only by its one seam. (`deslop`, `layout`, and each stack's layer check)
 - **Pure core:** side effects (the database, files, the network, the clock, globals) stay at the
   edges; the logic that decides takes values and returns values, so it runs without them.
 - **Declarative shape:** configuration, schemas and workflows are data the framework reads; the
@@ -282,8 +282,8 @@ what you hand someone must cost them less to take in than it cost you to make.
 - **Local first:** the compose file runs every app with the cloud's services and versions, and
   changes with the cloud in the same pull request.
 - **The pipeline:** a draft runs nothing in CI; once ready for review, every push runs the checks
-  and the tests of the parts the change reaches (`sp test --changed`), counting what each app lists in
-  `[ci] watch`, kept current with its dependencies (`skills/sloproof/references/checks.md`). Tests run with
+  and the tests of the parts the change reaches. An app lists the code it depends on outside its
+  folder in `[ci] watch`, kept current (`skills/sloproof/references/checks.md`). Tests run with
   `.env.example`'s values: an outside system is a fake in the compose file, never a secret. `main`
   deploys stage; prod is a release. Migrations run as a job first and work with both the old and the
   new code.

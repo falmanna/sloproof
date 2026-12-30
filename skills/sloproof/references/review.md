@@ -32,18 +32,12 @@ where finished work most often drifts:
 - **Data and types** (the shared *Data and types* rules): types derived, input validated where
   it enters, no error swallowed, every action authorized, safe to run twice.
 - **Tests and enforcement** (the shared *Tests* and *Enforcement* rules, and *Break first,
-  then write* in [`../../sloproof-tests/SKILL.md`](../../sloproof-tests/SKILL.md)): each test of a
-  flow the change altered is updated; a new E2E test is one a developer asked for; each test
-  belongs to one part; each new test proves one case that no other test does, in the app or in a
-  suite outside it, at the lowest level that shows it fail (for each, name the existing tests of
-  that code and what this one adds); a small test covers code that decides, mocks nothing and
-  lists its cases in one table; a property test states a rule, with its seed fixed; what a test
-  expects comes from outside the code, and a fake answers as the real system does; each asserts what the user and the data end up with, or what the
-  code decided; an E2E test uses the app only as its user does, a small test calls the code that
-  decides as the app does, and neither touches markup, internal calls or timing; each changed or
-  removed test follows a behaviour change made on purpose, or leaves its case proven by another
-  test, and never hides a failure or follows a refactor it was tied to; no ignore comment, rule
-  turned off, or code moved out of a check's sight.
+  then write* in [`../../sloproof-tests/SKILL.md`](../../sloproof-tests/SKILL.md)): hold each
+  test the change adds or edits to every one of those rules. For each new test, name the existing
+  tests of that code and the case this one adds. For each test changed or removed, name the
+  behaviour changed on purpose, or the test that still proves its case; one that hides a failure,
+  or follows a refactor it was tied to, is a finding. Each test of a flow the change altered is
+  updated, and a new E2E test is one a developer asked for.
 - **Docs and delivery** (the shared *Docs* and *Delivery* rules): no new doc file and no
   appended narrative; each fact the change altered is changed in its one home; a doc grows only
   by what the change needs (`doc-growth`); what the change adds to one environment (a service, a
