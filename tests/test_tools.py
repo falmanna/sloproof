@@ -256,6 +256,27 @@ class WebToolsTest(ToolTest):
             found, [("features/orders/a.ts", "no-cross-feature"), ("orphan.ts", "no-orphans")]
         )
 
+    def test_a_script_only_an_html_page_loads_is_used(self):
+        app = self.make_app(
+            {
+                "package.json": '{"name": "web", "private": true, "main": "src/server.js"}',
+                "src/server.js": 'import { port } from "./port.js";\nconsole.log(port);\n',
+                "src/port.js": "export const port = 3000;\n",
+                "src/public/index.html": '<script src="/page.js"></script>\n'
+                '<script src="[a](b)+{c}.js"></script>\n'
+                '<script type="module" src="menu.js"></script>\n',
+                "src/public/page.js": "document.title = 'Shop';\n",
+                "src/public/[a](b)+{c}.js": "document.title = 'Shop';\n",
+                "src/public/menu.js": 'import { open } from "./open.js";\nopen();\n',
+                "src/public/open.js": "export const open = () => {};\n",
+                "src/public/old.js": "document.title = 'Old';\n",
+            },
+            "node",
+        )
+        old = "src/public/old.js"
+        self.assertEqual([(d.path, d.rule) for d in tools.depcruise(app)], [(old, "no-orphans")])
+        self.assertEqual([(d.path, d.rule) for d in tools.knip(app)], [(old, "files")])
+
     def test_depcruise_reads_packages_built_into_folders_it_skips_in_the_app(self):
         app = self.make_app(
             {

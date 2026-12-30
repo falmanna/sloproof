@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 from urllib.request import url2pathname
 
-from .. import changes, init
+from .. import changes, init, pages
 from ..context import CONFIG_DIR, SKIP_DIRS, App, checked_project, run, tsconfig
 from ..diagnostics import PHPSTAN_CONTEXT, Diagnostic, ToolError, relative
 from ..globs import matches
@@ -308,7 +308,11 @@ def depcruise(app: App) -> list[Diagnostic]:
         "--output-type",
         "json",
     ]
-    return parse_depcruise(run(cmd, app.dir, ANY_EXIT, env).stdout)
+    found = parse_depcruise(run(cmd, app.dir, ANY_EXIT, env).stdout)
+    if not any(d.rule == "no-orphans" for d in found):
+        return found
+    loaded = pages.scripts(app)
+    return [d for d in found if d.rule != "no-orphans" or d.path not in loaded]
 
 
 KNIP_LABELS = {
@@ -377,24 +381,31 @@ KNIP_CONFIGS = (
     "knip.config.ts",
 )
 SCRIPTS = "{js,mjs,cjs,jsx,ts,tsx,mts,cts}"
-VUE_ENTRIES = [
-    f"{{index,cli,main}}.{SCRIPTS}",
-    f"src/{{index,cli,main}}.{SCRIPTS}",
-    "**/pages/**/*.vue",
-    "**/layouts/**/*.vue",
-]
-"""knip's own entries, which a config's replace, and what a Vue app's router and layout plugins
-load by file name, so nothing imports them: the files depcruise takes as no orphans."""
+KNIP_ENTRIES = [f"{{index,cli,main}}.{SCRIPTS}", f"src/{{index,cli,main}}.{SCRIPTS}"]
+"""knip's own entries, which a config's replace."""
+VUE_ENTRIES = ["**/pages/**/*.vue", "**/layouts/**/*.vue"]
+"""What a Vue app's router and layout plugins load by file name, so nothing imports them: the
+files depcruise takes as no orphans."""
+GLOB_CHARACTER = re.compile(r"[\\*?|(){}\[\]!+@]")
+"""What a pattern may read as more than itself. `?` stands for each, as on Windows a backslash
+separates folders."""
 
 
 def knip(app: App) -> list[Diagnostic]:
     cmd = [*node_tool("knip"), "--reporter", "json", "--no-progress", "--no-exit-code"]
-    if app.stack != "vue" or _own_knip_config(app):
+    entries = [] if _own_knip_config(app) else _loaded_entries(app)
+    if not entries:
         return parse_knip(run(cmd, app.dir, {0}).stdout)
     with tempfile.TemporaryDirectory() as tmp:
         config = Path(tmp) / "knip.json"
-        config.write_text(json.dumps({"entry": VUE_ENTRIES}), encoding="utf-8")
+        config.write_text(json.dumps({"entry": [*KNIP_ENTRIES, *entries]}), encoding="utf-8")
         return parse_knip(run([*cmd, "--config", str(config)], app.dir, {0}).stdout)
+
+
+def _loaded_entries(app: App) -> list[str]:
+    """The files that something other than an import loads, as knip's patterns."""
+    loaded = [GLOB_CHARACTER.sub("?", path) for path in pages.scripts(app)]
+    return [*(VUE_ENTRIES if app.stack == "vue" else []), *loaded]
 
 
 def _own_knip_config(app: App) -> bool:
