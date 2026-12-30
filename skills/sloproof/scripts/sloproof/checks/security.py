@@ -11,13 +11,12 @@ are read once. A finding never repeats a secret's value.
 
 from __future__ import annotations
 
-import json
 import os
 from functools import cache
 from pathlib import Path
 
 from .. import changes
-from ..context import SKIP_DIRS, App, run
+from ..context import SKIP_DIRS, App, run, tool_json
 from ..diagnostics import Diagnostic, ToolError, relative
 from ..toolchain import binary_tool, cache_dir, one_at_a_time
 
@@ -129,8 +128,4 @@ def _scan(root: Path, excluded: tuple[str, ...]) -> dict:
     ]
     for pattern in excluded:
         cmd += ["--skip-dirs", pattern, "--skip-files", pattern]
-    text = run([*cmd, "."], root, {0}).stdout
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError as error:
-        raise ToolError(f"trivy printed no JSON: {text.strip()[:500]}") from error
+    return tool_json(run([*cmd, "."], root, {0}).stdout, "trivy")

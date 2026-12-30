@@ -16,7 +16,6 @@ import hashlib
 import os
 import platform
 import shutil
-import subprocess
 import sys
 import tarfile
 import time
@@ -30,7 +29,7 @@ from pathlib import Path
 from threading import RLock
 from typing import BinaryIO, ParamSpec, TypeVar
 
-from .context import App, assets_dir
+from .context import App, assets_dir, run
 from .diagnostics import ToolError
 
 P = ParamSpec("P")
@@ -137,8 +136,8 @@ def _venv_bin(name: str) -> Path:
     binary = scripts / (f"{name}.exe" if os.name == "nt" else name)
     if not binary.exists():
         print(f"sloproof: installing {', '.join(specs)} into {venv}", file=sys.stderr)
-        _quiet([sys.executable, "-m", "venv", "--clear", str(venv)])
-        _quiet(
+        run([sys.executable, "-m", "venv", "--clear", str(venv)], Path.cwd(), {0})
+        run(
             [
                 str(scripts / "python"),
                 "-m",
@@ -147,7 +146,9 @@ def _venv_bin(name: str) -> Path:
                 "--quiet",
                 "--disable-pip-version-check",
                 *specs,
-            ]
+            ],
+            Path.cwd(),
+            {0},
         )
     if not binary.exists():
         raise ToolError(f"`{name}` is not in {venv} after installing it")
@@ -168,9 +169,10 @@ def php_tool(name: str) -> list[str]:
         print(f"sloproof: installing {', '.join(specs)} into {home}", file=sys.stderr)
         home.mkdir(parents=True, exist_ok=True)
         (home / "composer.json").write_text("{}\n", encoding="utf-8")
-        _quiet(
+        run(
             [composer, "require", "--no-interaction", "--no-progress", "--quiet", *specs],
-            cwd=home,
+            home,
+            {0},
         )
     if not binary.exists():
         raise ToolError(f"`{name}` is not in {home} after installing it")
@@ -198,7 +200,7 @@ def node_home() -> Path:
         print(f"sloproof: installing {', '.join(specs)} into {home}", file=sys.stderr)
         home.mkdir(parents=True, exist_ok=True)
         (home / "package.json").write_text('{"private": true}\n', encoding="utf-8")
-        _quiet([npm, "install", "--no-audit", "--no-fund", "--loglevel=error", *specs], cwd=home)
+        run([npm, "install", "--no-audit", "--no-fund", "--loglevel=error", *specs], home, {0})
         (home / "node_modules" / ".installed").write_text("\n".join(specs), encoding="utf-8")
     return home
 
@@ -341,6 +343,33 @@ def app_tool(name: str, app: App) -> list[str]:
     )
 
 
+def larastan_config(
+    app: App, name: str, paths: list[str], level: int | str, extension: Path | None = None
+) -> Path:
+    """A PHPStan config, kept under the cache's `name`, that runs the app's own Larastan over
+    `paths` at `level`; with `extension`, only the rules and collectors it adds."""
+    larastan = app.dir / "vendor" / "larastan" / "larastan"
+    if not larastan.is_dir():
+        raise ToolError(
+            "Larastan is not installed: `composer require --dev larastan/larastan` in the app"
+        )
+    home = cache_dir() / name / hashlib.sha256(str(app.dir).encode()).hexdigest()[:12]
+    home.mkdir(parents=True, exist_ok=True)
+    includes = [larastan / "extension.neon", *([extension] if extension else [])]
+    config = home / "phpstan.neon"
+    config.write_text(
+        "includes:\n"
+        + "".join(f"    - {path}\n" for path in includes)
+        + f"parameters:\n    level: {level}\n"
+        + ("    customRulesetUsed: true\n" if extension else "")
+        + "    paths:\n"
+        + "".join(f"        - {app.dir / path}\n" for path in paths)
+        + f"    tmpDir: {home / 'cache'}\n",
+        encoding="utf-8",
+    )
+    return config
+
+
 @one_at_a_time
 def dart_program(app: App, package: Path, entry: str) -> list[str]:
     """argv for `bin/<entry>.dart` of one of this skill's Dart packages, run with the app's Dart;
@@ -363,36 +392,16 @@ def dart_program(app: App, package: Path, entry: str) -> list[str]:
         )
         shutil.copytree(package, home, dirs_exist_ok=True)
         if not (home / ".dart_tool" / "package_config.json").exists():
-            _quiet([*dart, "pub", "get"], cwd=home)
-        _quiet([*dart, "compile", "kernel", f"bin/{entry}.dart", "-o", str(kernel)], cwd=home)
+            run([*dart, "pub", "get"], home, {0})
+        run([*dart, "compile", "kernel", f"bin/{entry}.dart", "-o", str(kernel)], home, {0})
     return [*dart, str(kernel)]
 
 
 @cache
 def _dart_version(dart: tuple[str, ...]) -> str:
-    try:
-        result = subprocess.run(
-            [*dart, "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace"
-        )
-    except OSError as error:
-        raise ToolError(f"`{dart[0]}` could not start: {error}") from error
-    if result.returncode:
-        raise ToolError(f"`dart --version` failed:\n{(result.stderr or result.stdout)[-2000:]}")
+    result = run([*dart, "--version"], Path.cwd(), {0})
     return result.stdout + result.stderr
 
 
 def _node_bin(name: str, app: App) -> Path:
     return app.dir / "node_modules" / ".bin" / (f"{name}.cmd" if os.name == "nt" else name)
-
-
-def _quiet(cmd: list[str], cwd: Path | None = None) -> None:
-    try:
-        result = subprocess.run(
-            cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace"
-        )
-    except OSError as error:
-        raise ToolError(f"`{cmd[0]}` could not start: {error}") from error
-    if result.returncode:
-        raise ToolError(
-            f"`{' '.join(cmd[:4])}` failed:\n{(result.stderr or result.stdout)[-2000:]}"
-        )

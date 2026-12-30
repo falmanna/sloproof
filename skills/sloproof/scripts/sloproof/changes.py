@@ -17,8 +17,7 @@ from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 
-from . import init
-from .context import App, addon_dirs, read_config, stacks
+from .context import App, read_config
 from .diagnostics import ToolError
 from .globs import matches
 
@@ -235,57 +234,10 @@ def reaching(
     ]
 
 
-@dataclass(frozen=True)
-class Layout:
-    """Where an app's parts sit: each pattern, `*` standing for one directory name, with the
-    directory a part's name starts below, the first match winning; the directories no part owns;
-    and the stacks' source roots."""
-
-    parts: tuple[tuple[str, str], ...] = ()
-    shared: tuple[str, ...] = ()
-    sources: tuple[str, ...] = ()
-
-
-def part_layout(app: App) -> Layout:
-    """The app's layout: each web or Flutter stack's `features`, named by their path below the
-    directories every pattern shares, so `admin/users` and `shop/users` stay two parts, and its
-    `shared` code; for Odoo, each addon, named by its folder as `--test-tags` names it, unless
-    the app is one."""
-    parts: list[tuple[str, str]] = []
-    shared: list[str] = []
-    sources: list[str] = []
-    for stack in stacks(app.dir):
-        section = app.section(stack)
-        if stack == "odoo":
-            found = [path.relative_to(app.dir).as_posix() for path in addon_dirs(app)]
-            parts += [(path, posixpath.dirname(path)) for path in found if path != "."]
-        elif stack in init.SOURCE:
-            patterns = init.features(section, stack)
-            base = posixpath.commonpath([posixpath.dirname(p.split("*", 1)[0]) for p in patterns])
-            parts += [(pattern, base) for pattern in patterns]
-            shared += init.shared(section, stack)
-            sources.append(init.source(section, stack))
-    return Layout(tuple(parts), tuple(shared), tuple(sources))
-
-
-def part_of(path: str, layout: Layout) -> str | None:
-    """The name of the part a path in the app falls in, or None for one in no part or in
-    `shared`."""
-    if any(path.startswith(f"{d}/") for d in layout.shared):
-        return None
-    for pattern, base in layout.parts:
-        regex = "[^/]+".join(map(re.escape, pattern.split("*")))
-        if match := re.match(f"({regex})/", path):
-            return match.group(1)[len(base) + 1 :] if base else match.group(1)
-    return None
-
-
-def in_source(path: str, layout: Layout) -> bool:
-    """Whether a path in the app is code under a stack's source root; with the app as its root,
-    in a folder of it, as the configs sit beside the folders."""
-    return any(
-        path.startswith(f"{root}/") if root != "." else "/" in path for root in layout.sources
-    )
+def written(app: App, since: str) -> list[str]:
+    """The app's paths each commit of the period wrote, one entry per commit and path."""
+    log = ("log", f"--since={since}", "--format=", "--name-only", "-z", "--relative")
+    return split_paths(_read(app, *log, "--", "."))
 
 
 def last_commit(app: App, path: Path) -> str | None:
@@ -308,20 +260,12 @@ def at_base(app: App, base: str) -> bool:
 class Commit:
     sha: str
     subject: str
-    body: str
 
 
 def commits(app: App, base: str) -> list[Commit]:
     """The change's own commits, oldest first, merges left out."""
-    output = _read(
-        app, "log", "--no-merges", "--reverse", "--format=%H%x1f%s%x1f%b%x1e", f"{base}..HEAD"
-    )
-    found = []
-    for record in output.split("\x1e"):
-        if record.strip():
-            sha, subject, body = (record.strip("\n").split("\x1f") + ["", ""])[:3]
-            found.append(Commit(sha, subject, body.strip()))
-    return found
+    output = _read(app, "log", "--no-merges", "--reverse", "-z", "--format=%H %s", f"{base}..HEAD")
+    return [Commit(*line.split(" ", 1)) for line in split_paths(output)]
 
 
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")

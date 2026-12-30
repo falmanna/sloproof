@@ -65,29 +65,11 @@ def _typescript(app: App, output: Path) -> None:
 def _laravel(app: App, output: Path) -> None:
     """PHPStan with Larastan from the app's vendor, which boots the app's own Laravel, running
     only the extractor's collectors."""
-    import hashlib
+    from ..toolchain import LARAVEL_DRIVERS, app_tool, larastan_config
 
-    from ..toolchain import LARAVEL_DRIVERS, app_tool, cache_dir
-
-    if not (app.dir / "vendor" / "larastan" / "larastan").is_dir():
-        raise ToolError(
-            "Larastan is not installed: `composer require --dev larastan/larastan` in the app"
-        )
     source = _source(app, "app")
-    tmp = cache_dir() / "deslop-php" / hashlib.sha256(str(app.dir).encode()).hexdigest()[:12]
-    tmp.mkdir(parents=True, exist_ok=True)
-    config = tmp / "phpstan.neon"
-    config.write_text(
-        "includes:\n"
-        f"    - {app.dir / 'vendor/larastan/larastan/extension.neon'}\n"
-        f"    - {HERE / 'php' / 'extension.neon'}\n"
-        "parameters:\n"
-        "    level: 0\n"
-        "    customRulesetUsed: true\n"
-        f"    paths:\n        - {app.dir / source}\n"
-        f"    tmpDir: {tmp / 'cache'}\n",
-        encoding="utf-8",
-    )
+    extension = HERE / "php" / "extension.neon"
+    config = larastan_config(app, "deslop-php", [source], 0, extension)
     result = run(
         [
             *app_tool("phpstan", app),

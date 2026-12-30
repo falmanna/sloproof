@@ -17,10 +17,10 @@ import math
 import re
 import tomllib
 
-from ..context import stacks_dir
+from ..context import named_stacks, stacks_dir
 from ..deslop.report import RULES as DESLOP_RULES
 from ..diagnostics import Diagnostic
-from ..init import SOURCE
+from ..parts import SOURCE
 from . import complexity, duplication, handover, layout, security, tools
 
 LIST = r"\[[^\]]*\]"
@@ -208,8 +208,7 @@ def _count(pattern: re.Pattern, text: str) -> int:
 def loosened_keys(before: dict, after: dict) -> list[str]:
     """The dotted keys of a sloproof config that leave more unchecked in `after`."""
     was, now = dict(_flat(before)), dict(_flat(after))
-    named = after.get("stack", [])
-    stacks = [named] if isinstance(named, str) else list(named)
+    stacks = named_stacks(after)
     return sorted(
         ".".join(key)
         for key in was.keys() | now.keys()

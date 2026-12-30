@@ -25,10 +25,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..context import SKIP_DIRS, App, addon_dirs
-from ..deslop.odoo import class_attr, strings
+from ..deslop.odoo import RELATION_FIELDS, class_attr, strings
 from ..diagnostics import Diagnostic, ToolError
 
-RELATION_FIELDS = {"Many2one", "One2many", "Many2many"}
 WORD = re.compile(r"\W+")
 """What separates the names in a string: an addon is named whole, or as a path or dotted part."""
 XML_PATTERNS = [

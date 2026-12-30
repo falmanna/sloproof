@@ -18,7 +18,6 @@ holds runs none of the suite."""
 from __future__ import annotations
 
 import hashlib
-import os
 import posixpath
 import re
 import shutil
@@ -27,10 +26,11 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
-from . import agents, changes
-from .context import SKIP_DIRS, App, read_config
+from . import changes
+from .context import SKIP_DIRS, App, app_configs, github_output, read_config
 from .diagnostics import ToolError
 from .globs import matches
+from .parts import Layout, in_source, part_layout, part_of
 from .report import note
 
 COMPOSE_FILES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
@@ -136,7 +136,7 @@ def declared(app_dir: Path, root: Path) -> list[Suite]:
 def everywhere(root: Path) -> list[tuple[str, Suite]]:
     """Every suite the repository declares, at its root or in an app, with the directory whose
     config declares it."""
-    folders = dict.fromkeys([".", *agents.app_configs(root)])
+    folders = dict.fromkeys([".", *app_configs(root)])
     return [(folder, suite) for folder in folders for suite in declared(root / folder, root)]
 
 
@@ -229,17 +229,15 @@ def run(directory: Path, names: list[str], changed: bool, reached: bool = False)
 
 
 def _say_reached(chosen: list[Suite], root: Path) -> int:
-    outputs = []
+    reached = {}
     for suite in chosen:
         runs = bool(plan(suite, root, changed=True))
         print(
             f"{suite.label}: "
             + ("the change reaches it" if runs else "none of its tests reached, not run")
         )
-        outputs.append(f"{suite.name}={'true' if runs else 'false'}\n")
-    if output := os.environ.get("GITHUB_OUTPUT"):
-        with open(output, "a", encoding="utf-8") as handle:
-            handle.write("".join(outputs))
+        reached[suite.name] = runs
+    github_output(**reached)
     return 0
 
 
@@ -289,10 +287,10 @@ def picks(suite: Suite, part: str, test: TestFile) -> bool:
     return False
 
 
-def app_layouts(suite: Suite, root: Path) -> list[tuple[App, changes.Layout]]:
+def app_layouts(suite: Suite, root: Path) -> list[tuple[App, Layout]]:
     """The apps the suite tests, each with where its parts sit."""
     apps = [App(root / name, "platform") for name in suite.apps]
-    return [(app, changes.part_layout(app)) for app in apps]
+    return [(app, part_layout(app)) for app in apps]
 
 
 def _reached(suite: Suite, root: Path) -> Reach | None:
@@ -334,7 +332,7 @@ def _place(
     root: Path,
     reach: Reach,
     path: str,
-    home: tuple[App, changes.Layout],
+    home: tuple[App, Layout],
     watched: list[str],
 ) -> bool:
     """Adds a changed path to what the change reaches of the suite, read against the app it is in
@@ -347,13 +345,13 @@ def _place(
         if own is not None and (root / path).is_file():
             reach.files.add(own)
         return True  # another suite's test, or a deleted one, leaves nothing to run
-    if own is None and inside is not None and (part := changes.part_of(inside, layout)):
+    if own is None and inside is not None and (part := part_of(inside, layout)):
         parts.add(part)
     if parts and suite.parts:
         reach.parts |= parts
     elif own is not None or inside is None:
         return False  # a fixture or config every test reads, or watched or shared from outside
-    elif suite.related and changes.in_source(inside, layout) and (root / path).is_file():
+    elif suite.related and in_source(inside, layout) and (root / path).is_file():
         reach.sources.add(posixpath.relpath(path, suite.dir))
     elif suite.covers and "/" in inside and not any(matches(path, p) for p in watched):
         reach.uncovered.add(path)  # in a folder: the app's manifests and configs sit beside them
@@ -362,9 +360,7 @@ def _place(
     return True
 
 
-def suite_tests(
-    suite: Suite, root: Path, layouts: list[tuple[App, changes.Layout]]
-) -> list[TestFile]:
+def suite_tests(suite: Suite, root: Path, layouts: list[tuple[App, Layout]]) -> list[TestFile]:
     """The suite's test files, each with the part of an app it sits in."""
     found = []
     for path in test_files(App(root, "platform")):
@@ -374,7 +370,7 @@ def suite_tests(
         part = None
         for app, layout in layouts:
             inside = _inside(path, app.prefix.rstrip("/")) if app.prefix else path
-            if inside is not None and (part := changes.part_of(inside, layout)):
+            if inside is not None and (part := part_of(inside, layout)):
                 break
         text = (root / path).read_text(encoding="utf-8", errors="replace")
         found.append(TestFile(own, text, part))

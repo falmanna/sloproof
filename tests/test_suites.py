@@ -8,10 +8,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from sloproof import changes, suites
+from sloproof import suites
 from sloproof.cli import main
 from sloproof.context import App
 from sloproof.diagnostics import ToolError
+from sloproof.parts import part_layout, part_of
 
 RECORD = "import sys; open('ran.txt', 'a').write(' '.join(sys.argv[1:]) + chr(10))"
 """A suite command that writes the arguments it was given to ran.txt."""
@@ -84,8 +85,8 @@ class PartsTest(unittest.TestCase):
         file = self.root / ".sloproof/config.toml"
         file.parent.mkdir(exist_ok=True)
         file.write_text(config, encoding="utf-8")
-        layout = changes.part_layout(App(self.root, "platform"))
-        return [changes.part_of(path, layout) for path in paths]
+        layout = part_layout(App(self.root, "platform"))
+        return [part_of(path, layout) for path in paths]
 
     def test_parts_name_the_features(self):
         found = self.parts('stack = "react"\n', "src/features/orders/list.ts", "src/a.ts")

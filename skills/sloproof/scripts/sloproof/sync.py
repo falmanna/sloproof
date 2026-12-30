@@ -7,12 +7,12 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import agents, workflows
-from .context import App, vendored_skill
+from .context import App, app_configs, apps, vendored_skill
 from .diagnostics import Diagnostic
 
 
 def _workflows(root: Path) -> dict[str, str]:
-    return workflows.expected(root, agents.apps(root), agents.app_configs(root))
+    return workflows.expected(root, apps(root), app_configs(root))
 
 
 def _generated(root: Path) -> set[str]:
