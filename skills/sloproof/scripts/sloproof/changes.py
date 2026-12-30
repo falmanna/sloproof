@@ -176,6 +176,10 @@ SHARED = (
     "tsconfig*.json",
     "eslint.config.*",
     ".eslintrc*",
+    ".oxlintrc.json*",
+    "oxlint.config.*",
+    "biome.json*",
+    ".biome.json*",
     "prettier.config.*",
     ".prettierrc*",
     "composer.json",
@@ -185,8 +189,8 @@ SHARED = (
     "analysis_options.yaml",
 )
 """The files a workspace shares with the apps below it, unless the root's or the app's `[ci] shared`
-names others: the manifests and lockfiles the install step reads, and the configs ESLint, tsc and
-the Dart analyzer look for upwards."""
+names others: the manifests and lockfiles the install step reads, and the configs the TypeScript
+linters, tsc and the Dart analyzer look for upwards."""
 
 
 def app_reaching(app: App, also: list[str], watch: Sequence[str] = ()) -> list[str] | None:

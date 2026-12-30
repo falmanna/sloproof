@@ -1,7 +1,7 @@
 """What a change does to the configs that decide what is checked, for `tamper`:
 
 - `lint-config-loosened`: a linter config the app owns now turns a rule off or leaves code out
-  (ESLint, `tsconfig`, knip, Pint, `analysis_options.yaml`, and the copies in `.sloproof/` of
+  (ESLint, Oxlint, Biome, `tsconfig`, knip, Pint, `analysis_options.yaml`, and the copies in `.sloproof/` of
   the stack's ruff, Pint, PHPStan, dependency-cruiser and Opengrep configs, a new copy held
   against the stack's own);
 - `config-loosened`: a `.sloproof/config.toml` key that turns a check or a rule off, leaves code
@@ -30,6 +30,21 @@ LINT_CONFIGS = [
         (
             r"(^|/)(eslint\.config\.[cm]?[jt]s|\.eslintrc(\.[cm]?js|\.json|\.ya?ml)?)$",
             rf"[\"']off[\"']|[\"'][\w@/-]+[\"']\s*:\s*0\b|\bignore(?:s|Patterns)[\"']?\s*:\s*(?P<items>{LIST})",
+            True,
+        ),
+        (
+            r"(^|/)(\.oxlintrc\.jsonc?|oxlint\.config\.[cm]?[jt]s)$",
+            rf"[\"'](?:off|allow)[\"']|[\"'][\w@/-]+[\"']\s*:\s*0\b|\bignorePatterns[\"']?\s*:\s*(?P<items>{LIST})",
+            True,
+        ),
+        (
+            r"(^|/)(\.oxlintrc\.jsonc?|oxlint\.config\.[cm]?[jt]s)$",
+            r"\btypeAware[\"']?\s*:\s*true",
+            False,
+        ),
+        (
+            r"(^|/)\.?biome\.jsonc?$",
+            r":\s*\"(?:off|none)\"|\"recommended\"\s*:\s*false|\"!|\"linter\"\s*:\s*\{[^{}]*\"enabled\"\s*:\s*false",
             True,
         ),
         (

@@ -157,6 +157,27 @@ class TamperTest(unittest.TestCase):
             ],
         )
 
+    def test_every_way_an_oxlint_or_biome_config_is_loosened(self):
+        for path, before, after in (
+            (".oxlintrc.json", '{"rules": {"eqeqeq": "error"}}', '{"rules": {"eqeqeq": "off"}}'),
+            (".oxlintrc.json", "{}", '{"ignorePatterns": ["src/legacy/**"]}'),
+            ("oxlint.config.ts", "options: { typeAware: true }", "options: {}"),
+            ("biome.json", "{}", '{"linter": {"enabled": false}}'),
+            ("biome.jsonc", "{}", '{"linter": {"rules": {"recommended": false}}}'),
+            ("biome.json", "{}", '{"linter": {"rules": {"style": {"useConst": "off"}}}}'),
+            (
+                "biome.json",
+                '{"files": {"includes": ["**"]}}',
+                '{"files": {"includes": ["**", "!a"]}}',
+            ),
+        ):
+            with self.subTest(path=path, after=after):
+                found = [d.rule for d in configs.compare(f"web/{path}", before, after)]
+                self.assertEqual(found, ["lint-config-loosened"])
+                self.assertEqual(configs.compare(f"web/{path}", after, before), [])
+        formatter = '{"formatter": {"enabled": false}}'
+        self.assertEqual(configs.compare("web/biome.json", "{}", formatter), [])
+
     def test_a_path_added_to_a_list_counts_and_one_rewritten_does_not(self):
         path = "app/analysis_options.yaml"
         before = 'analyzer:\n  exclude:\n    - "lib/gen/**"\nlinter:\n  rules: [avoid_print]\n'

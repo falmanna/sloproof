@@ -15,7 +15,7 @@ Read the whole report before touching code. Findings that share a cause get one 
 
 Never make a finding disappear without removing its cause:
 
-- No `# noqa`, `// ignore:`, `eslint-disable`, `@ts-expect-error`, or moving code into a
+- No `# noqa`, `// ignore:`, `eslint-disable`, `biome-ignore`, `@ts-expect-error`, or moving code into a
   file the check does not read.
 - No mechanical moves: renaming, re-exporting, or splitting a file in half to get under a
   number leaves the problem where it was. Moving an item to a third file that has no reason to
@@ -104,7 +104,7 @@ Per kind of finding, the question to answer before writing code:
 | `knip` (`dependencies`, `devDependencies`, `optionalPeerDependencies`, `unlisted`, `binaries`, `unresolved`, `catalog`, `catalogReferences`) | Remove the unused package or catalog entry; add the one the code uses but `package.json` or the workspace's catalog does not list. |
 | `depcruise` `no-orphans` | Delete the module, or wire it where it was meant to be used. Before deleting an "unused" file, make sure that neither the framework, by convention, nor a page or template the check cannot match to it loads it; if one does, propose adding it to `not-orphans` (the user's call). |
 | Formatting (`unformatted`, `format`, Pint's fixer names) | Run the formatter: `ruff format`, `dart format`, `pint`. |
-| Linter rules (`ruff`, `eslint`, `dart-analyze`, `typecheck`, `phpstan`, `actionlint`, `shellcheck`, `zizmor`; ruff's `invalid-syntax`; their fallbacks `syntax-error`, `parse-error`, `phpstan-error`) | Fix the code the rule points at; read the rule's docs when the fix is not obvious. |
+| Linter rules (`ruff`, `eslint`, `oxlint`, `biome`, `dart-analyze`, `typecheck`, `phpstan`, `actionlint`, `shellcheck`, `zizmor`; ruff's `invalid-syntax`; their fallbacks `syntax-error`, `parse-error`, `phpstan-error`) | Fix the code the rule points at; read the rule's docs when the fix is not obvious. |
 
 When a structural fix (cycles, cross-feature, addon dependencies, splits) is a redesign the
 shared rules ask about first, stop and show the user the structure before and after as a small

@@ -11,14 +11,13 @@
 from __future__ import annotations
 
 import json
-import shutil
 import tempfile
 from pathlib import Path
 
 from ..context import SKIP_DIRS, App, assets_dir, run
 from ..deslop.extract import HERE as EXTRACTORS
 from ..diagnostics import Diagnostic, ToolError, relative
-from ..toolchain import dart_program, node_home, node_tool, php_tool, python_tool
+from ..toolchain import beside_node, dart_program, node_tool, php_tool, python_tool
 from . import layout, tools
 
 LIMITS = {"max-complexity": 15, "max-params": 10, "max-statements": 100}
@@ -73,8 +72,7 @@ def parse_eslint(text: str, root: Path) -> list[Diagnostic]:
 
 def _eslint(app: App) -> list[Diagnostic]:
     targets = layout.sources(app)
-    config = node_home() / "complexity.config.mjs"
-    shutil.copyfile(assets_dir() / "complexity" / "eslint.config.mjs", config)
+    config = beside_node(assets_dir() / "complexity" / "eslint.config.mjs", "complexity.config.mjs")
     cmd = [*node_tool("eslint"), "--config", str(config), "--no-inline-config", "--format", "json"]
     for pattern in [*(f"**/{d}/**" for d in sorted(SKIP_DIRS)), *layout.excluded(app)]:
         cmd += ["--ignore-pattern", pattern]

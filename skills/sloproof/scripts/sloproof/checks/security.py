@@ -19,7 +19,7 @@ from pathlib import Path
 from .. import changes
 from ..context import SKIP_DIRS, App, run
 from ..diagnostics import Diagnostic, ToolError, relative
-from ..toolchain import binary_tool, cache_dir
+from ..toolchain import binary_tool, cache_dir, one_at_a_time
 
 SEVERITIES = ["HIGH", "CRITICAL"]
 
@@ -110,6 +110,7 @@ def _excluded(app: App) -> tuple[str, ...]:
     return (*(f"**/{d}" for d in sorted(SKIP_DIRS)), *app.section("security").get("exclude", []))
 
 
+@one_at_a_time
 @cache
 def _scan(root: Path, excluded: tuple[str, ...]) -> dict:
     """One Trivy run with every scanner; the three checks each read their part of it."""

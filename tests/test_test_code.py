@@ -126,6 +126,7 @@ class RulesTest(unittest.TestCase):
             ("src/a.test.ts", "it.each`\n a | b\n`('adds', () => {});"),
             ("src/a.test.ts", "test.concurrent.each<Row>(rows)('adds', () => {});"),
             ("test/a_test.dart", "blocTest<Cart, int>('adds', build: Cart.new);"),
+            ("test/a_test.dart", "property('adds', () {\n  forAll(integer(), (n) => add(n));\n});"),
             ("tests/ATest.php", "#[Test, Group('money')]\npublic function adds(): void {}"),
         ]
         for path, text in forms:

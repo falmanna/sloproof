@@ -52,7 +52,7 @@ exceptions, the other apps and shared code it depends on (`[ci] watch`, or a sui
 when only that suite does), and the Node, PHP or
 Flutter version CI should use. Where apps sit below other folders, list the files directly in
 those folders that the apps' installs and tools read (a workspace's manifest and lockfile, a base
-`tsconfig` or ESLint config) and, when they differ from the default, set `[ci] shared` in the
+`tsconfig` or linter config) and, when they differ from the default, set `[ci] shared` in the
 root config, or in an app's when only it differs: `[]` when each app owns its own. A server beside a front end in one package adds the `node` stack,
 with its own `src` and `[node.layout] roots`. An app on a stack the standard does not have gets
 no config.
@@ -142,7 +142,7 @@ schedules. Kept tests are not debt.
 # changes: rerun /sloproof-setup survey. A change that pays an entry removes it.
 surveyed = 2026-01-31
 commit = "<the base branch's commit it judged>"
-rules = 2                           # the last upgrade it judged by: the highest `id` in the skill's assets/upgrades.toml
+rules = 3                           # the last upgrade it judged by: the highest `id` in the skill's assets/upgrades.toml
 
 [[debt]]
 kind = "test"                       # test, e2e, delivery, review, skills, docs or structure
@@ -155,12 +155,13 @@ what = "mocks the tax service it tests"
   one), and the important flows with no E2E test, each an `e2e` entry for the user to choose
   which get one. Sort the tests by suite or file: **keep** what proves a case that no other test
   does, at the lowest level that shows it fail; **fix** the broken or skipped, and a suite that
-  reaches a real outside system or needs a secret (a fake in the compose file takes its place);
-  **replace** a test at the wrong level: E2E tests that walk the inputs of a decision, by a small
-  test of that decision, or a test that mocks how a flow is wired, by an E2E test of the flow;
-  **delete** what restates the code, asserts what it was told, tests code that only passes data
-  along, or proves a case another test does; **add** a small test for code that decides about
-  money, permissions or migrated data and has none.
+  reaches a real outside system or needs a secret (a fake in the compose file takes its place), or
+  whose fake answers as the real system never would; **replace** a test at the wrong level: E2E
+  tests that walk the inputs of a decision, by a small test of that decision, or a test that mocks
+  how a flow is wired, by an E2E test of the flow; **delete** what restates the code or its
+  calculation, asserts what it was told, tests code that only passes data along, or proves a case
+  another test does; **add** a small test for code that decides about money, permissions or
+  migrated data and has none.
 - **Structure:** per app, what the structure checks cannot read: lists a lower module keeps of
   the modules built on it (in its tests, tools or config), code other modules share that lives in
   a product module instead of a generic one, and each source directory the user chose not to map

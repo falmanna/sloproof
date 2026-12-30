@@ -17,7 +17,7 @@
 - **Runtime imports are dependencies, not devDependencies**, so a production install has them.
   (`depcruise`)
 - **Types are strict:** no `any`, no `@ts-ignore` or `@ts-expect-error` (`opengrep`). The app's
-  ESLint config is clean. (`eslint`)
+  own linter is clean. (`eslint`, `oxlint` or `biome`)
 - **E2E tests drive the browser** with Playwright, against the local stack: they find elements
   by role, label or text, and check what the user sees with assertions that retry, never
   after a fixed wait. (`test-code`)

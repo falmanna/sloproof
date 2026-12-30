@@ -49,6 +49,10 @@ export function total(values: number[]) {
   let sum = 0;
   // ruleid: ignore-comment
   /* eslint no-console: "off" */
+  // ruleid: ignore-comment
+  // oxlint-disable-next-line no-console
+  // ruleid: ignore-comment
+  // biome-ignore lint/suspicious/noConsole: it is only a log
   // ok: ignore-comment
   // the sum stays an integer while every value is one
   for (const value of values) sum += value;

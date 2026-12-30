@@ -1,11 +1,14 @@
 """Each tool's machine output, recorded, read into diagnostics."""
 
 import json
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from sloproof.checks import tools
+from sloproof.context import App
+from sloproof.diagnostics import ToolError
 
 ROOT = Path("/repo/app")
 
@@ -154,6 +157,83 @@ class ParserTest(unittest.TestCase):
             ):
                 tools.eslint(app)
                 self.assertEqual(ran.call_args.args[0], ["eslint", "--format", "json", *targets])
+
+    def test_oxlint(self):
+        text = """{ "diagnostics": [
+            {"message": "Unexpected token","severity": "error","filename": "src/broken.ts",
+             "labels": [{"span": {"offset": 13,"length": 1,"line": 1,"column": 14}}]},
+            {"message": "Expected === and instead saw ==","code": "eslint(eqeqeq)","severity": "error",
+             "url": "https://oxc.rs/docs/guide/usage/linter/rules/eslint/eqeqeq.html",
+             "help": "Prefer === operator","filename": "src/a.ts",
+             "labels": [{"span": {"offset": 56,"length": 2,"line": 4,"column": 9}}]}],
+            "number_of_files": 3, "number_of_rules": 97, "threads_count": 4, "start_time": 0.006 }"""
+        self.assertEqual(
+            [(d.path, d.rule, d.line, d.col) for d in tools.parse_oxlint(text, ROOT)],
+            [("src/broken.ts", "parse-error", 1, 14), ("src/a.ts", "eslint(eqeqeq)", 4, 9)],
+        )
+        nothing = 'No files found to lint. Please check your paths.\n{ "diagnostics": [] }'
+        with self.assertRaisesRegex(ToolError, "No files found"):
+            tools.parse_oxlint(nothing, ROOT)
+
+    def test_biome(self):
+        def result(rule):
+            place = {"artifactLocation": {"uri": "/repo/app/src/a.ts"}, "region": {"startLine": 2}}
+            message = {"text": "An unexpected use of the debugger statement."}
+            return {
+                "ruleId": rule,
+                "message": message,
+                "locations": [{"physicalLocation": place}],
+            }
+
+        rule = "lint/suspicious/noDebugger"
+        app = mock.Mock(stack="node", dir=ROOT, section=mock.Mock(return_value={}))
+        for exit_code, rules, expected in (
+            (0, [], []),
+            (1, [rule], [("src/a.ts", rule, 2)]),
+            (1, [], None),
+            (1, ["fs/cantRead"], None),
+        ):
+            sarif = json.dumps({"runs": [{"results": [result(r) for r in rules]}]})
+            ran = mock.Mock(returncode=exit_code, stdout=sarif, stderr="No files were processed")
+            with (
+                self.subTest(exit_code=exit_code, rules=rules),
+                mock.patch.object(tools, "_uses", return_value=True),
+                mock.patch.object(tools, "app_tool", return_value=["biome"]),
+                mock.patch.object(tools, "run", return_value=ran),
+            ):
+                if expected is None:
+                    self.assertRaisesRegex(ToolError, "No files were processed", tools.biome, app)
+                else:
+                    found = [(d.path, d.rule, d.line) for d in tools.biome(app)]
+                    self.assertEqual(found, expected)
+
+    def test_the_linters_an_app_uses(self):
+        """One that is used and not installed fails; one that is not used finds nothing."""
+        named = {"eslint": "eslint", "oxlint": "oxlint", "biome": "@biomejs/biome"}
+        for packages, config, used in (
+            ([], {}, ["eslint"]),
+            (["oxlint"], {}, ["oxlint"]),
+            (["biome"], {"biome.jsonc": "{} // defaults"}, ["biome"]),
+            (["eslint", "oxlint"], {}, ["eslint", "oxlint"]),
+            ([], {".oxlintrc.json": "{}"}, ["oxlint"]),
+            (["biome"], {"biome.json": '{"linter": {"enabled": false}}'}, ["eslint"]),
+        ):
+            with (
+                self.subTest(packages=packages, config=config),
+                tempfile.TemporaryDirectory() as tmp,
+            ):
+                manifest = {"devDependencies": {named[p]: "1" for p in packages}}
+                (Path(tmp) / "package.json").write_text(json.dumps(manifest), encoding="utf-8")
+                for name, text in config.items():
+                    (Path(tmp) / name).write_text(text, encoding="utf-8")
+                failed = []
+                for linter in named:
+                    try:
+                        self.assertEqual(getattr(tools, linter)(App(Path(tmp), "node")), [])
+                    except ToolError as error:
+                        self.assertIn(f"the app has no `{linter}`", str(error))
+                        failed.append(linter)
+                self.assertEqual(failed, used)
 
     def test_tsc(self):
         text = (

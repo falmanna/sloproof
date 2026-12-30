@@ -6,7 +6,7 @@
 - Composer ones into one directory of their own, apart from the app.
 - Standalone binaries (Trivy, Opengrep) downloaded from their releases into a directory per
   version, each checked against the sha256 pinned for its platform.
-- The app's own toolchain (`tsc`, `eslint`, `vue-tsc`, `dart`, `phpstan` with Larastan) is never
+- The app's own toolchain (`tsc`, `eslint`, `oxlint`, `biome`, `vue-tsc`, `dart`, `phpstan` with Larastan) is never
   installed: it must be the app's.
 """
 
@@ -22,11 +22,30 @@ import tarfile
 import tomllib
 import urllib.request
 import zipfile
-from functools import cache
+from collections.abc import Callable
+from functools import cache, wraps
 from pathlib import Path
+from threading import RLock
+from typing import ParamSpec, TypeVar
 
 from .context import App, assets_dir
 from .diagnostics import ToolError
+
+P = ParamSpec("P")
+T = TypeVar("T")
+
+
+def one_at_a_time(function: Callable[P, T]) -> Callable[P, T]:
+    """Checks run side by side: a second caller waits for the first, then finds what it installed
+    or, over `cache`, its answer."""
+    lock = RLock()
+
+    @wraps(function)
+    def call(*args: P.args, **kwargs: P.kwargs) -> T:
+        with lock:
+            return function(*args, **kwargs)
+
+    return call
 
 
 @cache
@@ -65,6 +84,7 @@ def _uv() -> bool:
     return bool(shutil.which("uv")) and not os.environ.get("SLOPROOF_NO_UV")
 
 
+@one_at_a_time
 def _venv_bin(name: str) -> Path:
     specs = sorted(pins()["python"].values())
     digest = hashlib.sha256("\n".join(specs).encode()).hexdigest()[:12]
@@ -90,6 +110,7 @@ def _venv_bin(name: str) -> Path:
     return binary
 
 
+@one_at_a_time
 def php_tool(name: str) -> list[str]:
     """argv for a pinned Composer-packaged linter, installed apart from any app."""
     specs = sorted(pins()["php"].values())
@@ -120,6 +141,7 @@ def _php_script(binary: Path) -> list[str]:
     return [php, str(binary)]
 
 
+@one_at_a_time
 def node_home() -> Path:
     """The directory the pinned Node packages are installed in, apart from any app."""
     specs = sorted([*pins()["node"].values(), *pins().get("node-support", {}).values()])
@@ -137,6 +159,23 @@ def node_home() -> Path:
     return home
 
 
+def beside_node(source: Path, name: str) -> Path:
+    """The skill's own file or folder `source` as `name` beside the pinned Node packages, which
+    it imports."""
+    return _placed(source, node_home() / name)
+
+
+@one_at_a_time
+@cache
+def _placed(source: Path, target: Path) -> Path:
+    """Copied once a run: a second copy would empty a file that another stack's check is reading."""
+    if source.is_dir():
+        shutil.copytree(source, target, dirs_exist_ok=True)
+    else:
+        shutil.copyfile(source, target)
+    return target
+
+
 def node_tool(name: str) -> list[str]:
     """argv for a pinned Node linter, installed apart from any app."""
     home = node_home()
@@ -146,6 +185,7 @@ def node_tool(name: str) -> list[str]:
     return [str(binary)]
 
 
+@one_at_a_time
 def binary_tool(name: str) -> list[str]:
     """argv for a pinned standalone binary, downloaded once and checked against its digest."""
     spec = pins()["binary"][name]
@@ -251,6 +291,7 @@ def app_tool(name: str, app: App) -> list[str]:
     )
 
 
+@one_at_a_time
 def dart_program(app: App, package: Path, entry: str) -> list[str]:
     """argv for `bin/<entry>.dart` of one of this skill's Dart packages, run with the app's Dart;
     the package is compiled once into the cache, keyed on its sources and the Dart SDK, which

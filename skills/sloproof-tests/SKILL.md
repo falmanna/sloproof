@@ -34,6 +34,9 @@ List the cases the change could get wrong, each with the lowest level that shows
   change adds or alters (a price, a permission, a date, a status), data a migration rewrites, a
   contract another system reads, and each bug it fixes. Where only an E2E test could show the case,
   because the logic is tied to its side effects, report that instead of writing one;
+- **a property test**, a small test too: a rule of that code that holds for every input, such as
+  parts that add up to their total, a value read back as it was written, or an order that does not
+  change the result. Where the only rule to state is the code's own calculation, list cases instead;
 - **an E2E test**, new or extended: each flow the user names, once, for the outcome its user
   comes for;
 - **an update**: each existing test of a part it touches, E2E included, whose behaviour the change
@@ -74,6 +77,14 @@ test holds to the shared *Tests* rules, its stack's E2E rule, and these:
   cover. Deleting is the user's call (`tamper`).
 - **One table per decision:** its cases are rows of inputs and the outcome expected, in the test
   tool's own form (`test.each`, a dataset, `subTest`), never a test per row.
+- **A property test** uses the stack's library, added as a dev dependency where the app has none:
+  Hypothesis for Odoo, with `derandomize=True`; fast-check for the TypeScript stacks, with a `seed`;
+  Eris for Laravel, with `ERIS_SEED` in `phpunit.xml`; kiri_check for Flutter, whose seed is fixed.
+  Run it with a few other seeds before you keep it.
+- **What it expects** is worked out by hand from the spec, the plan or the user's answer. Never copy
+  it from the code's output; where nothing says what is right, ask.
+- **A fake** gives the answers, errors included, that the real system's docs or a recorded response
+  show.
 - **Its title** says who does what and what they end up with, or which case gives which outcome.
 - **The real role:** an E2E test signs in as the role that does the flow in real life, never an
   owner or admin who can do everything.
