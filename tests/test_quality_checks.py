@@ -8,8 +8,10 @@ import os
 import subprocess
 import tarfile
 import tempfile
+import threading
 import unittest
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
@@ -289,6 +291,29 @@ class BinaryToolTest(unittest.TestCase):
                 asset.unlink()
                 self.assertEqual(toolchain.binary_tool("tool"), [binary])
             Path(binary).unlink()
+
+    def test_checks_that_need_a_tool_at_once_install_it_once(self):
+        asset = self._archive("tool.tar.gz")
+        start = threading.Barrier(4)
+        downloads = []
+
+        def download(*args, **kwargs):
+            downloads.append(args)
+            return urlopen(*args, **kwargs)
+
+        def install(_):
+            start.wait()
+            return toolchain.binary_tool("tool")
+
+        urlopen = toolchain.urllib.request.urlopen
+        with (
+            self._pin(asset, hashlib.sha256(asset.read_bytes()).hexdigest()),
+            mock.patch.object(toolchain.urllib.request, "urlopen", download),
+            ThreadPoolExecutor(4) as pool,
+        ):
+            found = list(pool.map(install, range(4)))
+        self.assertEqual(len(downloads), 1)
+        self.assertEqual(found, [found[0]] * 4)
 
     def test_a_wrong_digest_is_refused(self):
         asset = self._archive("tool.tar.gz")

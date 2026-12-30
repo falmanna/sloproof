@@ -1,4 +1,4 @@
-"""Each check that runs a tool, run with that tool on a small app that breaks its rule once:
+"""Each check that runs a pinned tool or Dart, run with it on a small app that breaks its rule once:
 installing the tool, running it and reading its output works on this platform. Each app also
 breaks the rule under a path it excludes and outside its roots, and each app's tests run again
 with the app in a subfolder of its repository, where a tool that roots paths at the git root
@@ -398,6 +398,10 @@ class LaravelToolsTest(ToolTest):
         self.assertIn(("app/Services/ReportService.php", "env-outside-config"), rules(found))
         self.assertLeftOut(found, "app/Legacy/")
 
+    def test_pint(self):
+        app = self.make_app({"app/Total.php": "<?php\n$a = array(1);\n"}, "laravel")
+        self.assertIn(("app/Total.php", "array_syntax"), rules(tools.pint(app)))
+
     def test_phpmd_measures_a_rewritten_method_as_it_is_now(self):
         # PDepend served the old method from its cache while an unchanged file extended its class.
         branches = "\n".join(f"if ($m == {i}) {{ return {i}; }}" for i in range(16))
@@ -427,6 +431,21 @@ class FlutterToolsTest(ToolTest):
         self.assertIn(("lib/label.dart", "complexity"), rules(found))
         self.assertLeftOut(found, "lib/generated/")
 
+    def test_dart_format_and_analyze(self):
+        app = self.make_app(
+            {
+                "pubspec.yaml": "name: shop\nenvironment:\n  sdk: ^3.0.0\n",
+                "lib/total.dart": "int total( int a ) => 'a';\n",
+            },
+            "flutter",
+        )
+        subprocess.run(
+            ["dart", "pub", "get", "--offline"], cwd=app.dir, check=True, capture_output=True
+        )
+        self.assertEqual(rules(tools.dart_format(app)), {("lib/total.dart", "format")})
+        found = rules(tools.dart_analyze(app))
+        self.assertIn(("lib/total.dart", "return_of_invalid_type"), found)
+
     def test_deslop_takes_a_call_on_some_of_the_parameters_in_any_order_for_a_forwarder(self):
         core = "".join(f"int m{i}(int a, int b) => a - b + {i};\n" for i in range(8))
         api = "".join(f"int f{i}(int a, int b, [int c = 0]) => m{i}(b, a);\n" for i in range(8))
@@ -451,7 +470,7 @@ class FlutterToolsTest(ToolTest):
 
 @unittest.skipUnless(ENABLED, "set SLOPROOF_TOOL_TESTS=1 to install and run the tools")
 class PlatformToolsTest(ToolTest):
-    def test_actionlint_runs_the_pinned_shellcheck(self):
+    def test_actionlint_with_the_pinned_shellcheck_and_zizmor(self):
         workflow = """
         on: push
         jobs:
@@ -464,8 +483,14 @@ class PlatformToolsTest(ToolTest):
         found = tools.actionlint(app)
         self.assertIn(("shellcheck", ".github/workflows/a.yml"), {(d.rule, d.path) for d in found})
         self.assertIn("SC2209", " ".join(d.message for d in found))
+        found = rules(tools.zizmor(app))
+        self.assertIn((".github/workflows/a.yml", "zizmor/excessive-permissions"), found)
 
-    def test_misconfig_and_vulnerabilities(self):
+    def test_shellcheck(self):
+        app = self.make_app({"deploy.sh": "#!/bin/sh\ncd $1\n"}, "platform")
+        self.assertIn(("deploy.sh", "SC2086"), rules(tools.shellcheck(app)))
+
+    def test_misconfig_vulnerabilities_and_secrets(self):
         lock = """
         {
           "name": "web",
@@ -476,10 +501,14 @@ class PlatformToolsTest(ToolTest):
           }
         }
         """
+        # Built from parts, so this file holds no token for the check to find.
+        token = "ghp_" + "a1B2c3D4e5F6" * 3
         app = self.make_app(
             {
                 ".sloproof/config.toml": '[security]\nexclude = ["docs/samples/**"]\n',
                 "Dockerfile": "FROM alpine:3.20\nRUN echo hi\n",
+                "web/token.ts": f'export const token = "{token}";\n',
+                "docs/samples/token.ts": f'export const token = "{token}";\n',
                 "web/package-lock.json": lock,
                 "docs/samples/package-lock.json": lock,
             },
@@ -488,6 +517,9 @@ class PlatformToolsTest(ToolTest):
         self.assertIn(("Dockerfile", "DS-0002"), rules(security.misconfig(app)))
         found = security.vulnerabilities(app)
         self.assertIn("web/package-lock.json", {d.path for d in found})
+        self.assertLeftOut(found, "docs/samples/")
+        found = security.secrets(app)
+        self.assertIn(("web/token.ts", "github-pat"), rules(found))
         self.assertLeftOut(found, "docs/samples/")
 
 

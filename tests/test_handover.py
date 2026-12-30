@@ -334,7 +334,8 @@ class ChangeTest(unittest.TestCase):
         self.assertEqual(run(), 1)
         with contextlib.redirect_stdout(io.StringIO()):
             main(["check", str(self.root), "--stack", "platform", "--only", "docs", "--update"])
-            main(["check", str(self.root), "--stack", "platform", "--update", "--skip", "secrets"])
+            scans = "secrets,vulnerabilities,misconfig"
+            main(["check", str(self.root), "--stack", "platform", "--update", "--skip", scans])
         self.assertEqual(run(), 1)  # not accepted unless named
         self.assertEqual(run("--update"), 0)
         self.assertEqual(run(), 0)  # the baseline is part of this change
