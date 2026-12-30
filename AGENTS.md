@@ -249,12 +249,12 @@ what you hand someone must cost them less to take in than it cost you to make.
 - **A test belongs to one part** of the app (a feature, an addon), which its folder or tag names,
   and gets what other parts own through the fixtures, so a change runs only the tests of the parts
   it touches and the tests it changes.
-- **A test proves the outcome:** it asserts what the user and the data end up with, or what the
-  code decided, when things fail too. What it expects comes from the spec or a worked example, never
-  from repeating the code's calculation, and a fake answers as the real system does. An E2E test drives the app only as its user does, through the
-  screen or the public API; a small test calls the code that decides as the app does. Neither
-  touches markup, internal calls or timing, nor mocks what it tests, so a change that keeps the
-  behaviour leaves it as it is. (`test-code`)
+- **A test proves the outcome:** it asserts what the user and the data end up with, or what the code
+  decided, when things fail too. What it expects comes from the spec or a worked example, never from
+  repeating the code's calculation, and a fake answers as the real system does. An E2E test drives
+  the app only as its user does, through the screen or the public API; a small test calls the code
+  that decides as the app does. Neither touches markup, internal calls or timing, nor mocks what it
+  tests, so a change that keeps the behaviour leaves it as it is. (`test-code`)
 - **A test exists only while CI runs it and it passes:** a broken, skipped or flaky test is
   reported, to be fixed or deleted; it is never disabled, weakened, retried or given more time to
   get green. It changes only with the behaviour it proves, and goes only when that behaviour does
