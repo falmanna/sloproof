@@ -4,7 +4,7 @@ name: Sloproof / repository
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]  # an edit re-reads the title and description
+    types: [opened, synchronize, reopened, ready_for_review, edited]  # an edit re-reads the title and description
   schedule:
     - cron: "23 4 * * 1"  # new advisories surface without a change
   workflow_dispatch:
@@ -19,6 +19,7 @@ concurrency:
 jobs:
   check:
     name: sloproof check .
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

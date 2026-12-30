@@ -41,4 +41,4 @@ the steps you took. A section with nothing to say is deleted; a one-line fix get
 description.
 
 It opens as a draft, and is marked ready for review, when the user asks, once the checks
-pass: that runs the remaining tests, so the reviewer never reads a broken change.
+pass locally: that runs the checks and the tests in CI, so the reviewer never reads a broken change.
