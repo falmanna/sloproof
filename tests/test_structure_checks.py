@@ -144,7 +144,7 @@ class OdooAddonsTest(Case):
 
     def test_a_manifest_that_cannot_be_read_is_named(self):
         write(self.root, {"addons/mid/__manifest__.py": "{'depends': [}"})
-        with self.assertRaisesRegex(ToolError, "mid/__manifest__.py cannot be read"):
+        with self.assertRaisesRegex(ToolError, r"mid[\\/]__manifest__\.py cannot be read"):
             odoo_addons.check(App(self.root, "odoo"))
 
 
