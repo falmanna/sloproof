@@ -102,7 +102,7 @@ Per kind of finding, the question to answer before writing code:
 | `long-file`, `wide-directory` | What are the parts about? Split by topic, so each new file or directory has a name a reader would search for. |
 | `knip` (`exports`, `nsExports`, `types`, `nsTypes`, `files`, `enumMembers`, `namespaceMembers`, `subpaths`, `duplicates`) | Why is it exported? Delete it, or make it private. If the user may mean to keep it for later, ask first (*Ask the user*). |
 | `knip` (`dependencies`, `devDependencies`, `optionalPeerDependencies`, `unlisted`, `binaries`, `unresolved`, `catalog`, `catalogReferences`) | Remove the unused package or catalog entry; add the one the code uses but `package.json` or the workspace's catalog does not list. |
-| `depcruise` `no-orphans` | Delete the module, or wire it where it was meant to be used. Before deleting an "unused" file, make sure the framework does not load it by convention; if it does, propose adding it to `not-orphans` (the user's call). |
+| `depcruise` `no-orphans` | Delete the module, or wire it where it was meant to be used. Before deleting an "unused" file, make sure that neither the framework, by convention, nor a page or template the check cannot match to it loads it; if one does, propose adding it to `not-orphans` (the user's call). |
 | Formatting (`unformatted`, `format`, Pint's fixer names) | Run the formatter: `ruff format`, `dart format`, `pint`. |
 | Linter rules (`ruff`, `eslint`, `dart-analyze`, `typecheck`, `phpstan`, `actionlint`, `shellcheck`, `zizmor`; ruff's `invalid-syntax`; their fallbacks `syntax-error`, `parse-error`, `phpstan-error`) | Fix the code the rule points at; read the rule's docs when the fix is not obvious. |
 
