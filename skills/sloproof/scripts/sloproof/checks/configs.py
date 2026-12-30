@@ -20,6 +20,7 @@ import tomllib
 from ..context import stacks_dir
 from ..deslop.report import RULES as DESLOP_RULES
 from ..diagnostics import Diagnostic
+from ..init import SOURCE
 from . import complexity, duplication, handover, layout, security, tools
 
 LIST = r"\[[^\]]*\]"
@@ -110,8 +111,11 @@ NARROWS = {
     ("layout", "roots"): None,
     ("layout", "extensions"): None,
     ("laravel", "phpstan-paths"): ["app"],
+    ("odoo", "addons"): None,
+    **{(stack, "lint"): None for stack in SOURCE},
 }
-"""Lists where an item removed leaves more unchecked, with their defaults (None: the stack's)."""
+"""Lists where an item removed leaves more unchecked, with their defaults (None: the stack's, and
+where it has none, the first setting says where the code is)."""
 LIMITS = {
     ("layout", "max-lines"): layout.MAX_LINES,
     ("layout", "max-entries"): layout.MAX_ENTRIES,
@@ -222,7 +226,7 @@ def _looser(key: tuple[str, ...], was, now, stacks: list[str]) -> bool:
     if where in NARROWS:
         default = NARROWS[where] or _stack_default(key, stacks)
         was, now = (default if value is None else value for value in (was, now))
-        return was is not None and now is not None and bool(set(was) - set(now))
+        return was is not None and now is not None and any(not _within(i, now) for i in was)
     if where in LIMITS:
         return _number(now, LIMITS[where]) > _number(was, LIMITS[where])
     if where in FLOORS:
@@ -232,6 +236,11 @@ def _looser(key: tuple[str, ...], was, now, stacks: list[str]) -> bool:
     if where == ("handover", "merge"):  # squashed, only the title is read, not each commit
         return (was or "squash") != "squash" and (now or "squash") == "squash"
     return False
+
+
+def _within(item: str, items: list[str]) -> bool:
+    """Whether a list still holds an item, itself or as a folder above it."""
+    return any(kept in (".", item) or item.startswith(f"{kept.rstrip('/')}/") for kept in items)
 
 
 def _stack_default(key: tuple[str, ...], stacks: list[str]) -> list[str] | None:

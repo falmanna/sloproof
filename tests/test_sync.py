@@ -280,7 +280,7 @@ class SyncTest(unittest.TestCase):
             "tests run before a merge, never after one or on a schedule",
         )
         self.assertIn(
-            "      test-apps-web-vitest: ${{ steps.apps-web.outputs.vitest }}\n",
+            "      test-apps-web-vitest: ${{ steps.app-apps-web.outputs.vitest }}\n",
             tests,
         )
         self.assertIn("  cancel-in-progress: true\n", tests, "a push stops the run it outdates")
@@ -334,6 +334,28 @@ class SyncTest(unittest.TestCase):
         config.write_text(f'stack = "react"\n{unsafe}', encoding="utf-8")
         with self.assertRaisesRegex(ToolError, "`browsers` are names"):
             sync.write(self.root)
+
+    def test_an_app_named_with_a_digit_or_a_space_gets_steps_that_run(self):
+        self.declare_suite("3d viewer")
+        sync.write(self.root)
+        text = (self.root / ".github/workflows/sloproof-tests.yml").read_text(encoding="utf-8")
+        self.assertIn("- id: app-3d-viewer\n", text)
+        self.assertIn("steps.app-3d-viewer.outputs.unit", text)
+        self.assertIn("run test '3d viewer' --suite unit", text)
+
+    def test_two_apps_that_would_share_a_job_are_refused(self):
+        for app in ("apps/a.b", "apps/a-b"):
+            self.declare_suite(app)
+        with self.assertRaisesRegex(ToolError, "would share a job"):
+            sync.write(self.root)
+
+    def declare_suite(self, app):
+        (self.root / app / ".sloproof").mkdir(parents=True)
+        (self.root / app / ".sloproof/config.toml").write_text(
+            'stack = "node"\n[[tests]]\nname = "unit"\ncommand = ["npx", "vitest"]\n'
+            'paths = ["tests/**"]\n',
+            encoding="utf-8",
+        )
 
     def test_no_app_name_takes_another_workflow(self):
         for app in ("platform", "app"):

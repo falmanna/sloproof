@@ -19,14 +19,16 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import time
 import tomllib
 import urllib.request
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from functools import cache, wraps
 from pathlib import Path
 from threading import RLock
-from typing import ParamSpec, TypeVar
+from typing import BinaryIO, ParamSpec, TypeVar
 
 from .context import App, assets_dir
 from .diagnostics import ToolError
@@ -36,16 +38,58 @@ T = TypeVar("T")
 
 
 def one_at_a_time(function: Callable[P, T]) -> Callable[P, T]:
-    """Checks run side by side: a second caller waits for the first, then finds what it installed
-    or, over `cache`, its answer."""
+    """Checks run side by side, and so do runs on one machine: a second caller waits for the
+    first, then finds what it installed or, over `cache`, its answer."""
     lock = RLock()
 
     @wraps(function)
     def call(*args: P.args, **kwargs: P.kwargs) -> T:
-        with lock:
+        with lock, _machine_lock(function.__name__):
             return function(*args, **kwargs)
 
     return call
+
+
+@contextmanager
+def _machine_lock(name: str) -> Iterator[None]:
+    """Held by one process at a time; the system frees it when its holder dies. A cache this
+    process cannot write is one it cannot install into either, so there is nothing to lock."""
+    try:
+        cache_dir().mkdir(parents=True, exist_ok=True)
+        handle = (cache_dir() / f"{name}.lock").open("a+b")
+    except OSError:
+        yield
+        return
+    with handle:
+        _lock(handle)
+        try:
+            yield
+        finally:
+            _unlock(handle)
+
+
+if os.name == "nt":
+    import msvcrt
+
+    def _lock(handle: BinaryIO) -> None:
+        while True:
+            handle.seek(0)
+            try:
+                return msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            except PermissionError:
+                time.sleep(0.2)
+
+    def _unlock(handle: BinaryIO) -> None:
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+else:
+    import fcntl
+
+    def _lock(handle: BinaryIO) -> None:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+
+    def _unlock(handle: BinaryIO) -> None:
+        fcntl.flock(handle, fcntl.LOCK_UN)
 
 
 @cache
@@ -168,12 +212,18 @@ def beside_node(source: Path, name: str) -> Path:
 @one_at_a_time
 @cache
 def _placed(source: Path, target: Path) -> Path:
-    """Copied once a run: a second copy would empty a file that another stack's check is reading."""
+    """Only what differs is written, whole: another run may be reading the file."""
     if source.is_dir():
-        shutil.copytree(source, target, dirs_exist_ok=True)
+        shutil.copytree(source, target, dirs_exist_ok=True, copy_function=_copy_changed)
     else:
-        shutil.copyfile(source, target)
+        _copy_changed(source, target)
     return target
+
+
+def _copy_changed(source: str | Path, target: str | Path) -> None:
+    data, target = Path(source).read_bytes(), Path(target)
+    if not target.exists() or target.read_bytes() != data:
+        _write(target, data)
 
 
 def node_tool(name: str) -> list[str]:

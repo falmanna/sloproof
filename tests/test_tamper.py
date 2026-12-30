@@ -326,8 +326,20 @@ class ConfigLoosenedTest(unittest.TestCase):
             configs.loosened_keys({}, after),
             ["laravel.phpstan-paths", "layout.roots", "vue.layout.extensions"],
         )
+        for first in ({"react": {"lint": ["app"]}}, {"odoo": {"addons": ["addons"]}}):
+            self.assertEqual(configs.loosened_keys({}, first), [])
         wider = {"stack": "react", "layout": {"roots": ["src", "scripts"]}}
         self.assertEqual(configs.loosened_keys({}, wider), [])
+
+    def test_code_dropped_from_a_list_of_folders_counts_and_a_folder_above_it_does_not(self):
+        for stack, key in (("node", "lint"), ("vue", "lint"), ("odoo", "addons")):
+            with self.subTest(stack=stack, key=key):
+                before = {stack: {key: ["src/a", "src/b"]}}
+                self.assertEqual(
+                    configs.loosened_keys(before, {stack: {key: ["src/a"]}}), [f"{stack}.{key}"]
+                )
+                for wider in (["src"], ["."]):
+                    self.assertEqual(configs.loosened_keys(before, {stack: {key: wider}}), [])
 
     def test_a_tool_config_copied_into_sloproof_is_held_against_the_stacks(self):
         def rules(path, before, after):

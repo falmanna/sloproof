@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 from pathlib import Path, PurePosixPath
 
 from . import suites
@@ -80,7 +81,7 @@ def _workflow(
     platform = stacks == ["platform"]
     name = "repository" if platform else ("root app" if app == "." else app)
     source = f"{CONFIG_DIR}/config.toml" if app == "." else f"{app}/{CONFIG_DIR}/config.toml"
-    command = f"check {app}" + (f" --stack {','.join(stacks)}" if app == "." else "")
+    command = f"check {shlex.quote(app)}" + (f" --stack {','.join(stacks)}" if app == "." else "")
     trigger = f"  pull_request:\n    types: [{TYPES}]\n"
     condition = f"    if: ${{{{ {READY} }}}}\n"
     scope = ""
@@ -108,7 +109,7 @@ def _workflow(
           persist-credentials: false
           fetch-depth: 0
       - id: scope
-        run: python3 {skill}/scripts/run changed {app}
+        run: python3 {skill}/scripts/run changed {shlex.quote(app)}
 
 """
     return f"""{GENERATED} from {source} and the skill.
@@ -144,14 +145,19 @@ def _tests_workflow(
 ) -> str:
     """One job per suite, after a first job that says which suites the change reaches. A
     repository that wants its suites run at another time writes that workflow itself."""
+    apps = list(dict.fromkeys(app for app, _ in found))
+    if len({_dashed(app) for app in apps}) < len(apps):
+        raise ToolError(
+            f"two of {', '.join(apps)} would share a job in {TESTS}: rename one directory"
+        )
     outputs, jobs = [], []
     for app, suite in found:
         key = f"test-{_dashed(app)}-{suite.name}"
-        outputs.append(f"      {key}: ${{{{ steps.{_dashed(app)}.outputs.{suite.name} }}}}\n")
+        outputs.append(f"      {key}: ${{{{ steps.app-{_dashed(app)}.outputs.{suite.name} }}}}\n")
         jobs.append(_test_job(skill, root, app, suite, key, configs))
     scopes = "".join(
-        f"      - id: {_dashed(app)}\n        run: python3 {skill}/scripts/run test {app} --changed --reached\n"
-        for app in dict.fromkeys(app for app, _ in found)
+        f"      - id: app-{_dashed(app)}\n        run: python3 {skill}/scripts/run test {shlex.quote(app)} --changed --reached\n"
+        for app in apps
     )
     return f"""{GENERATED} from each app's [[tests]] and the skill.
 # Change those and run `python3 {skill}/scripts/run sync`; never edit this file.
@@ -214,7 +220,7 @@ def _test_job(
         with:
           persist-credentials: false
           fetch-depth: 0  # the change is read against its base
-{toolchain}      - run: python3 {skill}/scripts/run test {app} --suite {suite.name} --changed
+{toolchain}      - run: python3 {skill}/scripts/run test {shlex.quote(app)} --suite {suite.name} --changed
 {upload}"""
 
 

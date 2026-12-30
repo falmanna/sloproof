@@ -542,6 +542,17 @@ class RunTest(unittest.TestCase):
         )
         self.assertTrue(calls[0][3].endswith("-sloproof-tests"))
 
+    def test_two_checkouts_of_one_name_keep_their_services_apart(self):
+        projects = set()
+        for parent in ("one", "two"):
+            root = self.root / parent / "shop"
+            root.mkdir(parents=True)
+            (root / "compose.yaml").write_text("services: {}\n", encoding="utf-8")
+            with mock.patch.object(suites, "_call", return_value=0) as call:
+                suites._run_suite(suite(services=("db",)), root, [])
+            projects |= {c.args[0][3] for c in call.call_args_list}
+        self.assertEqual(len(projects), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

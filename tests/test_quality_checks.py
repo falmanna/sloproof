@@ -6,6 +6,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 import tarfile
 import tempfile
 import threading
@@ -314,6 +315,41 @@ class BinaryToolTest(unittest.TestCase):
             found = list(pool.map(install, range(4)))
         self.assertEqual(len(downloads), 1)
         self.assertEqual(found, [found[0]] * 4)
+
+    def test_a_second_run_waits_for_the_first_to_install(self):
+        holder = (
+            "import sys; from sloproof import toolchain\n"
+            "with toolchain._machine_lock('binary_tool'):\n"
+            "    print('held', flush=True); sys.stdin.read()\n"
+        )
+        asset = self._archive("tool.tar.gz")
+        scripts = str(Path(toolchain.__file__).parents[1])
+        with (
+            self._pin(asset, hashlib.sha256(asset.read_bytes()).hexdigest()),
+            ThreadPoolExecutor(1) as pool,
+            subprocess.Popen(
+                [sys.executable, "-c", holder],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                env={**os.environ, "PYTHONPATH": scripts},
+            ) as other,
+        ):
+            other.stdout.readline()
+            waiting = pool.submit(toolchain.binary_tool, "tool")
+            with self.assertRaises(TimeoutError):
+                waiting.result(timeout=0.5)
+            other.stdin.close()
+            self.assertTrue(Path(waiting.result(timeout=30)[0]).exists())
+
+    def test_a_file_placed_again_is_not_rewritten_while_another_run_reads_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, target = Path(tmp, "config.mjs"), Path(tmp, "placed.mjs")
+            source.write_text("export default 1;\n", encoding="utf-8")
+            toolchain._placed(source, target)
+            placed = target.stat().st_mtime_ns, target.stat().st_ino
+            toolchain._placed.__wrapped__.cache_clear()
+            toolchain._placed(source, target)
+            self.assertEqual((target.stat().st_mtime_ns, target.stat().st_ino), placed)
 
     def test_a_wrong_digest_is_refused(self):
         asset = self._archive("tool.tar.gz")
