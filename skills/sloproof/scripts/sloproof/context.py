@@ -93,12 +93,62 @@ STACKS = ("odoo", "laravel", "nextjs", "react", "vue", "flutter", "node")
 """The app stacks, in the order detection tries them (Next.js before React, Node last)."""
 
 
+LISTS = {
+    "addons",
+    "below",
+    "composition-roots",
+    "env-modules",
+    "exclude",
+    "extensions",
+    "feature-entries",
+    "keep",
+    "layers",
+    "leave-out",
+    "lint",
+    "not-orphans",
+    "php-extensions",
+    "phpstan-paths",
+    "roots",
+    "rules",
+    "severity",
+    "shared",
+    "skip",
+    "skip-rules",
+    "tests",
+    "typecheck",
+    "types",
+    "watch",
+    "wiring",
+}
+LISTS_BY_NAME = {"feature-imports", "layers", "seams"}
+"""The settings that hold a list, and the tables whose every value is one: a string in its place
+would be read letter by letter, and its `*` match every path."""
+
+
 def read_config(directory: Path) -> dict[str, Any]:
     path = directory / CONFIG_DIR / "config.toml"
     if not path.exists():
         return {}
-    with path.open("rb") as handle:
-        return tomllib.load(handle)
+    try:
+        config = tomllib.loads(path.read_text(encoding="utf-8"))
+    except ValueError as error:
+        raise ToolError(f"{path} cannot be read: {error}") from error
+    return _well_formed(config, str(path))
+
+
+def _well_formed(config: dict[str, Any], source: str) -> dict[str, Any]:
+    def lists(table: dict[str, Any], where: tuple[str, ...]) -> None:
+        for key, value in table.items():
+            name = ".".join((*where, key))
+            if isinstance(value, dict):
+                lists(value, (*where, key))
+            elif not where and key not in ("stack", "tests"):
+                raise ToolError(f"{source}: `{name}` is a section of settings, not a value")
+            elif isinstance(value, str) and (key in LISTS or where and where[-1] in LISTS_BY_NAME):
+                raise ToolError(f'{source}: `{name}` is a list: write ["{value}"]')
+
+    lists(config, ())
+    return config
 
 
 def detect(directory: Path) -> list[str]:
@@ -166,7 +216,7 @@ class App:
 
     @cached_property
     def config(self) -> dict[str, Any]:
-        return merged(read_config(self.dir), self.overrides)
+        return _well_formed(merged(read_config(self.dir), self.overrides), "--set")
 
     def section(self, name: str) -> dict[str, Any]:
         """A config section, with the stack's own `[<stack>.<name>]` over the shared `[<name>]`:

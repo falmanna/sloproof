@@ -324,6 +324,15 @@ class ParserTest(unittest.TestCase):
         )
         self.assertEqual(found[1].message, "Undefined name 'x|y'")
 
+    def test_dart_analyze_that_dies_is_no_clean_app(self):
+        died = mock.Mock(returncode=1, stdout="", stderr="The analysis server shut down")
+        with (
+            mock.patch.object(tools, "app_tool", return_value=["dart"]),
+            mock.patch.object(tools, "run", return_value=died),
+            self.assertRaisesRegex(ToolError, "server shut down"),
+        ):
+            tools.dart_analyze(mock.Mock(dir=ROOT))
+
     def test_dart_format(self):
         text = "Changed lib/a.dart\nFormatted 3 files (1 changed) in 0.1 seconds.\n"
         self.assertEqual([x.path for x in tools.parse_dart_format(text, ROOT)], ["lib/a.dart"])

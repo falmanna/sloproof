@@ -124,7 +124,11 @@ def _strings(tree: ast.Module):
 def discover(app: App) -> dict[str, Addon]:
     addons: dict[str, Addon] = {}
     for path in addon_dirs(app):
-        manifest = ast.literal_eval((path / "__manifest__.py").read_text(encoding="utf-8"))
+        file = path / "__manifest__.py"
+        try:
+            manifest = ast.literal_eval(file.read_bytes().decode("utf-8-sig"))
+        except (SyntaxError, ValueError) as error:
+            raise ToolError(f"{file} cannot be read: {error}") from error
         addon = Addon(path.name, path, list(manifest.get("depends", [])))
         addon.models = _defined_models(addon)
         addons[addon.name] = addon
@@ -141,7 +145,7 @@ def _python_files(addon: Addon):
 
 def _parse(path: Path) -> ast.Module | None:
     try:
-        return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        return ast.parse(path.read_bytes(), filename=str(path))
     except SyntaxError:
         return None
 

@@ -112,39 +112,40 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if getattr(args, "path", None) and not args.update:
         parser.error("--path goes with --update")
+    try:
+        return _run(args)
+    except ToolError as error:
+        print(f"sloproof: {error}", file=sys.stderr)
+        return 2
+
+
+def _run(args) -> int:
     if args.command == "list":
         for stack, checks in STACKS.items():
             print(f"{stack}: {', '.join(checks)}")
         return 0
+    directory = Path(args.dir).resolve()
+    if not directory.is_dir():
+        raise ToolError(f"{directory} is not a directory")
     if args.command == "sync":
-        return _sync(Path(args.dir).resolve(), args.move_claude_md)
+        return _sync(directory, args.move_claude_md)
     if args.command == "init":
-        return init.run(Path(args.dir).resolve(), _split(args.stack))
+        return init.run(directory, _split(args.stack))
     if args.command == "changed":
-        if args.files:
-            return _files(Path(args.dir).resolve())
-        return _changed(Path(args.dir).resolve())
+        return _files(directory) if args.files else _changed(directory)
     if args.command == "test":
-        return suites.run(Path(args.dir).resolve(), args.suite, args.changed, args.reached)
+        return suites.run(directory, args.suite, args.changed, args.reached)
     if args.command == "resolve":
-        return _resolve(Path(args.dir).resolve())
-    try:
-        apps = _apps(Path(args.dir).resolve(), args)
-        runs = _runs(apps, args)
-    except ToolError as error:
-        print(f"sloproof: {error}", file=sys.stderr)
-        return 2
+        return _resolve(directory)
+    apps = _apps(directory, args)
+    runs = _runs(apps, args)
     if args.command == "hotspots":
         return hotspots.run(apps[0], runs, args.since, args.top)
     return _check(apps, runs, args)
 
 
 def _sync(root: Path, move_claude_md: bool) -> int:
-    try:
-        changed = sync.write(root, move_claude_md)
-    except ToolError as error:
-        print(f"sloproof: {error}", file=sys.stderr)
-        return 2
+    changed = sync.write(root, move_claude_md)
     for path in changed:
         print(f"{'updated' if (root / path).exists() else 'removed'} {path}")
     print(f"{len(changed)} files updated" if changed else "everything is current")
@@ -179,8 +180,6 @@ def _apps(directory: Path, args) -> list[App]:
     overrides: dict = {}
     for text in args.set:
         overrides = merged(overrides, parse_override(text))
-    if not directory.is_dir():
-        raise ToolError(f"{directory} is not a directory")
     named = _split(args.stack)
     probe = App(directory, "platform", overrides)
     configured = probe.config.get("stack", [])
@@ -294,23 +293,19 @@ def _resolve(directory: Path) -> int:
     """Merges each conflicted baseline from its three sides and stages it; the next local check
     lowers it to what the code needs."""
     app = App(directory, "platform")
-    try:
-        paths = [
-            p
-            for p in changes.conflicted(app)
-            if p.endswith(".baseline.json") and Path(p).parent.name == CONFIG_DIR
-        ]
-        for path in paths:
-            file = app.repo_root / path
-            base, ours, theirs = (changes.stage(app, n, path) for n in (1, 2, 3))
-            sides = [baseline.parsed(text or "{}", file) for text in (ours, theirs)]
-            was = baseline.parsed(base, file) if base else None
-            baseline.save(file, baseline.merged(was, *sides))
-            changes.resolved(app, path)
-            print(f"merged {path}")
-    except ToolError as error:
-        print(f"sloproof: {error}", file=sys.stderr)
-        return 2
+    paths = [
+        p
+        for p in changes.conflicted(app)
+        if p.endswith(".baseline.json") and Path(p).parent.name == CONFIG_DIR
+    ]
+    for path in paths:
+        file = app.repo_root / path
+        base, ours, theirs = (changes.stage(app, n, path) for n in (1, 2, 3))
+        sides = [baseline.parsed(text or "{}", file) for text in (ours, theirs)]
+        was = baseline.parsed(base, file) if base else None
+        baseline.save(file, baseline.merged(was, *sides))
+        changes.resolved(app, path)
+        print(f"merged {path}")
     print(
         "now run `sloproof check` on each app to lower them to what the code needs"
         if paths
@@ -328,11 +323,7 @@ def _changed(directory: Path) -> int:
     also = [own]
     if skill := vendored_skill(app.repo_root):
         also.append(f"{skill}/**")
-    try:
-        paths = changes.app_reaching(app, also)
-    except ToolError as error:
-        print(f"sloproof: {error}", file=sys.stderr)
-        return 2
+    paths = changes.app_reaching(app, also)
     run = paths is None or bool(paths)
     print(f"{app.prefix or '.'}: " + ("the change reaches it" if run else "untouched, not checked"))
     if output := os.environ.get("GITHUB_OUTPUT"):
@@ -345,12 +336,8 @@ def _files(directory: Path) -> int:
     """Prints the change's base and every file it adds, edits, renames or deletes under the
     directory, uncommitted and untracked ones included: what a review of the change reads."""
     app = App(directory, "platform")
-    try:
-        base = changes.merge_base(app)
-        paths = sorted(changes.touched(app, base))
-    except ToolError as error:
-        print(f"sloproof: {error}", file=sys.stderr)
-        return 2
+    base = changes.merge_base(app)
+    paths = sorted(changes.touched(app, base))
     print(f"base {base}")
     for path in paths:
         print(path if (app.dir / path).exists() else f"{path} (deleted)")

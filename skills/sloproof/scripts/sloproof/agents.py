@@ -24,12 +24,11 @@ from __future__ import annotations
 
 import os
 import re
-import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
 
-from .context import CONFIG_DIR, SKIP_DIRS, App, read_config, stacks_dir, vendored_skill
+from .context import SKIP_DIRS, App, read_config, stacks_dir, vendored_skill
 from .diagnostics import Diagnostic
 
 INSTRUCTIONS = ("AGENTS.md", "CLAUDE.md", "README.md")
@@ -139,12 +138,9 @@ def app_configs(root: Path) -> dict[str, dict]:
     names a stack."""
     found = {}
     for current, _ in _walk(root):
-        path = current / CONFIG_DIR / "config.toml"
-        if path.exists():
-            with path.open("rb") as handle:
-                config = tomllib.load(handle)
-            if config.get("stack"):
-                found[current.relative_to(root).as_posix()] = config
+        config = read_config(current)
+        if config.get("stack"):
+            found[current.relative_to(root).as_posix()] = config
     return found
 
 

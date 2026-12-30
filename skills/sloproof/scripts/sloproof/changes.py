@@ -39,6 +39,14 @@ def _git(app: App, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def _read(app: App, *args: str) -> str:
+    """What a git command prints; one that fails is no answer, never an empty one."""
+    result = _git(app, *args)
+    if result.returncode:
+        raise ToolError(f"`git {' '.join(args[:3])}` failed: {result.stderr.strip()[:500]}")
+    return result.stdout
+
+
 def merge_base(app: App) -> str:
     named = os.environ.get("SLOPROOF_BASE")
     if not named and os.environ.get("GITHUB_BASE_REF"):
@@ -65,20 +73,20 @@ def tracked(app: App, *patterns: str) -> list[str]:
     """The files git tracks and the new ones it does not ignore, relative to the app, less those
     deleted since; with git `patterns` (`*.md`), only the ones they match."""
     wanted = ("-z", "--cached", "--others", "--exclude-standard")
-    listed = split_paths(_git(app, "ls-files", *wanted, "--", *patterns).stdout)
+    listed = split_paths(_read(app, "ls-files", *wanted, "--", *patterns))
     # A conflicted file is listed once per side.
     return [path for path in dict.fromkeys(listed) if (app.dir / path).is_file()]
 
 
 def untracked(app: App, *where: str) -> list[str]:
     """New files git does not ignore, relative to the app (or under `where`, from the root)."""
-    return split_paths(_git(app, *where, "ls-files", "-z", "--others", "--exclude-standard").stdout)
+    return split_paths(_read(app, *where, "ls-files", "-z", "--others", "--exclude-standard"))
 
 
 def modified(app: App, base: str) -> list[tuple[str, str | None]]:
     """(path on the base, path now or None when deleted) for every modified, renamed or deleted
     file, uncommitted changes included; submodules left out."""
-    result = _git(
+    output = _read(
         app,
         "diff",
         "--name-status",
@@ -91,9 +99,7 @@ def modified(app: App, base: str) -> list[tuple[str, str | None]]:
         "--",
         ".",
     )
-    if result.returncode:
-        raise ToolError(f"`git diff` failed: {result.stderr.strip()[:500]}")
-    tokens, changed = split_paths(result.stdout), []
+    tokens, changed = split_paths(output), []
     while tokens:
         status = tokens.pop(0)
         old = tokens.pop(0)
@@ -107,7 +113,7 @@ def modified(app: App, base: str) -> list[tuple[str, str | None]]:
 def renames(app: App, since: str) -> dict[str, str]:
     """Each path renamed since `since`, old to the path it has now: a file renamed in several
     commits, uncommitted ones included, maps from every name it had."""
-    result = _git(
+    output = _read(
         app,
         "log",
         "--reverse",
@@ -121,9 +127,7 @@ def renames(app: App, since: str) -> dict[str, str]:
         "--",
         ".",
     )
-    if result.returncode:
-        raise ToolError(f"`git log` failed: {result.stderr.strip()[:500]}")
-    tokens = split_paths(result.stdout)
+    tokens = split_paths(output)
     steps = [(tokens[i + 1], tokens[i + 2]) for i in range(0, len(tokens) - 2, 3)]
     steps += [(old, new) for old, new in modified(app, "HEAD") if new and new != old]
     current: dict[str, str] = {}
@@ -135,7 +139,7 @@ def renames(app: App, since: str) -> dict[str, str]:
 
 def added(app: App, base: str) -> list[str]:
     """Every file the change adds, committed or untracked, relative to the app."""
-    result = _git(
+    output = _read(
         app,
         "diff",
         "--name-only",
@@ -148,15 +152,13 @@ def added(app: App, base: str) -> list[str]:
         "--",
         ".",
     )
-    if result.returncode:
-        raise ToolError(f"`git diff` failed: {result.stderr.strip()[:500]}")
-    return [*split_paths(result.stdout), *untracked(app)]
+    return [*split_paths(output), *untracked(app)]
 
 
 def touched(app: App, base: str) -> set[str]:
     """Every path the change adds, modifies, renames or deletes, untracked files included."""
-    diff = _git(app, "diff", "--name-only", "-z", *DIFF, base, "--", ".")
-    return {*split_paths(diff.stdout), *untracked(app)}
+    diff = _read(app, "diff", "--name-only", "-z", *DIFF, base, "--", ".")
+    return {*split_paths(diff), *untracked(app)}
 
 
 PROSE = ("*.md", "*.rst", "*.adoc")
@@ -311,13 +313,11 @@ class Commit:
 
 def commits(app: App, base: str) -> list[Commit]:
     """The change's own commits, oldest first, merges left out."""
-    result = _git(
+    output = _read(
         app, "log", "--no-merges", "--reverse", "--format=%H%x1f%s%x1f%b%x1e", f"{base}..HEAD"
     )
-    if result.returncode:
-        raise ToolError(f"`git log` failed: {result.stderr.strip()[:500]}")
     found = []
-    for record in result.stdout.split("\x1e"):
+    for record in output.split("\x1e"):
         if record.strip():
             sha, subject, body = (record.strip("\n").split("\x1f") + ["", ""])[:3]
             found.append(Commit(sha, subject, body.strip()))
@@ -360,12 +360,10 @@ def _unquote(text: str) -> str:
 def added_lines(app: App, base: str) -> dict[str, list[tuple[int, str]]]:
     """Per file the change adds or edits, its added lines as (line number, text), uncommitted
     and untracked files included. Renamed lines are not added."""
-    result = _git(app, "diff", "-U0", "-M", *DIFF, base, "--", ".")
-    if result.returncode:
-        raise ToolError(f"`git diff` failed: {result.stderr.strip()[:500]}")
+    output = _read(app, "diff", "-U0", "-M", *DIFF, base, "--", ".")
     lines: dict[str, list[tuple[int, str]]] = {}
     path, number, header = None, 0, False
-    for line in result.stdout.split("\n"):
+    for line in output.split("\n"):
         if line.startswith("diff --git "):
             path, header = None, True
         elif header and line.startswith("+++ "):
@@ -413,10 +411,8 @@ def pull_request() -> dict | None:
 
 def conflicted(app: App) -> list[str]:
     """The files a merge or rebase left conflicted, relative to the repository root."""
-    result = _git(app, "-C", str(app.repo_root), "diff", "--name-only", "-z", "--diff-filter=U")
-    if result.returncode:
-        raise ToolError(f"`git diff` failed: {result.stderr.strip()[:500]}")
-    return sorted(set(split_paths(result.stdout)))
+    output = _read(app, "-C", str(app.repo_root), "diff", "--name-only", "-z", "--diff-filter=U")
+    return sorted(set(split_paths(output)))
 
 
 def stage(app: App, number: int, path: str) -> str:
@@ -428,9 +424,7 @@ def stage(app: App, number: int, path: str) -> str:
 
 def resolved(app: App, path: str) -> None:
     """Stages the file as it now is, written or deleted, which marks its conflict resolved."""
-    result = _git(app, "-C", str(app.repo_root), "add", "-A", "--", path)
-    if result.returncode:
-        raise ToolError(f"`git add` failed: {result.stderr.strip()[:500]}")
+    _read(app, "-C", str(app.repo_root), "add", "-A", "--", path)
 
 
 def texts(app: App) -> list[tuple[str, str | None, str, str]]:

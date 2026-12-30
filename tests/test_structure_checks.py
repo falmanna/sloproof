@@ -142,6 +142,11 @@ class OdooAddonsTest(Case):
         self.assertIn("`base_lib` uses model `app.note` from `app`", upward.message)
         self.assertEqual(upward.line, 6)
 
+    def test_a_manifest_that_cannot_be_read_is_named(self):
+        write(self.root, {"addons/mid/__manifest__.py": "{'depends': [}"})
+        with self.assertRaisesRegex(ToolError, "mid/__manifest__.py cannot be read"):
+            odoo_addons.check(App(self.root, "odoo"))
+
 
 class FlutterLayersTest(Case):
     def test_an_app_names_its_own_layout(self):
