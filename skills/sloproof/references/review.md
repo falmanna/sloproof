@@ -37,7 +37,8 @@ where finished work most often drifts:
   belongs to one part; each new test proves one case that no other test does, in the app or in a
   suite outside it, at the lowest level that shows it fail (for each, name the existing tests of
   that code and what this one adds); a small test covers code that decides, mocks nothing and
-  lists its cases in one table; each asserts what the user and the data end up with, or what the
+  lists its cases in one table; a property test states a rule, with its seed fixed; what a test
+  expects comes from outside the code, and a fake answers as the real system does; each asserts what the user and the data end up with, or what the
   code decided; an E2E test uses the app only as its user does, a small test calls the code that
   decides as the app does, and neither touches markup, internal calls or timing; each changed or
   removed test follows a behaviour change made on purpose, or leaves its case proven by another

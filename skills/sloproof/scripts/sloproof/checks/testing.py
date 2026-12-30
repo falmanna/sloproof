@@ -46,7 +46,7 @@ TEST_CASES = {
     r"|(?<!private )(?<!protected )(?<!private static )(?<!protected static )"
     r"function\s+(test\w*)\s*\(|" + NAMED,
     SCRIPT: NAMED,
-    DART: NAMED + r"|\b(?:testWidgets|patrolTest|blocTest)" + TITLE,
+    DART: NAMED + r"|\b(?:testWidgets|patrolTest|blocTest|property)" + TITLE,
 }
 FIXTURE = re.compile(
     r"@[\w.]*fixture\b(?:\([^)]*\))?[^\n]*\n(?:[ \t]*@[^\n]*\n)*[ \t]*(?:async\s+)?def\s+\w+"

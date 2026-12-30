@@ -10,3 +10,7 @@ judge = "every test: it is debt when it is tied to the app's markup, internal ca
 [[upgrade]]
 id = 2
 judge = "every test, by the level it sits at: a small test of code that decides (a price, a permission, a date, a status) is kept, though an earlier rule may have marked it to delete; it is debt when it walks a decision's inputs through E2E tests, mocks how a flow is wired, tests code that only passes data along, or proves a case another test does; so is code that decides about money, permissions or migrated data with no small test"
+
+[[upgrade]]
+id = 3
+judge = "every test and every fake of an outside system: a test is debt when it works out what it expects the way the code does, so it cannot disagree with the code; a fake is debt when it answers in a way that the real system's docs or a recorded response contradict"
