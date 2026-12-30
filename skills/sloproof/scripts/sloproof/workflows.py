@@ -1,11 +1,10 @@
 """The GitHub workflows that run the checks on pull requests, generated from each app's
-`.sloproof/config.toml`: one workflow per app, which also runs its `every-push` suites, one for
-the repository's `platform` checks, and one for the other test suites. An app's workflow runs on
-every pull request and skips its check when the change does not reach the app (`sloproof
-changed`): a skipped job passes, so the check can be required, which a workflow left out by a
-`paths` filter cannot, since it never reports. They run the copy of the skill inside the
-repository, so CI and the agents always run the same version and need no access to anything
-outside it.
+`.sloproof/config.toml`: one workflow per app, one for the repository's `platform` checks, and one
+for the test suites. An app's workflow runs on every pull request and skips its check when the
+change does not reach the app (`sloproof changed`): a skipped job passes, so the check can be
+required, which a workflow left out by a `paths` filter cannot, since it never reports. They run
+the copy of the skill inside the repository, so CI and the agents always run the same version and
+need no access to anything outside it.
 
 A repository that runs the skill from outside (the root `action.yml`, `uvx`) writes its own
 workflow; then nothing here applies.
@@ -39,7 +38,6 @@ def expected(root: Path, apps: dict[str, list[str]], configs: dict[str, dict]) -
     if skill is None or not _wanted(read_config(root)):
         return {}
     files = {PLATFORM: _workflow(skill, ".", ["platform"], {})}
-    pushed = set()
     for app_dir, stacks in apps.items():
         stacks = [s for s in stacks if s != "platform"]
         if stacks and _wanted(configs.get(app_dir, {})):
@@ -47,15 +45,10 @@ def expected(root: Path, apps: dict[str, list[str]], configs: dict[str, dict]) -
             if path in files:
                 raise ToolError(f"two apps would share {path}: rename one of their directories")
             files[path] = _workflow(skill, app_dir, stacks, configs.get(app_dir, {}), root)
-            pushed.add(app_dir)
     declaring = [d for d in dict.fromkeys([".", *configs]) if _wanted(configs.get(d, {}))]
     found = [(d, suite) for d in declaring for suite in suites.declared(root / d, root)]
-    for app_dir, suite in found:
-        if suite.every_push and app_dir not in pushed:
-            raise ToolError(f"{suite.label}: `every-push` needs an app with a stack to run in")
-    waiting = [(d, suite) for d, suite in found if not suite.every_push]
-    if waiting:
-        files[TESTS] = _tests_workflow(skill, root, waiting, configs)
+    if found:
+        files[TESTS] = _tests_workflow(skill, root, found, configs)
     return files
 
 
@@ -95,7 +88,6 @@ def _workflow(
             "    types: [opened, synchronize, reopened, edited]  # an edit re-reads the title and description\n"
             '  schedule:\n    - cron: "23 4 * * 1"  # new advisories surface without a change\n'
         )
-    tests = "" if platform or root is None else _pushed_suites(skill, app, root)
     condition = ""
     scope = ""
     if not platform:
@@ -143,18 +135,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0  # the change is read against its base
 {"".join(dict.fromkeys(_toolchain(s, app, config, root) for s in stacks))}      - run: python3 {skill}/scripts/run {command}
-{tests}"""
-
-
-def _pushed_suites(skill: str, app: str, root: Path) -> str:
-    """The app's suites that run on every push, whether its checks pass or not."""
-    return "".join(
-        f"""      - if: ${{{{ !cancelled() }}}}
-        run: python3 {skill}/scripts/run test {app} --suite {suite.name} --changed
 """
-        for suite in suites.declared(root / app, root)
-        if suite.every_push
-    )
 
 
 def _tests_workflow(

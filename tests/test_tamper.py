@@ -479,26 +479,6 @@ class ChangeScopeTest(unittest.TestCase):
         self.write("apps/web/src/b.ts", "new\n")
         self.assertTrue(self.reaches(), "a new file in the app")
 
-    def test_what_reaches_a_suite_that_runs_beside_the_checks_reaches_the_app(self):
-        entry = '\n[[tests]]\nname = "unit"\ncommand = ["x"]\npaths = ["src/**"]\n'
-        links = {
-            "watch": 'watch = ["packages/money/**"]\n',
-            "apps": 'apps = ["apps/web", "packages/money"]\n',
-            "covers": 'parts = ["{part}"]\n[tests.covers]\nsrc = ["packages/money/**"]\n',
-        }
-        for key, link in links.items():
-            for pushed in ("true", "false"):
-                with self.subTest(key, every_push=pushed):
-                    text = f'stack = "react"\n{entry}every-push = {pushed}\n{link}'
-                    self.write("apps/web/.sloproof/config.toml", text)
-                    self.write("apps/web/src/a.test.ts", "test('a', () => {});\n")
-                    TamperTest.git(self, "add", "-A")
-                    TamperTest.git(self, "commit", "-qm", "suite")
-                    TamperTest.git(self, "branch", "-f", "main")
-                    self.assertFalse(self.reaches())
-                    self.write("packages/money/round.ts", f"{key} {pushed}\n")
-                    self.assertEqual(self.reaches(), pushed == "true")
-
     def test_files_above_the_app_its_workflow_and_watched_paths_reach_it(self):
         self.write("README.md", "y\n")
         self.write("apps/web/docs/guide.md", "y\n")

@@ -164,9 +164,9 @@ what you hand someone must cost them less to take in than it cost you to make.
   at start from `/config.js`, never baked in; prod promotes the image stage runs.
 - **Local first:** the compose file runs every app with the cloud's services and versions, and
   changes with the cloud in the same pull request.
-- **The pipeline:** a pull request runs the checks, and the quick suites that need no service or
-  browser, on every push; when its review is requested, it runs the other tests of the parts it
-  reaches (`sp test --changed`), counting what each app lists in `[ci] watch`, kept current with
-  its dependencies (`{skill}/references/checks.md`). Tests run with `.env.example`'s values: an
-  outside system is a fake in the compose file, never a secret. `main` deploys stage; prod is a
-  release. Migrations run as a job first and work with both the old and the new code.
+- **The pipeline:** a pull request runs the checks on every push, and the tests of the parts it
+  reaches (`sp test --changed`) only when its review is requested, counting what each app lists in
+  `[ci] watch`, kept current with its dependencies (`{skill}/references/checks.md`). Tests run with
+  `.env.example`'s values: an outside system is a fake in the compose file, never a secret. `main`
+  deploys stage; prod is a release. Migrations run as a job first and work with both the old and the
+  new code.

@@ -62,8 +62,6 @@ class Suite:
     """The browsers CI installs for Playwright; none named: all of its default ones."""
     reports: tuple[str, ...] = ()
     """What CI keeps of a failed run, as paths from the repository root."""
-    every_push: bool = False
-    """Whether CI runs it on every push, in its app's workflow, and not once review is requested."""
     config: str = "."
     """The directory whose config declares the suite, from the repository root."""
 
@@ -111,9 +109,6 @@ def declared(app_dir: Path, root: Path) -> list[Suite]:
         if not all(NAME.fullmatch(browser) for browser in browsers):
             raise ToolError(f"{where}: `browsers` are names Playwright installs, such as chromium")
         folder = _from_root(prefix, entry.get("dir", "."), where)
-        every_push = entry.get("every-push", False)
-        if type(every_push) is not bool:
-            raise ToolError(f"{where}: `every-push` is true or false")
         reports = _strings(entry, "reports", where)
         found.append(
             Suite(
@@ -132,15 +127,9 @@ def declared(app_dir: Path, root: Path) -> list[Suite]:
                 covers=_covers(entry, where),
                 browsers=browsers,
                 reports=tuple(_from_root(folder, path, where) for path in reports),
-                every_push=every_push,
                 config=prefix or ".",
             )
         )
-        if every_push and (found[-1].services or found[-1].playwright or folder != prefix):
-            raise ToolError(
-                f"{where}: a suite with `every-push` runs in its app's checks, so it needs no "
-                "`services`, no browser and no `dir` of its own"
-            )
     return found
 
 

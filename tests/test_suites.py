@@ -151,15 +151,6 @@ class DeclaredTest(unittest.TestCase):
         self.assertEqual(e2e.owns("e2e/orders/list.spec.ts"), "orders/list.spec.ts")
         self.assertIsNone(unit.owns("apps/api/app/Order.php"))
 
-    def test_every_push_is_for_a_suite_that_runs_in_its_apps_checks(self):
-        unit = '[[tests]]\nname = "u"\ncommand = ["x"]\npaths = ["t"]\nevery-push = true\n'
-        self.assertTrue(self.declare(unit)[0].every_push)
-        for needs in ('services = ["db"]', 'browsers = ["chromium"]', 'dir = "../../e2e"'):
-            with self.subTest(needs), self.assertRaisesRegex(ToolError, "needs no `services`"):
-                self.declare(f"{unit}{needs}\n")
-        with self.assertRaisesRegex(ToolError, "true or false"):
-            self.declare(unit.replace("true", '"yes"'))
-
     def test_related_needs_a_source_argument(self):
         with self.assertRaisesRegex(ToolError, "holding {source}"):
             self.declare('[[tests]]\nname = "u"\ncommand = ["x"]\npaths = ["t"]\nrelated = ["x"]\n')

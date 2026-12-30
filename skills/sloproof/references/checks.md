@@ -52,10 +52,7 @@ is edited, and weekly for new advisories. Findings over the baseline are annotat
 in "Files changed" (GitHub shows 10 per step; the log has all), a finding about the whole change on the
 run, and the job summary gets a table per app.
 
-A suite with `every-push = true` runs on every push, in its app's workflow, after the checks:
-`sp test <app> --suite <name> --changed`. The others run when review is requested.
-
-`sync` also writes `sloproof-tests.yml` when an app or the root declares other test suites
+`sync` also writes `sloproof-tests.yml` when an app or the root declares test suites
 (`[[tests]]`). It runs when a pull request's review is requested (`review_requested`,
 `ready_for_review`), never on a draft, or when started by hand. Its first job runs
 `sp test <app> --changed --reached` for each app; each suite then gets a job of its own, which a
@@ -74,11 +71,10 @@ whose tests rely on it; with it, code no part holds runs none of the suite, and 
 run names that code. The suites run with `.env.example`'s values and no secret: an outside system
 a test reaches is a fake in the compose file.
 
-A hand-written workflow (`[ci] workflows = false`) runs the same commands: `sp test <app> --suite
-<name> --changed` on every push for each suite with `every-push`, and `sp test <app> --changed`
-when review is requested. Tests at any other time, such as every suite before a
-release, are a workflow the repository writes and keeps beside the generated one: `sp test <app>`,
-without `--changed`, runs each suite in full.
+A hand-written workflow (`[ci] workflows = false`) runs the same commands: `sp test <app> --changed`
+when review is requested. Tests at any other time, such as every suite before a release, are a
+workflow the repository writes and keeps beside the generated one: `sp test <app>`, without
+`--changed`, runs each suite in full.
 
 A repository that does not carry the skill can call the root [`action.yml`](../../../action.yml)
 instead, after setting up the app's toolchain:
