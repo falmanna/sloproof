@@ -17,6 +17,7 @@ holds runs none of the suite."""
 
 from __future__ import annotations
 
+import hashlib
 import os
 import posixpath
 import re
@@ -404,7 +405,10 @@ def _run_suite(suite: Suite, root: Path, runs: list[list[str]]) -> int:
     folder when it starts, so a later run would delete what the failed one left to read."""
     folder = root / suite.dir
     compose = _compose_dir(folder, root) if suite.services else None
-    project = re.sub(r"[^a-z0-9_-]+", "-", f"{root.name}-sloproof-tests".lower()).strip("-_")
+    # Two checkouts of one name would remove each other's services.
+    checkout = hashlib.sha256(str(root.resolve()).encode()).hexdigest()[:8]
+    name = f"{root.name}-{checkout}-sloproof-tests".lower()
+    project = re.sub(r"[^a-z0-9_-]+", "-", name).strip("-_")
     try:
         if compose and _call(
             _compose(compose, project, "up", "--detach", "--wait", "--build", *suite.services),
