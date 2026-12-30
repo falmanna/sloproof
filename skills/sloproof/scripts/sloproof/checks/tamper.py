@@ -62,7 +62,7 @@ TEST_CONFIGS = [  # a runner's config file, and what in it leaves tests out
 ]
 RUN = re.compile(r"^([ \t]*)(?:-[ \t]*)?run:[ \t]*(.*)$", re.MULTILINE)
 TEST_COMMAND = re.compile(
-    r"\b(?:test|tests|pytest|phpunit|pest|playwright|vitest|jest|test-enable|sloproof)\b"
+    r"\b(?:test|tests|pytest|phpunit|pest|playwright|vitest|jest|test-enable|sloproof(?!-))\b"
 )
 COVERAGE = re.compile(r"\bcoverage\s*:\s*\{")
 

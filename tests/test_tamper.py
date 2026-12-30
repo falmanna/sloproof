@@ -203,6 +203,13 @@ class TamperTest(unittest.TestCase):
         self.assertEqual(
             [d.rule for d in tamper.compare_workflow("ci.yml", block, lint)], ["ci-tests-removed"]
         )
+        for command, rules in (
+            ("python3 .claude/skills/sloproof/scripts/run check .", ["ci-tests-removed"]),
+            ("touch ~/.cache/sloproof-passed", []),
+        ):
+            with self.subTest(command):
+                found = tamper.compare_workflow("ci.yml", f"      - run: {command}\n", "")
+                self.assertEqual([d.rule for d in found], rules)
 
     def test_a_merge_in_progress_leaves_out_what_the_base_changed(self):
         self.git("checkout", "-q", "main")
