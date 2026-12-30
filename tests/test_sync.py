@@ -314,24 +314,6 @@ class SyncTest(unittest.TestCase):
         tests = (self.root / ".github/workflows/sloproof-tests.yml").read_text(encoding="utf-8")
         self.assertNotIn("vitest", tests, "an app whose CI runs another way")
 
-    def test_a_suite_for_every_push_runs_with_its_apps_checks(self):
-        entry = '[[tests]]\nname = "vitest"\ncommand = ["npx", "vitest"]\npaths = ["src/**"]\n'
-        config = self.root / "apps/web/.sloproof/config.toml"
-        config.write_text(f'stack = "react"\n{entry}every-push = true\n', encoding="utf-8")
-        sync.write(self.root)
-        checks = (self.root / ".github/workflows/sloproof-app-apps-web.yml").read_text("utf-8")
-        self.assertTrue(
-            checks.endswith(
-                "run check apps/web\n      - if: ${{ !cancelled() }}\n        run: python3 "
-                ".claude/skills/sloproof/scripts/run test apps/web --suite vitest --changed\n"
-            )
-        )
-        self.assertFalse((self.root / ".github/workflows/sloproof-tests.yml").exists())
-        (self.root / ".sloproof").mkdir()
-        (self.root / ".sloproof/config.toml").write_text(f"{entry}every-push = true\n", "utf-8")
-        with self.assertRaisesRegex(ToolError, "needs an app with a stack"):
-            sync.write(self.root)
-
     def test_a_suite_names_its_browsers_and_reports(self):
         config = self.root / "apps/web/.sloproof/config.toml"
         suite = (

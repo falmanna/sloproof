@@ -21,17 +21,18 @@ with the agent's question tool where it has one. Step 2 records each answer, so 
 asks it again.
 
 To **update** after the user pulled a new version: remove any `sloproof-*` skill it no longer ships
-(its folder and its `skills-lock.json` entry), run `sp sync`, `sp check` on every app and
-`sp check .`. Then:
+(its folder and its `skills-lock.json` entry) and any config key that
+[`../sloproof/references/config.md`](../sloproof/references/config.md) no longer lists, run
+`sp sync`, `sp check` on every app and `sp check .`. Then:
 
 - Each `debt-outdated` finding is a rule that changed since the survey. Judge all the code it
   names by it, as step 5 does, unchanged code included: add the entries it calls for, and correct
   or remove those the old rule wrote and the new one does not. Then set `rules` to the last
   finding's number.
 - With no debt file, nothing has judged the old code: propose the survey (step 5) on all of it.
-- Ask only what is new: a new app (steps 1–2), a tool or a setting a new check or rule needs
-  (mapped as step 1 maps it, such as the test suites and their `every-push`), a new shared rule
-  that may not fit, and the baseline for new findings (step 6).
+- Ask only what is new: a new app (steps 1–2), a tool or a setting a new check or rule needs (mapped
+  as step 1 maps it, such as the test suites), a new shared rule that may not fit, and the baseline
+  for new findings (step 6).
 
 Report what changed, and the debt the new rules added.
 
@@ -67,16 +68,15 @@ to its `depends`):
   `shared` directory and layer (React, Vue, Next.js, Node), every namespace in `layers`, its
   defaults included (Laravel), or `features`, `below` and `wiring` (Flutter). Map each the code
   shows a place for; ask about the rest (step 2).
-- **Test suites:** every suite of tests in the repository, as `[[tests]]` in the config of the
-  app it tests (`sp init` declares those the manifests show): its command, the files it owns, the
-  compose services it needs, how its runner picks a part's tests, by the folder or tag the
-  tests carry, the tests that import some files (`related`, Vitest and Jest), and for Playwright
-  the `browsers` its config's projects use. For an E2E suite whose tests are tagged by flow, map in
+- **Test suites:** every suite of tests in the repository, as `[[tests]]` in the config of the app
+  it tests (`sp init` declares those the manifests show): its command, the files it owns, the
+  compose services it needs, how its runner picks a part's tests, by the folder or tag the tests
+  carry, the tests that import some files (`related`, Vitest and Jest), and for Playwright the
+  `browsers` its config's projects use. For an E2E suite whose tests are tagged by flow, map in
   `covers` the files each flow relies on that no feature folder of its name holds (a backend in
-  layers, shared code), and in its `watch` the folders every flow does. A quick suite that needs no
-  service or browser gets `every-push`. Odoo's run in its server (`--test-tags`); a suite outside
-  the apps, such as a separate E2E folder, names them in `apps`. Run each with `sp test`; ask about
-  one that does not run (step 2).
+  layers, shared code), and in its `watch` the folders every flow does. Odoo's run in its server
+  (`--test-tags`); a suite outside the apps, such as a separate E2E folder, names them in `apps`.
+  Run each with `sp test`; ask about one that does not run (step 2).
 
 Note what the repository has: `AGENTS.md` and `CLAUDE.md` files with instructions of their own,
 its CI (GitHub workflows, or elsewhere), its pull request template, how it
@@ -116,13 +116,12 @@ another time than before a merge (a release, a schedule). `tamper` reports each
 (`config-loosened`). The user's answers are their yes, so once `tamper` reports
 only those, accept them with `sp check . --only tamper --update`.
 
-Add steps only to the workflows the user names: after the app's
-toolchain, `python3 <skill>/scripts/run check <app>` on every pull request, with no `paths`
-filter (required checks must report); in one, `check . --stack platform`. A first step
-running `changed <app>` sets the output `run` to skip an app the change misses, and one after the
-check runs `test <app> --suite <name> --changed` for each suite with `every-push`. When review is
-requested, a step runs `test <app> --changed` for each app that declares suites. The checkout
-needs `fetch-depth: 0`, and the platform job `edited` among its `pull_request` types.
+Add steps only to the workflows the user names: after the app's toolchain,
+`python3 <skill>/scripts/run check <app>` on every pull request, with no `paths` filter (required checks must
+report); in one, `check . --stack platform`. A first step running `changed <app>` sets the output
+`run` to skip an app the change misses. When review is requested, a step runs `test <app> --changed`
+for each app that declares suites. The checkout needs `fetch-depth: 0`, and the platform job
+`edited` among its `pull_request` types.
 
 With no pull request template, or when the user chose the standard's, copy
 [`../sloproof/assets/pull_request_template.md`](../sloproof/assets/pull_request_template.md)

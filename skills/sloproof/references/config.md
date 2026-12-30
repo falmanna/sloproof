@@ -47,7 +47,6 @@ name = "unit"
 command = ["npx", "vitest", "run"]
 paths = ["src/**/*.test.*"]
 related = ["npx", "vitest", "related", "--run", "{source}"]   # the runner's own command for the tests that import some files (Jest: ["npx", "jest", "--findRelatedTests", "--passWithNoTests", "{source}"]): code under the source root but outside every part runs it in place of the whole suite
-every-push = true                     # CI runs it with the app's checks on every push (default: once review is requested); for a quick suite that needs no `services`, browser or `dir`
 
 [[tests]]
 name = "e2e"

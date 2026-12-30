@@ -26,12 +26,11 @@ has to change first: a person's judgement on what the checks cannot see.
   restates it instead of saying what changes and why), goes back now with one kind comment
   asking for it to be split or self-reviewed. Reviewing it line by line spends more of the
   reviewer's time than it cost to make.
-- **Did the checks and the tests pass?** If not, say so and stop. Some suites run on every
-  push, the others when review is requested; a commit pushed since has no result from those until
-  review is requested again. The checks' findings are annotated on the diff already; a review
-  never repeats them. A notice is yours to weigh: do the words a doc gained (`doc-growth`), or the
-  tests and mocks added (`test-growth`), earn their place? Where the tests run names code that no
-  part covers, should a test cover it?
+- **Did the checks and the tests pass?** If not, say so and stop. The tests run when review is
+  requested; a commit pushed since has no result from them until review is requested again. The
+  checks' findings are annotated on the diff already; a review never repeats them. A notice is yours
+  to weigh: do the words a doc gained (`doc-growth`), or the tests and mocks added (`test-growth`),
+  earn their place? Where the tests run names code that no part covers, should a test cover it?
 
 ## 2. Review the change, most important first
 
