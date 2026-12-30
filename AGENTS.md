@@ -45,6 +45,8 @@ repository that installs them; nothing else is.
 - **A check returns `Diagnostic`s** with paths relative to the app; the ratchet, the report
   and the annotations are shared. A check that cannot run raises `ToolError`, which fails
   the run: a missing tool never passes silently.
+- **Checks run side by side,** so a check writes nothing in the app, and what it installs or keeps
+  for another check goes through `toolchain.one_at_a_time`.
 - **deslop's rules read only the model.** A stack gets an extractor that writes `model.py`'s
   JSON from its language's own analyzer; the rules never learn a language, so they mean the same
   everywhere. Check a change to the rules against deslop-please, which they port.

@@ -12,7 +12,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from . import changes
-from .checks import CHANGES, STACKS, debt
+from .checks import CHANGES, debt, results
 from .context import App
 from .diagnostics import ToolError
 
@@ -65,13 +65,10 @@ def rank(commits: Counter, findings: dict[str, Counter]) -> list[Hotspot]:
 def run(app: App, runs: list[tuple[App, str, str]], since: str, top: int) -> int:
     """`runs`: (app, check, label) as `check` would run them."""
     findings: dict[str, Counter] = {}
-    for target, name, label in runs:
-        if name in CHANGES:
-            continue  # about the change under way, not the debt the files hold
-        try:
-            found = STACKS[target.stack][name](target)
-        except ToolError as error:
-            print(f"✘ {label} could not run, so it counts for nothing: {error}".splitlines()[0])
+    # A check in CHANGES is about the change under way, not the debt the files hold.
+    for label, found in results([run for run in runs if run[1] not in CHANGES]).items():
+        if isinstance(found, ToolError):
+            print(f"✘ {label} could not run, so it counts for nothing: {found}".splitlines()[0])
             continue
         for d in found:
             findings.setdefault(d.path, Counter())[label] += 1

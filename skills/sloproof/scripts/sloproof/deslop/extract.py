@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import shutil
 import tempfile
 from pathlib import Path, PurePosixPath
 
 from ..context import App, run, tsconfig
 from ..diagnostics import ToolError
-from ..toolchain import node_home
+from ..toolchain import beside_node
 from .model import Model, read
 
 HERE = Path(__file__).resolve().parent / "extractors"
@@ -46,9 +45,7 @@ def _typescript(app: App, output: Path) -> None:
     project = tsconfig(app)
     if not (app.dir / project).exists():
         raise ToolError(f"{project} not found: set `tsconfig` under [{app.stack}]")
-    home = node_home()
-    code = home / "deslop-typescript"
-    shutil.copytree(HERE / "typescript", code, dirs_exist_ok=True)
+    code = beside_node(HERE / "typescript", "deslop-typescript")
     run(
         [
             "node",

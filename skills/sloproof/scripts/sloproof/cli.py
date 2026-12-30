@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 from . import baseline, changes, hotspots, init, suites, sync, workflows
-from .checks import CHANGES, NOTICES, SCOPES, STACKS
+from .checks import CHANGES, NOTICES, SCOPES, STACKS, results
 from .context import (
     CONFIG_DIR,
     App,
@@ -236,15 +236,19 @@ def _check(apps: list[App], runs: list[tuple[App, str, str]], args) -> int:
     named = set(_split(args.only))
     moves: dict[str, dict[str, str]] = {}
     matched: set[str] = set()
+    if args.update:
+        runs = [run for run in runs if run[1] not in NOTICES]
+        for _, name, label in runs:
+            if name in CHANGES and not named & {name, label}:
+                print(f"• {label}: not accepted unless named, with --only {label}")
+        runs = [run for run in runs if run[1] not in CHANGES or named & {*run[1:]}]
+    found_by = results(runs)
     for target, name, label in runs:
-        if name in NOTICES and args.update:
-            continue
         path = target.dir / CONFIG_DIR / f"{label}.baseline.json"
-        if args.update and name in CHANGES and not named & {name, label}:
-            print(f"• {label}: not accepted unless named, with --only {label}")
-            continue
         try:
-            found = [d for d in STACKS[target.stack][name](target) if not _in_skill(target, d.path)]
+            if isinstance(found := found_by[label], ToolError):
+                raise found
+            found = [d for d in found if not _in_skill(target, d.path)]
             recorded = baseline.load(path)
         except ToolError as error:
             report.error(label, str(error))
