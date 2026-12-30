@@ -16,7 +16,7 @@ import json
 import tempfile
 from pathlib import Path, PurePosixPath
 
-from ..context import CONFIG_DIR, SKIP_DIRS, App, assets_dir, run, stacks
+from ..context import CONFIG_DIR, SKIP_DIRS, App, assets_dir, run, stacks, tool_json
 from ..diagnostics import Diagnostic, ToolError, relative
 from ..toolchain import binary_tool
 from . import layout
@@ -43,10 +43,7 @@ TEST_FOLDERS = {
 
 
 def parse(text: str, root) -> list[Diagnostic]:
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError as error:
-        raise ToolError(f"opengrep printed no JSON: {text.strip()[:500]}") from error
+    data = tool_json(text, "opengrep")
     errors = [e for e in data.get("errors", []) if e.get("level") == "error"]
     if errors and not data.get("results"):
         raise ToolError(f"opengrep failed: {errors[0].get('message', errors[0])}"[:2000])

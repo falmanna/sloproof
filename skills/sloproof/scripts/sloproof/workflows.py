@@ -19,7 +19,7 @@ import shlex
 from pathlib import Path, PurePosixPath
 
 from . import suites
-from .context import CONFIG_DIR, json_file, read_config, vendored_skill
+from .context import CONFIG_DIR, WEB_STACKS, json_file, read_config, vendored_skill
 from .context import stacks as stacks_of
 from .diagnostics import ToolError
 
@@ -314,7 +314,7 @@ def _toolchain(stack: str, app: str, config: dict, root: Path | None) -> str:
       - run: composer install --no-interaction --no-progress --prefer-dist --no-scripts
         working-directory: {app}
 """
-    if stack in ("react", "vue", "nextjs", "node"):
+    if stack in WEB_STACKS:
         return _node(app, section, root)
     if stack == "flutter":
         version = section.get("flutter-version")

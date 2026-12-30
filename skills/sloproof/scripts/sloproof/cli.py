@@ -19,8 +19,10 @@ from .context import (
     CONFIG_DIR,
     App,
     detect,
+    github_output,
     installed_skills,
     merged,
+    named_stacks,
     parse_override,
     vendored_skill,
 )
@@ -182,8 +184,7 @@ def _apps(directory: Path, args) -> list[App]:
         overrides = merged(overrides, parse_override(text))
     named = _split(args.stack)
     probe = App(directory, "platform", overrides)
-    configured = probe.config.get("stack", [])
-    configured = [configured] if isinstance(configured, str) else list(configured)
+    configured = named_stacks(probe.config)
     if named:
         found = named
     elif probe.dir.resolve() == probe.repo_root.resolve():
@@ -326,9 +327,7 @@ def _changed(directory: Path) -> int:
     paths = changes.app_reaching(app, also)
     run = paths is None or bool(paths)
     print(f"{app.prefix or '.'}: " + ("the change reaches it" if run else "untouched, not checked"))
-    if output := os.environ.get("GITHUB_OUTPUT"):
-        with open(output, "a", encoding="utf-8") as handle:
-            handle.write(f"run={'true' if run else 'false'}\n")
+    github_output(run=run)
     return 0
 
 
@@ -375,7 +374,3 @@ def _in_skill(app: App, path: str) -> bool:
         if path == inside or path.startswith(inside + "/"):
             return True
     return False
-
-
-if __name__ == "__main__":
-    sys.exit(main())

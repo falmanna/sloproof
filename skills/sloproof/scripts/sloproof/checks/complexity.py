@@ -14,7 +14,7 @@ import json
 import tempfile
 from pathlib import Path
 
-from ..context import SKIP_DIRS, App, assets_dir, run
+from ..context import SKIP_DIRS, App, assets_dir, run, tool_json
 from ..deslop.extract import HERE as EXTRACTORS
 from ..diagnostics import Diagnostic, ToolError, relative
 from ..toolchain import beside_node, dart_program, node_tool, php_tool, python_tool
@@ -82,10 +82,7 @@ def _eslint(app: App) -> list[Diagnostic]:
 
 def parse_dart(text: str, limit: dict[str, int]) -> list[Diagnostic]:
     """The Dart program's measures held to the limits, worded as ESLint words them."""
-    try:
-        functions = json.loads(text)
-    except json.JSONDecodeError as error:
-        raise ToolError(f"the Dart complexity program printed no JSON: {text[:500]}") from error
+    functions = tool_json(text, "the Dart complexity program")
     diagnostics = []
     for f in functions:
         for rule, measure, what in (
@@ -110,10 +107,7 @@ def _dart(app: App) -> list[Diagnostic]:
 
 
 def parse_phpmd(text: str, root: Path) -> list[Diagnostic]:
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError as error:
-        raise ToolError(f"phpmd printed no JSON: {text.strip()[:500]}") from error
+    data = tool_json(text, "phpmd")
     if data.get("errors") and not data.get("files"):
         raise ToolError(f"phpmd failed: {data['errors'][0].get('message')}"[:2000])
     return [

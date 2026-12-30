@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from sloproof import agents
+from sloproof import agents, prose
 from sloproof.context import App
 
 
@@ -167,7 +167,7 @@ class AgentsTest(unittest.TestCase):
         shared = ("rules.md", (agents.stacks_dir() / "rules.md").read_text(encoding="utf-8"))
         for path in sorted(agents.stacks_dir().glob("*/rules.md")):
             stack = (path.parent.name, path.read_text(encoding="utf-8"))
-            self.assertEqual(agents.repeated([shared, stack], set()), [], path.parent.name)
+            self.assertEqual(prose.repeated([shared, stack], set()), [], path.parent.name)
 
 
 if __name__ == "__main__":

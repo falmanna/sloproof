@@ -7,7 +7,6 @@ the period times its findings from the app's checks and its entries in the debt 
 
 from __future__ import annotations
 
-import subprocess
 from collections import Counter
 from dataclasses import dataclass, field
 
@@ -31,29 +30,7 @@ class Hotspot:
 
 def churn(app: App, since: str) -> Counter:
     """Commits per file of the app in the period, for files that still exist."""
-    result = subprocess.run(
-        [
-            "git",
-            "-c",
-            "core.quotepath=off",
-            "log",
-            f"--since={since}",
-            "--format=",
-            "--name-only",
-            "-z",
-            "--relative",
-            "--",
-            ".",
-        ],
-        cwd=app.dir,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-    if result.returncode:
-        raise ToolError(f"`git log` failed: {result.stderr.strip()[:500]}")
-    paths = Counter(changes.split_paths(result.stdout))
+    paths = Counter(changes.written(app, since))
     return Counter({p: n for p, n in paths.items() if (app.dir / p).is_file()})
 
 

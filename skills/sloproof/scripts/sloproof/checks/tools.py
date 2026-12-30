@@ -5,7 +5,6 @@ so it is tested on recorded output; each check function runs the tool."""
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 import tempfile
@@ -13,7 +12,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 from urllib.request import url2pathname
 
-from .. import changes, init, pages
+from .. import changes, pages, parts
 from ..context import (
     CONFIG_DIR,
     SKIP_DIRS,
@@ -22,6 +21,7 @@ from ..context import (
     json_file,
     read_jsonc,
     run,
+    tool_json,
     tsconfig,
 )
 from ..diagnostics import PHPSTAN_CONTEXT, Diagnostic, ToolError, relative
@@ -29,7 +29,7 @@ from ..globs import matches
 from ..toolchain import (
     LARAVEL_DRIVERS,
     app_tool,
-    cache_dir,
+    larastan_config,
     node_tool,
     php_tool,
     python_path,
@@ -39,13 +39,6 @@ from ..toolchain import (
 ANY_EXIT = range(256)
 PHPSTAN_LEVEL = 5
 """The lowest level that checks the types of arguments passed in, which *Type safety* needs."""
-
-
-def _json(text: str, tool: str):
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError as error:
-        raise ToolError(f"{tool} printed no JSON: {text.strip()[:500]}") from error
 
 
 # Python
@@ -60,7 +53,7 @@ def parse_ruff(text: str, root: Path) -> list[Diagnostic]:
             item["location"]["row"],
             item["location"]["column"],
         )
-        for item in _json(text, "ruff")
+        for item in tool_json(text, "ruff")
     ]
 
 
@@ -84,7 +77,7 @@ def parse_ruff_format(text: str, root: Path) -> list[Diagnostic]:
     files = sorted(
         {
             relative(item["filename"], root)
-            for item in _json(text or "[]", "ruff format")
+            for item in tool_json(text or "[]", "ruff format")
             if item.get("code") == "unformatted"
         }
     )
@@ -120,7 +113,7 @@ def parse_pint(text: str, root: Path) -> list[Diagnostic]:
             fixer,
             f"not formatted: `{fixer}` (run `pint`)",
         )
-        for item in _json(text, "pint").get("files", [])
+        for item in tool_json(text, "pint").get("files", [])
         for fixer in item.get("fixers") or item.get("appliedFixers") or ["format"]
     ]
 
@@ -138,7 +131,7 @@ def parse_phpstan(text: str, root: Path) -> list[Diagnostic]:
     """Findings keyed by the file they are in. phpstan checks a trait once in each class that uses
     it, under `T.php (in context of class X)`, and names the class in the message: a finding
     there counts on its line as many times as in the class that has it most."""
-    data = _json(text, "phpstan")
+    data = tool_json(text, "phpstan")
     diagnostics: list[Diagnostic] = []
     traits: dict[tuple, list[Diagnostic]] = {}
     for path, file in (data.get("files") or {}).items():
@@ -172,11 +165,9 @@ def phpstan(app: App) -> list[Diagnostic]:
     """PHPStan with Larastan, from the app's vendor: it boots the app's own Laravel."""
     config = app.dir / CONFIG_DIR / "phpstan.neon"
     if not config.exists():
-        if not (app.dir / "vendor" / "larastan" / "larastan").is_dir():
-            raise ToolError(
-                "Larastan is not installed: `composer require --dev larastan/larastan` in the app"
-            )
-        config = _phpstan_config(app)
+        section = app.section("laravel")
+        level = section.get("phpstan-level", PHPSTAN_LEVEL)
+        config = larastan_config(app, "phpstan", section.get("phpstan-paths", ["app"]), level)
     cmd = [
         *app_tool("phpstan", app),
         "analyse",
@@ -188,25 +179,6 @@ def phpstan(app: App) -> list[Diagnostic]:
         str(config),
     ]
     return parse_phpstan(run(cmd, app.dir, {0, 1}, LARAVEL_DRIVERS).stdout, app.dir)
-
-
-def _phpstan_config(app: App) -> Path:
-    section = app.section("laravel")
-    paths = [str(app.dir / p) for p in section.get("phpstan-paths", ["app"])]
-    tmp = cache_dir() / "phpstan" / hashlib.sha256(str(app.dir).encode()).hexdigest()[:12]
-    tmp.mkdir(parents=True, exist_ok=True)
-    config = tmp / "phpstan.neon"
-    config.write_text(
-        "includes:\n"
-        f"    - {app.dir / 'vendor/larastan/larastan/extension.neon'}\n"
-        "parameters:\n"
-        f"    level: {section.get('phpstan-level', PHPSTAN_LEVEL)}\n"
-        "    paths:\n"
-        + "".join(f"        - {p}\n" for p in paths)
-        + f"    tmpDir: {tmp / 'cache'}\n",
-        encoding="utf-8",
-    )
-    return config
 
 
 # TypeScript
@@ -221,7 +193,7 @@ def parse_eslint(text: str, root: Path) -> list[Diagnostic]:
             message.get("line"),
             message.get("column"),
         )
-        for item in _json(text, "eslint")
+        for item in tool_json(text, "eslint")
         for message in item["messages"]
     ]
 
@@ -260,7 +232,7 @@ def _biome_config(app: App) -> dict:
 
 def _lint_targets(app: App) -> list[str]:
     section = app.section(app.stack)
-    return section.get("lint", [init.source(section, app.stack)])
+    return section.get("lint", [parts.source(section, app.stack)])
 
 
 def eslint(app: App) -> list[Diagnostic]:
@@ -273,7 +245,7 @@ def eslint(app: App) -> list[Diagnostic]:
 
 def parse_oxlint(text: str, root: Path) -> list[Diagnostic]:
     diagnostics = []
-    for item in _json(text, "oxlint")["diagnostics"]:
+    for item in tool_json(text, "oxlint")["diagnostics"]:
         span = (item.get("labels") or [{}])[0].get("span", {})
         diagnostics.append(
             Diagnostic(
@@ -343,7 +315,7 @@ def typecheck(app: App) -> list[Diagnostic]:
 
 def parse_depcruise(text: str) -> list[Diagnostic]:
     diagnostics = []
-    for violation in _json(text, "dependency-cruiser")["summary"]["violations"]:
+    for violation in tool_json(text, "dependency-cruiser")["summary"]["violations"]:
         rule = violation["rule"]["name"]
         source, target = violation["from"], violation["to"]
         if violation.get("cycle"):
@@ -374,9 +346,9 @@ def depcruise(app: App) -> list[Diagnostic]:
     section = {
         **own,
         "tsconfig": tsconfig(app),
-        "src": init.source(own, app.stack),
-        "features": init.features(own, app.stack),
-        "shared": init.shared(own, app.stack),
+        "src": parts.source(own, app.stack),
+        "features": parts.features(own, app.stack),
+        "shared": parts.shared(own, app.stack),
         # node_modules stays in: the dependency rules read the packages, without following them.
         "skip-dirs": sorted(SKIP_DIRS - {"node_modules"}),
     }
@@ -424,7 +396,7 @@ KNIP_LABELS = {
 def parse_knip(text: str) -> list[Diagnostic]:
     """knip's JSON reporter: per file, a list per issue type of `{name, namespace, line, col}`,
     or, for `duplicates` and `cycles`, of lists of them."""
-    data = _json(text, "knip")
+    data = tool_json(text, "knip")
     diagnostics = [Diagnostic(path, "files", "unused file") for path in data.get("files", [])]
     for issue in data.get("issues", []):
         path = issue["file"]
@@ -564,7 +536,7 @@ def parse_actionlint(text: str, root: Path) -> list[Diagnostic]:
             item.get("line"),
             item.get("column"),
         )
-        for item in _json(text or "[]", "actionlint")
+        for item in tool_json(text or "[]", "actionlint")
     ]
 
 
@@ -578,7 +550,7 @@ def actionlint(app: App) -> list[Diagnostic]:
 def parse_shellcheck(text: str) -> list[Diagnostic]:
     return [
         Diagnostic(item["file"], f"SC{item['code']}", item["message"], item["line"], item["column"])
-        for item in _json(text, "shellcheck")["comments"]
+        for item in tool_json(text, "shellcheck")["comments"]
     ]
 
 
@@ -592,7 +564,7 @@ def shellcheck(app: App) -> list[Diagnostic]:
 
 def parse_sarif(text: str, root: Path) -> list[Diagnostic]:
     diagnostics = []
-    for sarif_run in _json(text, "SARIF")["runs"]:
+    for sarif_run in tool_json(text, "SARIF")["runs"]:
         for result in sarif_run.get("results", []):
             location = (result.get("locations") or [{}])[0].get("physicalLocation", {})
             region = location.get("region", {})

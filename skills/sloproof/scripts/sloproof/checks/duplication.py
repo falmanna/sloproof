@@ -6,11 +6,10 @@ lowers it. Tests and generated files are left out: a test may repeat its setup o
 
 from __future__ import annotations
 
-import json
 import tempfile
 from pathlib import Path
 
-from ..context import SKIP_DIRS, App, run
+from ..context import SKIP_DIRS, App, run, tool_json
 from ..diagnostics import Diagnostic, ToolError, relative
 from ..toolchain import node_tool
 from . import layout
@@ -72,4 +71,4 @@ def check(app: App) -> list[Diagnostic]:
         report = Path(out) / "jscpd-report.json"
         if not report.exists():
             raise ToolError("jscpd wrote no report")
-        return parse(json.loads(report.read_text(encoding="utf-8")), app.dir)
+        return parse(tool_json(report.read_text(encoding="utf-8"), "jscpd"), app.dir)

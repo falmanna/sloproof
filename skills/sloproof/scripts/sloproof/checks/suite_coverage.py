@@ -23,6 +23,7 @@ from .. import changes, suites
 from ..context import CONFIG_DIR, App
 from ..diagnostics import Diagnostic
 from ..globs import matches
+from ..parts import Layout, part_of
 
 
 def check(app: App) -> list[Diagnostic]:
@@ -92,12 +93,11 @@ def _links(suite: suites.Suite, root: Path, config: str, tracked: list[str]) -> 
     return found
 
 
-def _folder_parts(layouts: list[tuple[App, changes.Layout]], tracked: list[str]) -> set[str]:
+def _folder_parts(layouts: list[tuple[App, Layout]], tracked: list[str]) -> set[str]:
     """The parts the apps' own folders show."""
     return {
         part
         for app, layout in layouts
         for path in tracked
-        if path.startswith(app.prefix)
-        and (part := changes.part_of(path[len(app.prefix) :], layout))
+        if path.startswith(app.prefix) and (part := part_of(path[len(app.prefix) :], layout))
     }

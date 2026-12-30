@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import tomllib
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
@@ -90,7 +91,9 @@ def stacks_dir() -> Path:
 
 
 STACKS = ("odoo", "laravel", "nextjs", "react", "vue", "flutter", "node")
-"""The app stacks, in the order detection tries them (Next.js before React, Node last)."""
+"""The app stacks."""
+WEB_STACKS = ("react", "vue", "nextjs", "node")
+"""Those written in TypeScript or JavaScript."""
 
 
 LISTS = {
@@ -178,8 +181,36 @@ def detect(directory: Path) -> list[str]:
 
 def stacks(directory: Path) -> list[str]:
     """An app's stacks: `stack` in its config (one name or a list), else what its files show."""
-    named = read_config(directory).get("stack", [])
-    return ([named] if isinstance(named, str) else list(named)) or detect(directory)
+    return named_stacks(read_config(directory)) or detect(directory)
+
+
+def named_stacks(config: dict[str, Any]) -> list[str]:
+    """What a config's `stack` names: one stack or a list."""
+    named = config.get("stack", [])
+    return [named] if isinstance(named, str) else list(named)
+
+
+def walk(root: Path) -> Iterator[tuple[Path, list[str]]]:
+    """Each directory of the repository that may hold its own files, and their names."""
+    for current, dirs, names in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
+        yield Path(current), names
+
+
+def app_configs(root: Path) -> dict[str, dict]:
+    """App directory (relative, `.` for the root) -> its `.sloproof/config.toml`, for each that
+    names a stack."""
+    found = {}
+    for current, _ in walk(root):
+        config = read_config(current)
+        if config.get("stack"):
+            found[current.relative_to(root).as_posix()] = config
+    return found
+
+
+def apps(root: Path) -> dict[str, list[str]]:
+    """App directory -> its stacks (`stack` names one or a list)."""
+    return {app: named_stacks(config) for app, config in app_configs(root).items()}
 
 
 def json_file(path: Path) -> dict[str, Any]:
@@ -324,6 +355,21 @@ def run(
         detail = (result.stderr or result.stdout).strip()[-2000:]
         raise ToolError(f"`{' '.join(cmd[:3])}` exited with {result.returncode}:\n{detail}")
     return result
+
+
+def tool_json(text: str, tool: str) -> Any:
+    """What a tool printed or wrote as JSON; anything else means that it failed."""
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as error:
+        raise ToolError(f"{tool} printed no JSON: {text.strip()[:500]}") from error
+
+
+def github_output(**values: bool) -> None:
+    """Gives a GitHub Actions step its outputs, as `true` or `false`; nothing elsewhere."""
+    if path := os.environ.get("GITHUB_OUTPUT"):
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.writelines(f"{name}={str(value).lower()}\n" for name, value in values.items())
 
 
 def merged(base: dict[str, Any], over: dict[str, Any]) -> dict[str, Any]:
