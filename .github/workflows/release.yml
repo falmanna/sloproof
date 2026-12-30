@@ -32,8 +32,17 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0  # the tags and the commits since the last one
+      - name: Find a version committed by a run that failed to publish it
+        id: unpublished
+        run: |
+          current=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          last=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          if [ -n "$last" ] && [ "v$current" != "$last" ]; then
+            echo "version=$current" >> "$GITHUB_OUTPUT"
+          fi
       - name: Bump the version
         id: version
+        if: steps.unpublished.outputs.version == ''
         env:
           BUMP: ${{ inputs.bump }}
           GH_TOKEN: ${{ github.token }}
@@ -66,7 +75,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Publish the release
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ steps.unpublished.outputs.version || steps.version.outputs.version }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: gh release create "v$VERSION" --target "$(git rev-parse HEAD)" --title "v$VERSION" --generate-notes
