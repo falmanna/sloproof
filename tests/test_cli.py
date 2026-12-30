@@ -164,6 +164,16 @@ class RootAppTest(unittest.TestCase):
             code = main(["check", str(self.root), *args])
         return code, out.getvalue() + err.getvalue()
 
+    def test_a_check_that_cannot_run_hides_none_after_it_and_keeps_its_baseline(self):
+        recorded = self.root / ".sloproof" / "eslint.baseline.json"
+        recorded.write_text('{"src/a.ts": {"eqeqeq": 2}}\n', encoding="utf-8")
+        (self.root / "PLAN.md").write_text("# Plan\n", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": ""}):
+            code, out = self.run_cli("--only", "eslint,docs")
+        self.assertEqual(code, 1)
+        self.assertLess(out.index("eslint could not run"), out.index("✘ docs: 1 file"))
+        self.assertEqual(recorded.read_text(encoding="utf-8"), '{"src/a.ts": {"eqeqeq": 2}}\n')
+
     def test_check_dot_runs_both_and_stack_picks_one(self):
         code, out = self.run_cli("--only", "layout,docs")
         self.assertIn("react and platform checks", out)

@@ -1,5 +1,5 @@
 [ci]
-watch = ["skills/sloproof/assets/**"]   # the tests read the rules.md files
+watch = ["skills/sloproof/assets/**", "skills/*/SKILL.md"]   # the tests read the rules.md files and the versions
 
 [[tests]]
 name = "unittest"

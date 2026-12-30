@@ -2,6 +2,7 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -15,6 +16,7 @@ jobs:
     # Docs alone change nothing the tests read: `changed .` says whether the code did. If it
     # fails, `run` is empty and the jobs run: a skipped required job would count as passed.
     name: what the change reaches
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -30,7 +32,7 @@ jobs:
   lint:
     name: ruff
     needs: scope
-    if: ${{ !cancelled() && needs.scope.outputs.run != 'false' }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.scope.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -47,7 +49,7 @@ jobs:
     # Every tool is installed and run for real here, on each platform the standard supports.
     name: Tests on ${{ matrix.os }}
     needs: scope
-    if: ${{ !cancelled() && needs.scope.outputs.run != 'false' }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.scope.outputs.run != 'false' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
@@ -92,4 +94,5 @@ jobs:
           $PY skills/sloproof/scripts/run check skills/sloproof/scripts --stack odoo
           --only layout,duplication,opengrep,deslop
           --set 'deslop.rules=["module-cycle", "tangle", "shallow-module"]'
-      - run: $PY skills/sloproof/scripts/run check . --stack platform
+      # The title and description are read in sloproof.yml, which runs again when they are edited.
+      - run: $PY skills/sloproof/scripts/run check . --stack platform --skip handover
