@@ -76,9 +76,9 @@ The tool behind them, and what each stack needs installed, are in
 2. **Build** it, then run `/sloproof-final-pass`: the checks, a review against every rule, and
    the fixes.
 3. Run `/sloproof-tests` for the tests the change needs.
-4. **Open a draft pull request.** The checks run on every push.
-5. **Request review.** The tests of the parts the change touches run, and a person reviews
-   it, with `/sloproof-pr-review` if they like. A push after that needs review requested again.
+4. **Open a draft pull request.** CI runs nothing on it yet.
+5. **Mark it ready for review.** The checks and the tests of the parts the change touches run, then
+   again on every push, and a person reviews it, with `/sloproof-pr-review` if they like.
 6. **Merge.** `main` deploys stage.
 
 ## Why the structure is slop

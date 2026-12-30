@@ -43,38 +43,38 @@ come from [deslop-please](https://github.com/deterministic-machines/deslop-pleas
 
 ## In GitHub
 
-`sync` writes one workflow per app. Its first job runs `sp changed <app>`; when the change
-reaches the app (its files, the lockfiles and base configs above it that `[ci] shared` names, its workflow, the skill, `[ci] watch`), or the first job
-fails, the second job sets up the app's toolchain and runs
-`sp check <app>`; otherwise it is skipped, which counts as passing, so it can be required. The platform
-workflow runs on every pull request with the full history, again when its title or description
-is edited, and weekly for new advisories. Findings over the baseline are annotated on their lines
-in "Files changed" (GitHub shows 10 per step; the log has all), a finding about the whole change on the
+`sync` writes the workflows. They skip a draft: until a pull request is ready for review, `sp check`
+runs only where the work is done. From then on every push runs them, and stops the run it outdates,
+so a fix clears a failure and a change that breaks something shows it. Each can also be started by
+hand.
+
+Each app gets one workflow. Its first job runs `sp changed <app>`; when the change reaches the app
+(its files, the lockfiles and base configs above it that `[ci] shared` names, its workflow, the
+skill, `[ci] watch`), or the first job fails, the second job sets up the app's toolchain and runs
+`sp check <app>`; otherwise it is skipped, which counts as passing, so it can be required. The
+platform workflow checks the repository with the full history, again when the title or description
+is edited, and weekly for new advisories. Findings over the baseline are annotated on their lines in
+"Files changed" (GitHub shows 10 per step; the log has all), a finding about the whole change on the
 run, and the job summary gets a table per app.
 
-`sync` also writes `sloproof-tests.yml` when an app or the root declares test suites
-(`[[tests]]`). It runs when a pull request's review is requested (`review_requested`,
-`ready_for_review`), never on a draft, or when started by hand. Its first job runs
-`sp test <app> --changed --reached` for each app; each suite then gets a job of its own, which a
-change that misses the suite skips (a skipped job passes, so each can be required): it sets up the
-toolchain of the directory the suite runs in, and the browsers it names when it runs Playwright,
-and runs `sp test <app> --suite <name> --changed`. On a pull request, that is only the tests of the
-parts the change touches, the test files it changes and, where the suite names its runner's
-`related` command, the tests that import the other code it changes. When the suite fails,
-the run keeps its `reports` for 7 days. A push after review is requested leaves the new commit
-without the required results, so it merges only once review is requested again. Another reviewer
-added to a commit waits for the run under way, then runs only the suites that have not passed on
-it. An app lists in
-`[ci] watch` the shared code it builds on, so a change there runs its suites; a suite's own
-`watch` runs that suite alone. A suite's `covers` links code in any stack or folder to the parts
-whose tests rely on it; with it, code no part holds runs none of the suite, and a notice on the
-run names that code. The suites run with `.env.example`'s values and no secret: an outside system
-a test reaches is a fake in the compose file.
+`sync` also writes `sloproof-tests.yml` when an app or the root declares test suites (`[[tests]]`).
+Its first job runs `sp test <app> --changed --reached` for each app; each suite then gets a job of
+its own, which a change that misses the suite skips (a skipped job passes, so each can be required):
+it sets up the toolchain of the directory the suite runs in, and the browsers it names when it runs
+Playwright, and runs `sp test <app> --suite <name> --changed`. On a pull request, that is only the
+tests of the parts the change touches, the test files it changes and, where the suite names its
+runner's `related` command, the tests that import the other code it changes. When the suite fails,
+the run keeps its `reports` for 7 days. An app lists in `[ci] watch` the shared code it builds on,
+so a change there runs its suites; a suite's own `watch` runs that suite alone. A suite's `covers`
+links code in any stack or folder to the parts whose tests rely on it; with it, code no part holds
+runs none of the suite, and a notice on the run names that code. The suites run with
+`.env.example`'s values and no secret: an outside system a test reaches is a fake in the compose
+file.
 
-A hand-written workflow (`[ci] workflows = false`) runs the same commands: `sp test <app> --changed`
-when review is requested. Tests at any other time, such as every suite before a release, are a
-workflow the repository writes and keeps beside the generated one: `sp test <app>`, without
-`--changed`, runs each suite in full.
+A hand-written workflow (`[ci] workflows = false`) runs the same commands: `sp check <app>`, and `sp
+test <app> --changed`. Tests at any other time, such as every suite before a release, are a workflow
+the repository writes and keeps beside the generated one: `sp test <app>`, without `--changed`, runs
+each suite in full.
 
 A repository that does not carry the skill can call the root [`action.yml`](../../../action.yml)
 instead, after setting up the app's toolchain:

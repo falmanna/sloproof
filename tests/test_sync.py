@@ -99,12 +99,17 @@ class SyncTest(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertNotIn("paths:", web)
+        types = "    types: [opened, synchronize, reopened, ready_for_review"
+        self.assertIn(types + "]\n", web)
+        ready = "    if: ${{ !github.event.pull_request.draft }}\n"
+        self.assertIn("    name: what the change reaches\n" + ready, web)
         self.assertIn(
             "run: python3 .claude/skills/sloproof/scripts/run changed apps/web",
             web,
         )
         self.assertIn(
-            "    needs: scope\n    if: ${{ !cancelled() && needs.scope.outputs.run != 'false' }}\n",
+            "    needs: scope\n    if: ${{ !cancelled() && !github.event.pull_request.draft"
+            " && needs.scope.outputs.run != 'false' }}\n",
             web,
         )
         self.assertIn('node-version: "24"', web)
@@ -119,6 +124,8 @@ class SyncTest(unittest.TestCase):
         self.assertIn('flutter-version: "3.47.0"', mobile)
         platform = (self.root / ".github/workflows/sloproof.yml").read_text(encoding="utf-8")
         self.assertNotIn("paths:", platform)
+        self.assertIn(types + ", edited]", platform)
+        self.assertIn("    name: sloproof check .\n" + ready, platform)
         self.assertIn(
             "run: python3 .claude/skills/sloproof/scripts/run check . --stack platform\n",
             platform,
@@ -249,7 +256,7 @@ class SyncTest(unittest.TestCase):
         self.assertIn("### Delivery", (self.root / "AGENTS.md").read_text(encoding="utf-8"))
         self.assertEqual(self.found(), [])
 
-    def test_one_tests_workflow_runs_each_suite_when_review_is_requested(self):
+    def test_one_tests_workflow_runs_each_suite_once_ready_for_review(self):
         sync.write(self.root)
         self.assertFalse((self.root / ".github/workflows/sloproof-tests.yml").exists())
         with (self.root / "apps/web/.sloproof/config.toml").open("a", encoding="utf-8") as config:
@@ -267,19 +274,16 @@ class SyncTest(unittest.TestCase):
         self.assertIn(".github/workflows/sloproof-tests.yml", sync.write(self.root))
         tests = (self.root / ".github/workflows/sloproof-tests.yml").read_text(encoding="utf-8")
         self.assertIn(
-            "on:\n  pull_request:\n    types: [ready_for_review, review_requested]\n"
+            "on:\n  pull_request:\n    types: [opened, synchronize, reopened, ready_for_review]\n"
             "  workflow_dispatch:\n\n",
             tests,
             "tests run before a merge, never after one or on a schedule",
         )
         self.assertIn(
-            "      test-apps-web-vitest: ${{ steps.passed-test-apps-web-vitest.outputs.cache-hit"
-            " != 'true' && steps.apps-web.outputs.vitest }}\n",
+            "      test-apps-web-vitest: ${{ steps.apps-web.outputs.vitest }}\n",
             tests,
         )
-        passed = "          key: sloproof-passed-test-apps-web-vitest-${{ github.sha }}\n"
-        self.assertEqual(tests.count(passed), 2, "looked up first, saved once the suite passes")
-        self.assertIn("  group: ${{ github.workflow }}-${{ github.sha }}\n\n", tests)
+        self.assertIn("  cancel-in-progress: true\n", tests, "a push stops the run it outdates")
         self.assertIn("run test apps/web --changed --reached\n", tests)
         self.assertIn(
             '  test-apps-web-vitest:\n    name: "test apps/web: vitest"\n    needs: scope\n'

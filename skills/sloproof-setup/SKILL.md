@@ -116,12 +116,12 @@ another time than before a merge (a release, a schedule). `tamper` reports each
 (`config-loosened`). The user's answers are their yes, so once `tamper` reports
 only those, accept them with `sp check . --only tamper --update`.
 
-Add steps only to the workflows the user names: after the app's toolchain,
-`python3 <skill>/scripts/run check <app>` on every pull request, with no `paths` filter (required checks must
-report); in one, `check . --stack platform`. A first step running `changed <app>` sets the output
-`run` to skip an app the change misses. When review is requested, a step runs `test <app> --changed`
-for each app that declares suites. The checkout needs `fetch-depth: 0`, and the platform job
-`edited` among its `pull_request` types.
+Add steps only to the workflows the user names, skipped on a draft, with `ready_for_review` among
+their `pull_request` types: after the app's toolchain, `python3 <skill>/scripts/run check <app>`,
+with no `paths` filter (required checks must report); in one, `check . --stack platform`. A first
+step running `changed <app>` sets the output `run` to skip an app the change misses. A step runs
+`test <app> --changed` for each app that declares suites. The checkout needs `fetch-depth: 0`, and
+the platform job `edited` among its types.
 
 With no pull request template, or when the user chose the standard's, copy
 [`../sloproof/assets/pull_request_template.md`](../sloproof/assets/pull_request_template.md)

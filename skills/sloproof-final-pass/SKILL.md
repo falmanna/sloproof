@@ -66,8 +66,9 @@ the fixes are done, run `sp check` again: a fix can bring a finding of its own.
 ## 5. Verify once, at the end
 
 When the fixes touched code that runs, exercise it on the local stack. The test suites are left to
-CI, which runs those of the parts the change touches when review is requested; only where no CI runs
-an app's suites (the repository chose none at setup), run `sp test <app> --changed`.
+CI, which runs those of the parts the change touches once the pull request is ready for review; only
+where no CI runs an app's suites (the repository chose none at setup), run `sp test <app>
+--changed`.
 
 ## 6. Report
 
