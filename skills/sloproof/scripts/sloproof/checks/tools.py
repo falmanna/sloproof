@@ -102,8 +102,11 @@ def ruff_format(app: App) -> list[Diagnostic]:
         "--config",
         str(app.config_file("ruff.toml")),
     ]
-    # 2: a file it cannot parse, still listed in the JSON.
-    return parse_ruff_format(run(cmd, app.dir, {0, 1, 2}).stdout, app.dir)
+    result = run(cmd, app.dir, {0, 1, 2})
+    # 2: a file it cannot parse, still listed in the JSON; or, with no JSON, that it did not run.
+    if result.returncode == 2 and not result.stdout.strip():
+        raise ToolError(f"ruff format failed:\n{result.stderr.strip()[-2000:]}")
+    return parse_ruff_format(result.stdout, app.dir)
 
 
 # PHP
@@ -493,8 +496,7 @@ def _loaded_entries(app: App) -> list[str]:
 def _own_knip_config(app: App) -> bool:
     if any((app.dir / name).exists() for name in KNIP_CONFIGS):
         return True
-    package = app.dir / "package.json"
-    return package.exists() and "knip" in json.loads(package.read_text(encoding="utf-8"))
+    return "knip" in json_file(app.dir / "package.json")
 
 
 # Dart
@@ -523,7 +525,11 @@ def dart_analyze(app: App) -> list[Diagnostic]:
     result = run(
         [*app_tool("dart", app), "analyze", "--format=machine", "."], app.dir, {0, 1, 2, 3}
     )
-    return parse_dart_analyze(result.stdout + "\n" + result.stderr, app.dir)
+    found = parse_dart_analyze(result.stdout + "\n" + result.stderr, app.dir)
+    if result.returncode and not found:
+        output = (result.stdout + result.stderr).strip()
+        raise ToolError(f"dart analyze failed without a diagnostic:\n{output[-2000:]}")
+    return found
 
 
 def parse_dart_format(text: str, root: Path) -> list[Diagnostic]:

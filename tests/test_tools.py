@@ -22,6 +22,7 @@ from sloproof import deslop
 from sloproof.checks import complexity, duplication, opengrep, security, tools
 from sloproof.context import App
 from sloproof.deslop import extract
+from sloproof.diagnostics import ToolError
 from sloproof.toolchain import cache_dir
 
 ENABLED = bool(os.environ.get("SLOPROOF_TOOL_TESTS"))
@@ -120,6 +121,12 @@ class OdooToolsTest(ToolTest):
         app = self.make_app({"addons/old/a.py": 'print "x"\n', "addons/b.py": "x=1\n"}, "odoo")
         self.assertEqual([d.path for d in tools.ruff_format(app)], ["addons/b.py"])
         self.assertIn(("addons/old/a.py", "invalid-syntax"), rules(tools.ruff(app)))
+
+    def test_a_config_ruff_refuses_is_no_clean_app(self):
+        config = "line-length = 'wide'\n"
+        app = self.make_app({".sloproof/ruff.toml": config, "addons/b.py": "x=1\n"}, "odoo")
+        with self.assertRaisesRegex(ToolError, "line-length"):
+            tools.ruff_format(app)
 
 
 @unittest.skipUnless(ENABLED, "set SLOPROOF_TOOL_TESTS=1 to install and run the tools")

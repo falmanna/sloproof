@@ -18,7 +18,7 @@ import re
 from pathlib import Path, PurePosixPath
 
 from . import suites
-from .context import CONFIG_DIR, read_config, vendored_skill
+from .context import CONFIG_DIR, json_file, read_config, vendored_skill
 from .context import stacks as stacks_of
 from .diagnostics import ToolError
 
@@ -237,9 +237,8 @@ def _dashed(app: str) -> str:
 def _php_extensions(root: Path | None, app: str, section: dict) -> list[str]:
     """The `ext-*` the app's composer.json requires, plus any the config adds."""
     found = list(section.get("php-extensions", []))
-    composer = root / app / "composer.json" if root else None
-    if composer and composer.exists():
-        data = json.loads(composer.read_text(encoding="utf-8"))
+    if root:
+        data = json_file(root / app / "composer.json")
         for key in {**data.get("require", {}), **data.get("require-dev", {})}:
             if key.startswith("ext-") and key[4:] not in found:
                 found.append(key[4:])

@@ -142,6 +142,35 @@ class CliTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("eslint could not run: the app has no `eslint`", out.getvalue())
 
+    def test_a_config_that_cannot_be_read_is_named_and_runs_nothing(self):
+        config = self.app / ".sloproof" / "config.toml"
+        config.parent.mkdir()
+        for text, message in (
+            ("[layout\n", "config.toml cannot be read: "),
+            ('[layout]\nexclude = "src/**"\n', '`layout.exclude` is a list: write ["src/**"]'),
+            ('[react.seams]\naxios = "src/lib/"\n', "`react.seams.axios` is a list"),
+            ("layout = 5\n", "`layout` is a section of settings"),
+        ):
+            config.write_text(text, encoding="utf-8")
+            for command in ("check", "sync", "test"):
+                with self.subTest(text=text, command=command):
+                    err = io.StringIO()
+                    with contextlib.redirect_stderr(err):
+                        code = main([command, str(self.app)])
+                    self.assertEqual(code, 2)
+                    self.assertIn(message, err.getvalue())
+
+    def test_a_directory_git_cannot_list_fails_and_keeps_its_baseline(self):
+        recorded = self.app / ".sloproof" / "docs.baseline.json"
+        recorded.parent.mkdir()
+        recorded.write_text('{"PLAN.md": {"stray-doc": 1}}\n', encoding="utf-8")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, {"GITHUB_ACTIONS": ""}):
+            code = main(["check", str(self.app), "--stack", "platform", "--only", "docs"])
+        self.assertEqual(code, 1)
+        self.assertIn("docs could not run: `git ls-files", out.getvalue())
+        self.assertTrue(recorded.exists())
+
 
 class RootAppTest(unittest.TestCase):
     """At a repository root that is also an app, `check .` runs the app's checks and the
@@ -227,9 +256,11 @@ class AnyLayoutTest(unittest.TestCase):
     def test_a_stack_for_one_run_and_a_directory_that_is_not_there(self):
         code, out = self.run_cli("check", str(self.app), "--only", "layout", "--set", 'stack="vue"')
         self.assertIn("vue checks", out)
-        code, out = self.run_cli("check", str(self.app / "missing"), "--only", "layout")
-        self.assertEqual(code, 2)
-        self.assertIn("missing is not a directory", out)
+        for command in ("check", "changed", "test"):
+            with self.subTest(command):
+                code, out = self.run_cli(command, str(self.app / "missing"))
+                self.assertEqual(code, 2)
+                self.assertIn("missing is not a directory", out)
 
     def test_two_stacks_in_one_app_keep_their_baselines_apart(self):
         (self.app / ".sloproof").mkdir()

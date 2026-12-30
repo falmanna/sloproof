@@ -22,7 +22,6 @@ import posixpath
 import re
 import shutil
 import subprocess
-import sys
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
@@ -201,33 +200,29 @@ def run(directory: Path, names: list[str], changed: bool, reached: bool = False)
     which the change reaches, and gives GitHub Actions `<suite>=true|false`."""
     root = App(directory, "platform").repo_root
     outcomes, failed = [], False
-    try:
-        suites = declared(directory, root)
-        if not suites:
-            raise ToolError(
-                f"{directory} declares no test suite: add them under [[tests]] in its "
-                ".sloproof/config.toml (the skill's references/config.md)"
-            )
-        unknown = sorted(set(names) - {s.name for s in suites})
-        if unknown:
-            raise ToolError(
-                f"no suite {', '.join(unknown)}; the suites are {', '.join(s.name for s in suites)}"
-            )
-        chosen = [s for s in suites if not names or s.name in names]
-        if reached:
-            return _say_reached(chosen, root)
-        for suite in chosen:
-            runs = plan(suite, root, changed)
-            if not runs:
-                outcomes.append(f"– {suite.label}: the change reaches none of its tests")
-                continue
-            print(f"\n▶ {suite.label}", flush=True)
-            code = _run_suite(suite, root, runs)
-            failed = failed or code != 0
-            outcomes.append(f"✘ {suite.label}: failed" if code else f"✔ {suite.label}: passed")
-    except ToolError as error:
-        print(f"sloproof: {error}", file=sys.stderr)
-        return 2
+    suites = declared(directory, root)
+    if not suites:
+        raise ToolError(
+            f"{directory} declares no test suite: add them under [[tests]] in its "
+            ".sloproof/config.toml (the skill's references/config.md)"
+        )
+    unknown = sorted(set(names) - {s.name for s in suites})
+    if unknown:
+        raise ToolError(
+            f"no suite {', '.join(unknown)}; the suites are {', '.join(s.name for s in suites)}"
+        )
+    chosen = [s for s in suites if not names or s.name in names]
+    if reached:
+        return _say_reached(chosen, root)
+    for suite in chosen:
+        runs = plan(suite, root, changed)
+        if not runs:
+            outcomes.append(f"– {suite.label}: the change reaches none of its tests")
+            continue
+        print(f"\n▶ {suite.label}", flush=True)
+        code = _run_suite(suite, root, runs)
+        failed = failed or code != 0
+        outcomes.append(f"✘ {suite.label}: failed" if code else f"✔ {suite.label}: passed")
     print("\n" + "\n".join(outcomes))
     return 1 if failed else 0
 
